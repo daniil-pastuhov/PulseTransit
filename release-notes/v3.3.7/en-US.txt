@@ -1,0 +1,1 @@
+• On tablets and other wide screens, trip titles and stop names in the side panel are no longer drawn in black on the dark background, so they are easy to read again.

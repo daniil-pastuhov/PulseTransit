@@ -1,0 +1,1 @@
+• På nettbrett og andre brede skjermer vises ikke lenger turtitler og stoppnavn i sidepanelet i svart på mørk bakgrunn, så de er lette å lese igjen.
