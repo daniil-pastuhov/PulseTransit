@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,20 +78,24 @@ fun AdaptiveSheet(
             contentAlignment = Alignment.CenterEnd,
         ) {
             val shape = RoundedCornerShape(topStart = FjordDimens.radiusXl, bottomStart = FjordDimens.radiusXl)
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxHeight()
-                        .widthIn(max = SIDE_SHEET_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-                        // Taps inside stay inside.
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = FjordDimens.space6),
-                content = content,
-            )
+            // The bottom sheet sets its content colour itself; here nothing does, and text without
+            // a colour of its own would be drawn in the default black.
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxHeight()
+                            .widthIn(max = SIDE_SHEET_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+                            // Taps inside stay inside.
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .padding(top = FjordDimens.space6),
+                    content = content,
+                )
+            }
         }
     }
 }
