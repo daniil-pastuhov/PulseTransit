@@ -32,7 +32,7 @@ android {
                 .orElse(providers.environmentVariable("pulseVersionCode"))
                 .map(String::toInt)
                 .getOrElse(1)
-        versionName = "3.3.7"
+        versionName = "3.3.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
