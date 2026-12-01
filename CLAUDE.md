@@ -20,7 +20,7 @@ Requires JDK 17 (Gradle toolchain resolves it automatically via foojay). Modules
   Compose resources (`Res.string.x`, generated in `com.example.pulsetransit.ui.resources`, imported
   whole). Only JVM targets, so `commonMain` may use `java.*`. What has no common API (permissions,
   system bars, Play updates) is `expect`/`actual` in `ui/platform/PlatformEffects.kt`.
-- `:app` — the Android app: `MainActivity`, `Application`, Navigation 3. Depends on `:ui`.
+- `:app` — the Android app: `AppActivity`, `Application`, Navigation 3. Depends on `:ui`.
 - `:desktopApp` — runs the board on the desktop for Compose Hot Reload: `./gradlew :desktopApp:hotRun --auto`
   (edits to `:ui` and `:shared` reload live; resize the window to try phone/tablet widths). Seeds
   Oslo S + Jernbanetorget on first run; settings persist in Java preferences. Location is by IP
@@ -192,7 +192,7 @@ arranged in `commonMain` by `BoardWidgetSource` and `data/widget/BoardWidgets.kt
 the cached repositories — never around them. The Glance widgets are in `app/.../widget/`: each
 refresh builds a `*View` with strings and times resolved and stores it as JSON in the widget's
 Glance state, so drawing never loads anything. `WidgetRefresh` refreshes all of them every 15 min
-through WorkManager (`updatePeriodMillis` is 0) and once when `MainActivity` stops. Only the
+through WorkManager (`updatePeriodMillis` is 0) and once when `AppActivity` stops. Only the
 picker's labels and descriptions are Android string resources.
 
 The iOS widgets (WidgetKit, iOS 16.2+) live in the `JourneyActivity` extension beside the Live
@@ -209,6 +209,10 @@ versions have their own kinds and offer no sizes from 17. Swift shared by the ap
 (theme, `L()`, weather wording) is in `iosApp/JourneyActivityShared/`; `L()` and the fonts read the
 app's bundle, and `sync-ios-strings.py` also writes the extension a `widget_*` catalog for the
 configuration titles. Widgets have a ~30 MB memory limit, so keep the extension's Kotlin path lean.
+
+**Holiday icon.** On Norway's national day, 17 May (`NorwegianNationalDays`, the day in Norway's time zone, tested), the app icon is the board on the Norwegian flag, when the setting is on (`HolidayIcon.isDue`; Settings > Theme; on by default, not offered on the desktop: `holidayIconDefault`). Nothing checks in the background on either platform: the icon follows the day when the app is used. Android can only change an icon by enabling one of two launcher `activity-alias`es of `AppActivity` (`LauncherIcon`): `.MainActivity`, the everyday one, keeps the name the activity had when it was the launcher entry so pinned icons survive, and `.HolidayLauncher` has the flag icon. Disabling a launcher entry closes the task opened through it, so the swap is made as `AppActivity` stops, never while it is on screen or a journey is followed. Explicit intents go to `AppActivity`, never to an alias. iOS changes an icon only while the app is open and shows its own alert each time, so on the day the board first asks (`HolidayAppIcon.shouldOffer`, once a day, saying the icon will change back by itself) and afterwards restores the everyday icon unasked (`restoreIfOver`), both when the app becomes active and when Settings closes (alternate icon `AppIconHoliday`, `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`). Both icons come from the same shapes: `ic_launcher_holiday_*.xml`, and `scripts/render-ios-icon.swift <png> holiday`. Android's themed icon is `ic_launcher_monochrome.xml`, the board with its rows cut out; change it with `ic_launcher_foreground.xml`.
+
+**Rating prompt and feedback.** `ReviewPrompter` (`data/review/`, tested) counts the days the board showed live departures (reported by `StopBoardViewModel`, not for a sample place) and is due after 5 such days over at least a week, only on a day the board has already worked, at most every 120 days and never on an always-on wall display. Each app asks it 20 s after coming to the front and shows the store's own prompt (Play In-App Review in `AppActivity`, StoreKit in `ReviewPrompt.swift`), which decides for itself whether to appear. "Send feedback" in Settings > About opens an email to `Feedback.email` with the app version and device filled in (`Feedback.mailto`); the address is kept shifted in the source, never spelled out in the repo.
 
 **Modes** (`AppMode`, chosen on first launch by `ModeSelectionViewModel`, changeable in Settings): `BOARD` is the wall display described below; `ON_SPOT` follows the device. Both run through the same `StopBoardViewModel` and departures pipeline: in on-spot mode `favorites` holds the one selected nearby stop, routes come from the live fix via `getTripOptions` (several alternatives per destination, `fastestTrips` is a list per destination), and the wall-board features (pixel shift, auto-dim, camera wake, full screen, always-on, night refresh stretch) are off. `DeviceFollower` does the following: precise then approximate fix, acting only after 20 m of movement and at most every 15 s. Settings screens show only the sections for the current mode. An install from before modes with stops or destinations counts as `BOARD`, so wall displays are not stopped by the first-launch prompt.
 

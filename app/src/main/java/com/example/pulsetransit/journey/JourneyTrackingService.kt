@@ -53,7 +53,7 @@ class JourneyTrackingService : Service() {
         val withLocation = journey?.mode == JourneyTrackingMode.LOCATION && permissions.locationState() == PermissionState.GRANTED
         // Android refuses a location service started from the background (a sticky restart after the
         // process was killed), and on 12+ any service started from there: then without location, and
-        // failing that not at all. MainActivity starts it again when the app opens.
+        // failing that not at all. AppActivity starts it again when the app opens.
         val started =
             (if (withLocation) listOf(true, false) else listOf(false)).any { location ->
                 tryStartForeground(notification, location)

@@ -41,6 +41,7 @@ import com.example.pulsetransit.data.isInNorway
 import com.example.pulsetransit.data.legStops
 import com.example.pulsetransit.data.pace.WalkingPaceRecorder
 import com.example.pulsetransit.data.pace.WalkingSpeedProposal
+import com.example.pulsetransit.data.review.ReviewPrompter
 import com.example.pulsetransit.data.stopsAhead
 import com.example.pulsetransit.platform.ClockFormatter
 import com.example.pulsetransit.platform.ConnectivityMonitor
@@ -85,6 +86,7 @@ class StopBoardViewModel(
     private val deviceTimeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
     // One per app in production (Koin), shared with Settings and the journey tracker.
     private val walkingPace: WalkingPaceRecorder = WalkingPaceRecorder(settingsRepository, clock),
+    private val reviewPrompter: ReviewPrompter = ReviewPrompter(settingsRepository, clock),
 ) : ViewModel() {
     private companion object {
         // Auto theme hysteresis thresholds (lux). At/below DARK -> dark, at/above LIGHT -> light,
@@ -1068,6 +1070,9 @@ class StopBoardViewModel(
         // still returns here; don't let it overwrite the newer one.
         currentCoroutineContext().ensureActive()
         publishStopDepartures(stopId, limit, result)
+        // A day the board was of use, towards asking for a rating; a sample place is only a try-out.
+        val isLive = !result.failed && !result.isFromCache
+        if (isLive && result.data.isNotEmpty() && _uiState.value.samplePlace == null) reviewPrompter.onLiveDepartures()
         updateGroupedDepartures()
         val now = clock.now().toEpochMilliseconds()
         _uiState.update {

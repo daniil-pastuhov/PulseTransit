@@ -18,6 +18,7 @@ import com.example.pulsetransit.data.journey.JourneyTracker
 import com.example.pulsetransit.data.journey.watch.NoWatchLink
 import com.example.pulsetransit.data.journey.watch.WatchJourneyNotifier
 import com.example.pulsetransit.data.pace.WalkingPaceRecorder
+import com.example.pulsetransit.data.review.ReviewPrompter
 import com.example.pulsetransit.data.widget.BoardWidgetSource
 import com.example.pulsetransit.platform.JourneyLauncher
 import com.example.pulsetransit.platform.JourneyNotifier
@@ -74,6 +75,7 @@ val sharedModule =
         single<JourneyStore> { JourneyStoreImpl(prefs = get()) }
         single { JourneyOpenRequests() }
         single { WalkingPaceRecorder(settings = get()) }
+        single { ReviewPrompter(settings = get()) }
         single {
             val settings = get<SettingsRepository>()
             JourneyTracker(
@@ -105,6 +107,7 @@ val sharedModule =
                 connectivityMonitor = get(),
                 locationProvider = get(),
                 walkingPace = get(),
+                reviewPrompter = get(),
             )
         }
         viewModel { ModeSelectionViewModel(settingsRepository = get()) }

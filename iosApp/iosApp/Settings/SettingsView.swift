@@ -608,6 +608,10 @@ private struct ThemeSection: View {
                     onSelect: { viewModel.updateAutoThemeLightLux(lux: $0) }
                 )
             }
+            // The board acts on it when Settings closes: it offers the flag on the day, or takes it down.
+            SettingToggle(title: L("set_holiday_icon"), hint: L("set_holiday_icon_hint"), isOn: state.holidayIcon) {
+                viewModel.updateHolidayIcon(enabled: $0)
+            }
         }
     }
 }
@@ -857,6 +861,16 @@ private struct AboutSection: View {
                 }
             }
             .accessibilityIdentifier("settings.dataSources")
+            Button(action: { FeedbackMail.open() }) {
+                HStack {
+                    Image(systemName: "envelope").foregroundColor(Palette.primary).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("set_feedback")).font(.pulse(.body)).foregroundColor(Palette.textPrimary)
+                        Text(L("set_feedback_hint")).font(.pulse(.footnote)).foregroundColor(Palette.textSecondary)
+                    }
+                }
+            }
+            .accessibilityIdentifier("settings.feedback")
             HStack {
                 Image(systemName: "info.circle").foregroundColor(Palette.primary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {

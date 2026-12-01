@@ -23,6 +23,7 @@ import com.example.pulsetransit.data.WalkingSpeed
 import com.example.pulsetransit.data.WeatherInfo
 import com.example.pulsetransit.data.WeatherRepository
 import com.example.pulsetransit.data.pace.WalkingPaceRecord
+import com.example.pulsetransit.data.review.ReviewPromptRecord
 import com.example.pulsetransit.platform.ClockFormatter
 import com.example.pulsetransit.platform.ClockText
 import com.example.pulsetransit.platform.ConnectivityMonitor
@@ -569,6 +570,22 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setShowWeather(show: Boolean) {
         weatherShown = show
+    }
+
+    var holidayIconOn = false
+
+    override fun isHolidayIcon() = holidayIconOn
+
+    override fun setHolidayIcon(enabled: Boolean) {
+        holidayIconOn = enabled
+    }
+
+    var reviewRecord = ReviewPromptRecord()
+
+    override fun getReviewPrompt() = reviewRecord
+
+    override fun setReviewPrompt(record: ReviewPromptRecord) {
+        reviewRecord = record
     }
 
     override fun isDynamicRefreshEnabled() = dynamicRefresh

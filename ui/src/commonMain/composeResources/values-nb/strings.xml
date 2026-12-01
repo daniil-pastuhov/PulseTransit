@@ -561,6 +561,13 @@
     <string name="set_theme_title">Tema</string>
     <string name="set_theme_mode">Dag/natt-modus</string>
     <string name="set_theme_hint">Auto følger lyset i rommet, med lyssensoren.</string>
+    <string name="set_holiday_icon">Flagg på appikonet</string>
+    <string name="set_holiday_icon_hint">Appikonet viser det norske flagget 17. mai.</string>
+    <string name="holiday_icon_offer_title">Vise flagget på appikonet?</string>
+    <string name="holiday_icon_offer_message">Det er 17. mai. Ikonet byttes tilbake av seg selv neste gang du åpner appen etter i dag.</string>
+    <string name="holiday_icon_offer_accept">Vis flagget</string>
+    <string name="set_feedback">Send tilbakemelding</string>
+    <string name="set_feedback_hint">Meld fra om en feil eller foreslå noe, på e-post.</string>
     <string name="set_thresholds_title">Lysgrenser</string>
     <string name="set_thresholds_hint">Mellom de to beholdes temaet, så det ikke blinker i skumringen.</string>
     <string name="set_thresholds_dark">Mørkt under</string>

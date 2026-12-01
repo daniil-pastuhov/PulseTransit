@@ -31,6 +31,7 @@ import com.example.pulsetransit.platform.LocationProvider
 import com.example.pulsetransit.platform.LocationResult
 import com.example.pulsetransit.platform.WatchAvailability
 import com.example.pulsetransit.platform.WatchLink
+import com.example.pulsetransit.platform.holidayIconDefault
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -131,6 +132,9 @@ class SettingsViewModel(
         val showMessages: Boolean = true,
         val showCancelledLines: Boolean = false,
         val showWeather: Boolean = true,
+        val holidayIcon: Boolean = false,
+        /** False where the platform has no app icon to swap: the switch is not shown. */
+        val holidayIconOffered: Boolean = holidayIconDefault != null,
         val autoThemeDarkLux: Float = 10f,
         val autoThemeLightLux: Float = 40f,
         val currentLux: Float? = null,
@@ -232,6 +236,7 @@ class SettingsViewModel(
                 showMessages = settingsRepository.isShowMessages(),
                 showCancelledLines = settingsRepository.isShowCancelledLines(),
                 showWeather = settingsRepository.isShowWeather(),
+                holidayIcon = settingsRepository.isHolidayIcon(),
                 autoThemeDarkLux = settingsRepository.getAutoThemeDarkLux(),
                 autoThemeLightLux = settingsRepository.getAutoThemeLightLux(),
                 cameraMotionWake = settingsRepository.isCameraMotionWakeEnabled(),
@@ -431,6 +436,11 @@ class SettingsViewModel(
     fun updateShowWeather(show: Boolean) {
         settingsRepository.setShowWeather(show)
         _uiState.update { it.copy(showWeather = show) }
+    }
+
+    fun updateHolidayIcon(enabled: Boolean) {
+        settingsRepository.setHolidayIcon(enabled)
+        _uiState.update { it.copy(holidayIcon = enabled) }
     }
 
     fun updateDynamicRefresh(enabled: Boolean) {

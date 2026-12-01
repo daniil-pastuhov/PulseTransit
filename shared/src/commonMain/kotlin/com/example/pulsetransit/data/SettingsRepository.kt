@@ -1,6 +1,7 @@
 package com.example.pulsetransit.data
 
 import com.example.pulsetransit.data.pace.WalkingPaceRecord
+import com.example.pulsetransit.data.review.ReviewPromptRecord
 import kotlinx.coroutines.flow.Flow
 
 interface SettingsRepository {
@@ -168,6 +169,16 @@ interface SettingsRepository {
     fun isShowWeather(): Boolean
 
     fun setShowWeather(show: Boolean)
+
+    /** Whether the app icon shows the Norwegian flag on public holidays ([HolidayIcon]). */
+    fun isHolidayIcon(): Boolean
+
+    fun setHolidayIcon(enabled: Boolean)
+
+    /** The days of use behind the request for a store rating ([ReviewPrompter]). */
+    fun getReviewPrompt(): ReviewPromptRecord
+
+    fun setReviewPrompt(record: ReviewPromptRecord)
 
     fun getSelectedQuays(stopId: String): Set<String>?
 

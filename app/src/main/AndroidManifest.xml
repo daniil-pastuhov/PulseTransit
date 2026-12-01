@@ -48,14 +48,36 @@
             android:value="${crashlyticsCollectionEnabled}" />
 
         <activity
+            android:name=".AppActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <!-- The launcher's two entries into AppActivity, of which LauncherIcon keeps exactly one
+             enabled: the everyday icon, and the flag icon on Norway's public holidays. The everyday
+             one keeps the name the activity had when it was the launcher entry itself, so home
+             screens that pinned it still find it. -->
+        <activity-alias
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:targetActivity=".AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".HolidayLauncher"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_holiday"
+            android:roundIcon="@mipmap/ic_launcher_holiday_round"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".journey.JourneyTrackingService"

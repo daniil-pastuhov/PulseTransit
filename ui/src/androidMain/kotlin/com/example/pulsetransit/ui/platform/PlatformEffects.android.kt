@@ -244,3 +244,5 @@ actual fun appVersion(): String {
             .orEmpty()
     }
 }
+
+actual fun deviceSummary(): String = "Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}"

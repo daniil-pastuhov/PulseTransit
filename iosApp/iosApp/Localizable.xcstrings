@@ -2208,6 +2208,57 @@
         }
       }
     },
+    "holiday_icon_offer_accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the flag"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vis flagget"
+          }
+        }
+      }
+    },
+    "holiday_icon_offer_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It’s 17 May. The icon changes back by itself the next time you open the app after today."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det er 17. mai. Ikonet byttes tilbake av seg selv neste gang du åpner appen etter i dag."
+          }
+        }
+      }
+    },
+    "holiday_icon_offer_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the flag on the app icon?"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vise flagget på appikonet?"
+          }
+        }
+      }
+    },
     "intro_choose_stops_body": {
       "extractionState": "manual",
       "localizations": {
@@ -7071,6 +7122,40 @@
         }
       }
     },
+    "set_feedback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send feedback"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send tilbakemelding"
+          }
+        }
+      }
+    },
+    "set_feedback_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report a problem or suggest something, by email."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meld fra om en feil eller foreslå noe, på e-post."
+          }
+        }
+      }
+    },
     "set_filtered_footer": {
       "extractionState": "manual",
       "localizations": {
@@ -7152,6 +7237,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skjuler systemlinjene"
+          }
+        }
+      }
+    },
+    "set_holiday_icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flag on the app icon"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flagg på appikonet"
+          }
+        }
+      }
+    },
+    "set_holiday_icon_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app icon shows the Norwegian flag on 17 May, Constitution Day."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appikonet viser det norske flagget 17. mai."
           }
         }
       }

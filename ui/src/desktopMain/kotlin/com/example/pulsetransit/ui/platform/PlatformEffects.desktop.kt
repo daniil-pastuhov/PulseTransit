@@ -73,3 +73,5 @@ actual fun SystemBackHandler(
 /** The desktop app is a development tool with no release of its own. */
 @Composable
 actual fun appVersion(): String = "dev"
+
+actual fun deviceSummary(): String = "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
