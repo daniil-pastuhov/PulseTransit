@@ -34,3 +34,8 @@
 # Garmin Connect IQ companion SDK: its classes cross a binder to the Garmin Connect app and are
 # parcelled by name.
 -keep class com.garmin.android.connectiq.** { *; }
+
+# Play In-App Review's ktx is compiled against a newer play-services-basement than the one the
+# app resolves, and refers to an annotation that only that one has. An annotation alone: nothing
+# reads it at run time.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
