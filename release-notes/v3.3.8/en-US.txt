@@ -1,0 +1,4 @@
+• On 17 May the app icon shows the Norwegian flag. You can turn this off in Settings > Theme.
+• New "Send feedback" in Settings: email us about a bug or an idea, with the app version and device filled in.
+• The themed app icon now shows the board instead of a blank shape.
+• Once you've used the app for a while, it may ask you to rate it. It never asks on an always-on wall display.

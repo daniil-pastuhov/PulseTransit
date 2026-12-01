@@ -1,0 +1,4 @@
+• 17. mai viser appikonet det norske flagget. Du kan slå det av under Innstillinger > Tema.
+• Nytt valg, «Send tilbakemelding», i Innstillinger: send oss en e-post om en feil eller en idé, med appversjon og enhet allerede fylt inn.
+• Det tematiserte appikonet viser nå tavlen i stedet for en tom form.
+• Når du har brukt appen en stund, kan den be deg gi den en vurdering. Den spør aldri på en skjerm som står på hele tiden på veggen.
