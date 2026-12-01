@@ -195,6 +195,9 @@ dependencies {
     // Garmin Connect IQ: shows a followed journey on a Garmin watch (journey/GarminWatchLink)
     implementation(libs.garmin.connectiq)
 
+    // Play's rating prompt, asked for by ReviewPrompter's rule
+    implementation(libs.play.review.ktx)
+
     // Kotlinx Serialization (navigation keys)
     implementation(libs.kotlinx.serialization.json)
 

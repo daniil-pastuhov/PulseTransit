@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.AppMode
+import com.example.pulsetransit.data.Feedback
 import com.example.pulsetransit.data.RoutePreference
 import com.example.pulsetransit.data.RouteTransportMode
 import com.example.pulsetransit.data.SettingsRepository
@@ -82,6 +84,7 @@ import com.example.pulsetransit.ui.components.ReorderableColumn
 import com.example.pulsetransit.ui.components.StopPlaceSaver
 import com.example.pulsetransit.ui.components.scheduleSummary
 import com.example.pulsetransit.ui.platform.appVersion
+import com.example.pulsetransit.ui.platform.deviceSummary
 import com.example.pulsetransit.ui.resources.*
 import com.example.pulsetransit.ui.viewmodel.SettingsViewModel
 import com.example.pulsetransit.ui.viewmodel.SettingsViewModel.SettingsUndo
@@ -732,12 +735,22 @@ private fun TransportSection(
 /** Where the data comes from, and the app's version. */
 @Composable
 private fun AboutSection(onOpenDataSources: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val version = appVersion()
     SettingsSection(title = stringResource(Res.string.set_about_title)) {
         SettingLink(
             icon = PulseIcons.Apartment,
             title = stringResource(Res.string.data_sources_row),
             hint = stringResource(Res.string.data_sources_row_hint),
             onClick = onOpenDataSources,
+        )
+        SettingsDivider()
+        SettingLink(
+            icon = PulseIcons.Mail,
+            title = stringResource(Res.string.set_feedback),
+            hint = stringResource(Res.string.set_feedback_hint),
+            // Fails where no app handles mail; there is then nothing to open.
+            onClick = { runCatching { uriHandler.openUri(Feedback.mailto(version, deviceSummary())) } },
         )
         SettingsDivider()
         Row(
@@ -750,7 +763,7 @@ private fun AboutSection(onOpenDataSources: () -> Unit) {
                 Text(stringResource(Res.string.set_version), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(Res.string.set_version_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(appVersion(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(version, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -89,3 +89,6 @@ expect fun SystemBackHandler(
 /** The app's version as people see it in the store, e.g. "3.2.1". */
 @Composable
 expect fun appVersion(): String
+
+/** The system and the device, as a feedback email names them: "Android 16, Google Pixel 9". */
+expect fun deviceSummary(): String

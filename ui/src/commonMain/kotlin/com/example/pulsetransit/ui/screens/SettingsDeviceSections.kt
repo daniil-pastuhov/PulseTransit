@@ -104,6 +104,15 @@ internal fun ThemeSection(
                 onSelect = viewModel::updateAutoThemeLightLux,
             )
         }
+        if (state.holidayIconOffered) {
+            SettingsDivider()
+            SettingSwitch(
+                title = stringResource(Res.string.set_holiday_icon),
+                hint = stringResource(Res.string.set_holiday_icon_hint),
+                checked = state.holidayIcon,
+                onCheckedChange = viewModel::updateHolidayIcon,
+            )
+        }
     }
 }
 

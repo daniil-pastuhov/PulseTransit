@@ -1,6 +1,8 @@
 package com.example.pulsetransit.data
 
 import com.example.pulsetransit.data.pace.WalkingPaceRecord
+import com.example.pulsetransit.data.review.ReviewPromptRecord
+import com.example.pulsetransit.platform.holidayIconDefault
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -394,6 +396,21 @@ class SettingsRepositoryImpl(
     override fun isShowWeather(): Boolean = prefs.getBoolean("show_weather", true)
 
     override fun setShowWeather(show: Boolean) = prefs.putBoolean("show_weather", show)
+
+    override fun isHolidayIcon(): Boolean = prefs.getBoolean("holiday_icon", holidayIconDefault ?: false)
+
+    override fun setHolidayIcon(enabled: Boolean) = prefs.putBoolean("holiday_icon", enabled)
+
+    override fun getReviewPrompt(): ReviewPromptRecord {
+        val jsonStr = prefs.getStringOrNull("review_prompt") ?: return ReviewPromptRecord()
+        return try {
+            json.decodeFromString<ReviewPromptRecord>(jsonStr)
+        } catch (_: Exception) {
+            ReviewPromptRecord()
+        }
+    }
+
+    override fun setReviewPrompt(record: ReviewPromptRecord) = prefs.putString("review_prompt", json.encodeToString(record))
 
     override fun isDynamicRefreshEnabled(): Boolean = prefs.getBoolean("dynamic_refresh", true)
 

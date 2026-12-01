@@ -28,7 +28,7 @@ import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
-import com.example.pulsetransit.MainActivity
+import com.example.pulsetransit.AppActivity
 import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.data.widget.BoardWidgetSource
 import com.example.pulsetransit.data.widget.pickWidgetPlace
@@ -82,7 +82,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             }
                         },
                         onOpenApp = {
-                            startActivity(Intent(this@WidgetConfigActivity, MainActivity::class.java))
+                            startActivity(Intent(this@WidgetConfigActivity, AppActivity::class.java))
                             finish()
                         },
                     )

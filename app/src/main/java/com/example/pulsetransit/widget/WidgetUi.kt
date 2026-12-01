@@ -41,7 +41,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.example.pulsetransit.MainActivity
+import com.example.pulsetransit.AppActivity
 import com.example.pulsetransit.R
 import com.example.pulsetransit.theme.DarkLineColors
 import com.example.pulsetransit.theme.LightLineColors
@@ -67,8 +67,8 @@ fun WidgetCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val intent =
-        Intent(LocalContext.current, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_OPEN, target.name)
+        Intent(LocalContext.current, AppActivity::class.java)
+            .putExtra(AppActivity.EXTRA_OPEN, target.name)
             // One intent per target, or the system hands every widget the first one's extras.
             .setData(Uri.parse("pulsetransit://widget/${target.name.lowercase()}"))
     Column(

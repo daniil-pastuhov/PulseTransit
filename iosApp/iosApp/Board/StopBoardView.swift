@@ -17,6 +17,8 @@ struct StopBoardView: View {
     #else
     @State private var showSettings = false
     #endif
+    /// The question before the icon gets the flag on Norway's national day.
+    @State private var offersHolidayIcon = false
     /// The fastest route whose details are open.
     @State private var detailsTrip: TripSelection?
     /// The open route search; see `openRouteSearch(on:)`.
@@ -83,9 +85,23 @@ struct StopBoardView: View {
             // As Android refreshes its widgets when the app stops: they show what the board last
             // saw, including where on-spot mode last found the device.
             if phase == .background { WidgetCenter.shared.reloadAllTimelines() }
+            if phase == .active { checkHolidayIcon() }
         }
         .onChange(of: showSettings) { open in
             if open { viewModel.stopCameraMotion() }
+        }
+        // The icon is changed only with a yes, and the user is told it will not stay.
+        .alert(L("holiday_icon_offer_title"), isPresented: $offersHolidayIcon) {
+            Button(L("holiday_icon_offer_accept")) { HolidayAppIcon.showFlag() }
+            Button(L("not_now"), role: .cancel) {}
+        } message: {
+            Text(L("holiday_icon_offer_message"))
+        }
+        // A little after the app comes to the front, so the board is read before anything is asked.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            try? await Task.sleep(nanoseconds: UInt64(ReviewPrompt.delaySeconds * 1_000_000_000))
+            if !Task.isCancelled && !showSettings && !offersHolidayIcon { ReviewPrompt.askIfDue() }
         }
         .sheet(isPresented: $showSettings, onDismiss: {
             // Settings are not reactive: the board re-reads them when Settings closes, as Android
@@ -97,6 +113,7 @@ struct StopBoardView: View {
             startCameraIfAllowed()
             // Stops or destinations may have changed, which the widgets show.
             WidgetCenter.shared.reloadAllTimelines()
+            checkHolidayIcon()
         }) {
             SettingsView(themeMode: state.themeMode)
                 .pageSizedSheet()
@@ -326,6 +343,12 @@ extension StopBoardView {
 #endif
 
 extension StopBoardView {
+    /// Takes the flag icon down once the day is over, and on the day asks before putting it up.
+    private func checkHolidayIcon() {
+        HolidayAppIcon.restoreIfOver()
+        if !showSettings && HolidayAppIcon.shouldOffer() { offersHolidayIcon = true }
+    }
+
     /// Starts camera motion wake if the setting is on and camera access is granted. It never asks
     /// for access: Settings does, with its rationale, where camera wake is turned on.
     /// `startCameraMotion()` itself does nothing while the setting is off.

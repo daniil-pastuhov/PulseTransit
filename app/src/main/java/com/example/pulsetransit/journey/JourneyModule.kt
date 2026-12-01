@@ -10,7 +10,7 @@ import org.koin.dsl.module
 
 /**
  * Journey alerts' Android services. In the app module rather than `androidPlatformModule`, since
- * the notifications open [com.example.pulsetransit.MainActivity] and use the UI's strings.
+ * the notifications open [com.example.pulsetransit.AppActivity] and use the UI's strings.
  */
 val journeyModule =
     module {

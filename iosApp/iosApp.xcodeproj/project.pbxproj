@@ -14,19 +14,19 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		A10000000000000000000231 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A10000000000000000000060 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A10000000000000000000040;
-			remoteInfo = iosApp;
-		};
 		A10000000000000000000131 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A10000000000000000000060 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A10000000000000000000140;
 			remoteInfo = JourneyActivity;
+		};
+		A10000000000000000000231 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000060 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000040;
+			remoteInfo = iosApp;
 		};
 		A10000000000000000000331 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -65,38 +65,58 @@
 /* Begin PBXFileReference section */
 		A10000000000000000000001 /* PulseTransit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseTransit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000002 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
-		A10000000000000000000201 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000101 /* JourneyActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = JourneyActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000103 /* JourneyActivity-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "JourneyActivity-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000000104 /* iosApp-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "iosApp-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000000105 /* iosApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
 		A10000000000000000000106 /* JourneyActivity.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = JourneyActivity.entitlements; sourceTree = "<group>"; };
+		A10000000000000000000201 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000301 /* PulseTransitWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PulseTransitWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000010 /* iosApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = iosApp;
-			sourceTree = "<group>";
-		};
-		A10000000000000000000210 /* iosAppUITests */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = iosAppUITests;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000110 /* JourneyActivity */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = JourneyActivity;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000111 /* JourneyActivityShared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = JourneyActivityShared;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000210 /* iosAppUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = iosAppUITests;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000310 /* WatchApp */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = WatchApp;
 			sourceTree = "<group>";
 		};
@@ -486,6 +506,7 @@
 		A10000000000000000000082 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconHoliday;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Configuration/iosApp.entitlements;
@@ -530,6 +551,7 @@
 		A10000000000000000000083 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconHoliday;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Configuration/iosApp.entitlements;
