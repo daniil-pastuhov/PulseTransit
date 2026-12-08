@@ -156,10 +156,16 @@ struct FollowedJourneyBar: View {
 }
 
 extension JourneyAlertsModel where ViewModel == JourneyAlertsViewModel, State == JourneyAlertsViewModel.UiState {
-    /// The rationale's choice: records it, then shows the system prompts it needs and reports back.
+    /// The rationale's choice: records it. The board then shows the system prompts it needs
+    /// (`askPermissions`), as it does for a journey handed over from another device.
     @MainActor
     func choose(_ mode: JourneyTrackingMode) {
         viewModel.onRationaleChoice(mode: mode)
+    }
+
+    /// Shows the system prompts the view model asked for, if any, and reports back.
+    @MainActor
+    func askPermissions() {
         guard let request = viewModel.uiState.value.permissionRequest else { return }
         Task { @MainActor in
             let granted = await JourneyPermissionsSource.shared.request(

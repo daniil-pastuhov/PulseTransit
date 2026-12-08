@@ -11,6 +11,7 @@ import com.example.pulsetransit.data.WeatherRepository
 import com.example.pulsetransit.data.WeatherRepositoryImpl
 import com.example.pulsetransit.data.cache.CacheDatabase
 import com.example.pulsetransit.data.createHttpClient
+import com.example.pulsetransit.data.journey.JourneyHandoff
 import com.example.pulsetransit.data.journey.JourneyOpenRequests
 import com.example.pulsetransit.data.journey.JourneyStore
 import com.example.pulsetransit.data.journey.JourneyStoreImpl
@@ -74,6 +75,7 @@ val sharedModule =
         single { BoardWidgetSource(enturRepository = get(), weatherRepository = get(), settingsRepository = get()) }
         single<JourneyStore> { JourneyStoreImpl(prefs = get()) }
         single { JourneyOpenRequests() }
+        single { JourneyHandoff() }
         single { WalkingPaceRecorder(settings = get()) }
         single { ReviewPrompter(settings = get()) }
         single {
@@ -112,7 +114,7 @@ val sharedModule =
         }
         viewModel { ModeSelectionViewModel(settingsRepository = get()) }
         viewModel { DataSourcesViewModel(repository = get(), settingsRepository = get()) }
-        viewModel { JourneyAlertsViewModel(store = get(), permissions = get(), launcher = get(), openRequests = get(), watchLink = getOrNull()) }
+        viewModel { JourneyAlertsViewModel(store = get(), permissions = get(), launcher = get(), openRequests = get(), handoff = get(), watchLink = getOrNull()) }
         viewModel {
             AppUpdateViewModel(checker = get(), settingsRepository = get(), connectivityMonitor = get())
         }

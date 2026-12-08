@@ -192,6 +192,10 @@ struct StopBoardView: View {
                 }
             )
             .environmentObject(journeyModel)
+            .journeyHandoff(journeyModel.state.activeJourney)
+            // After the rationale's choice, or for a journey handed over from another device.
+            .onAppear { journeyModel.askPermissions() }
+            .onChange(of: journeyModel.state.permissionRequest) { _ in journeyModel.askPermissions() }
             .onAppear { if journeyModel.state.openJourneyRequested { openFollowedJourney() } }
             .onChange(of: journeyModel.state.openJourneyRequested) { requested in
                 if requested { openFollowedJourney() }

@@ -7,6 +7,7 @@
      For a Garmin watch (Platform/GarminWatch.swift): gcm-ciq opens Garmin Connect to choose the watch,
      which answers on the pulsetransit-ciq URL scheme, and the Bluetooth background mode keeps a
      followed journey reaching the watch with the app in the background.
+     NSUserActivityTypes declares the Handoff of a followed journey (Platform/JourneyHandoff.swift).
      UIAppFonts registers the bundled Public Sans (Fonts/, see JourneyActivityShared/PulseFont.swift). -->
 <plist version="1.0">
 <dict>
@@ -30,6 +31,10 @@
 				<string>pulsetransit-ciq</string>
 			</array>
 		</dict>
+	</array>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.homieapps.pulsetransit.journey</string>
 	</array>
 	<key>UIAppFonts</key>
 	<array>

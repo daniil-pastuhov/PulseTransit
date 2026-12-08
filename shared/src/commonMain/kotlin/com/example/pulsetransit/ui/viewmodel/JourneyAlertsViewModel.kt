@@ -3,6 +3,8 @@ package com.example.pulsetransit.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pulsetransit.data.TripInfo
+import com.example.pulsetransit.data.journey.JourneyAlertPlanner
+import com.example.pulsetransit.data.journey.JourneyHandoff
 import com.example.pulsetransit.data.journey.JourneyOpenRequests
 import com.example.pulsetransit.data.journey.JourneyStore
 import com.example.pulsetransit.data.journey.JourneyTrackingMode
@@ -33,12 +35,17 @@ import kotlin.time.Clock
  *
  * With a watch connected that lacks the watch app ([watchLink]), a followed journey also offers
  * the app, until it is installed or the offer is turned down.
+ *
+ * A journey handed over from another of the user's devices ([handoff]) is followed here as it was
+ * there, see [onHandoff].
  */
+@Suppress("LongParameterList") // the constructor is the DI seam
 class JourneyAlertsViewModel(
     private val store: JourneyStore,
     private val permissions: JourneyPermissions,
     private val launcher: JourneyLauncher,
     private val openRequests: JourneyOpenRequests,
+    private val handoff: JourneyHandoff = JourneyHandoff(),
     private val watchLink: WatchLink? = null,
     private val clock: Clock = Clock.System,
 ) : ViewModel() {
@@ -84,6 +91,9 @@ class JourneyAlertsViewModel(
 
     private var pendingTrip: TripInfo? = null
 
+    /** A journey from another device, waiting for the system prompts it needs here. */
+    private var pendingHandoff: TrackedJourney? = null
+
     init {
         refreshPermissions()
         viewModelScope.launch {
@@ -106,6 +116,60 @@ class JourneyAlertsViewModel(
         viewModelScope.launch {
             openRequests.pending.collect { pending -> _uiState.update { it.copy(openJourneyRequested = pending) } }
         }
+        viewModelScope.launch {
+            handoff.incoming.collect { journey ->
+                if (journey != null) {
+                    handoff.consume()
+                    onHandoff(journey)
+                }
+            }
+        }
+    }
+
+    /**
+     * Another of the user's devices handed [journey] over: it is followed here from where it was
+     * (the alerts already shown stay shown) and its details open. The mode was chosen there, so
+     * there is no rationale; only the system prompts this device never showed are shown first
+     * ([UiState.permissionRequest]). With notifications denied here nothing is followed, as
+     * without the button, and with location denied it follows times only.
+     */
+    private fun onHandoff(journey: TrackedJourney) {
+        val end = JourneyAlertPlanner.endMillis(journey)
+        val over = end != null && clock.now().toEpochMilliseconds() >= end
+        val notifications = permissions.notificationState()
+        val location = permissions.locationState()
+        when {
+            !permissions.isSupported || over -> Unit
+            // Already followed here: this device's copy is at least as far along.
+            store.active.value?.id == journey.id -> openRequests.request()
+            notifications == PermissionState.DENIED -> refreshPermissions()
+            notifications == PermissionState.NOT_ASKED ||
+                (journey.mode.usesLocation && location == PermissionState.NOT_ASKED) -> {
+                pendingTrip = null
+                pendingHandoff = journey
+                _uiState.update {
+                    it.copy(
+                        rationaleFor = null,
+                        permissionRequest =
+                            PermissionRequest(
+                                mode = journey.mode,
+                                notifications = notifications != PermissionState.GRANTED,
+                                location = journey.mode.usesLocation && location != PermissionState.GRANTED,
+                            ),
+                    )
+                }
+            }
+            else -> continueHere(journey, locationGranted = location == PermissionState.GRANTED)
+        }
+    }
+
+    private fun continueHere(
+        journey: TrackedJourney,
+        locationGranted: Boolean,
+    ) {
+        val mode = if (journey.mode.usesLocation && !locationGranted) JourneyTrackingMode.TIME_ONLY else journey.mode
+        follow(journey.copy(mode = mode), fellBack = mode != journey.mode)
+        openRequests.request()
     }
 
     /** The board has opened the details asked for by [UiState.openJourneyRequested]. */
@@ -177,11 +241,15 @@ class JourneyAlertsViewModel(
     ) {
         val request = _uiState.value.permissionRequest ?: return
         val trip = pendingTrip
+        val handedOver = pendingHandoff
         pendingTrip = null
+        pendingHandoff = null
         permissions.markAsked(notifications = request.notifications, location = request.location)
         _uiState.update { it.copy(permissionRequest = null) }
         refreshPermissions()
-        if (trip == null || !notificationsGranted) return
+        if (!notificationsGranted) return
+        if (handedOver != null) continueHere(handedOver, locationGranted)
+        if (trip == null) return
         val mode = if (request.mode.usesLocation && !locationGranted) JourneyTrackingMode.TIME_ONLY else request.mode
         start(trip, mode, fellBack = mode != request.mode)
     }
@@ -213,15 +281,23 @@ class JourneyAlertsViewModel(
         mode: JourneyTrackingMode,
         fellBack: Boolean = false,
     ) {
-        _uiState.update { it.copy(followingWithoutLocation = fellBack) }
-        store.start(
+        follow(
             TrackedJourney(
                 id = journeyId(trip),
                 trip = trip,
                 mode = mode,
                 startedAtMillis = clock.now().toEpochMilliseconds(),
             ),
+            fellBack,
         )
+    }
+
+    private fun follow(
+        journey: TrackedJourney,
+        fellBack: Boolean,
+    ) {
+        _uiState.update { it.copy(followingWithoutLocation = fellBack) }
+        store.start(journey)
         launcher.start()
     }
 
