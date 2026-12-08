@@ -1,11 +1,16 @@
 package com.example.pulsetransit
 
+import android.app.HandoffActivityData
+import android.app.HandoffActivityDataRequestInfo
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +23,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.pulsetransit.data.AppMode
 import com.example.pulsetransit.data.SettingsRepository
+import com.example.pulsetransit.data.journey.JourneyHandoff
 import com.example.pulsetransit.data.journey.JourneyOpenRequests
 import com.example.pulsetransit.data.journey.JourneyStore
 import com.example.pulsetransit.data.review.ReviewPrompter
@@ -30,6 +36,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -38,6 +46,7 @@ class AppActivity : ComponentActivity() {
     private val journeyStore: JourneyStore by inject()
     private val journeyLauncher: JourneyLauncher by inject()
     private val journeyOpenRequests: JourneyOpenRequests by inject()
+    private val journeyHandoff: JourneyHandoff by inject()
     private val reviewPrompter: ReviewPrompter by inject()
 
     /** A widget's request to open a screen ([EXTRA_OPEN]), until navigation has opened it. */
@@ -51,6 +60,17 @@ class AppActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             handleJourneyIntent(intent)
             handleOpenIntent(intent)
+            handleHandoffIntent(intent)
+        }
+
+        // Continue On (Android 17): a followed journey is offered to the user's other devices,
+        // and only while one is followed, so the board alone is never suggested there.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            lifecycleScope.launch {
+                journeyStore.active.map { it != null }.distinctUntilChanged().collect { following ->
+                    setHandoffEnabled(following, null)
+                }
+            }
         }
 
         // Full screen and always-on are wall-board settings; on-spot mode is a phone in the hand.
@@ -98,6 +118,19 @@ class AppActivity : ComponentActivity() {
         super.onNewIntent(intent)
         handleJourneyIntent(intent)
         handleOpenIntent(intent)
+        handleHandoffIntent(intent)
+    }
+
+    /**
+     * What another device needs to follow the journey on: this activity, started there with the
+     * journey among its extras ([handleHandoffIntent]). Without a journey (it ended as the system
+     * asked) the other device just opens the board.
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    override fun onHandoffActivityDataRequested(handoffRequestInfo: HandoffActivityDataRequestInfo): HandoffActivityData {
+        val extras = PersistableBundle()
+        journeyStore.active.value?.let { extras.putString(JourneyHandoff.KEY, JourneyHandoff.encode(it)) }
+        return HandoffActivityData.Builder(componentName).setExtras(extras).build()
     }
 
     override fun onStart() {
@@ -137,6 +170,16 @@ class AppActivity : ComponentActivity() {
     /** A tap on a journey notification opens the followed journey's details. */
     private fun handleJourneyIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_SHOW_JOURNEY, false) == true) journeyOpenRequests.request()
+    }
+
+    /**
+     * The user continued a journey followed on another device here: the board follows it on. Not
+     * when the activity comes back from Recents with that old intent, which would bring back a
+     * journey since stopped.
+     */
+    private fun handleHandoffIntent(intent: Intent?) {
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.getStringExtra(JourneyHandoff.KEY)?.let { journeyHandoff.receive(it) }
     }
 
     /** A tap on a widget that is missing a stop or destination opens where to add one. */

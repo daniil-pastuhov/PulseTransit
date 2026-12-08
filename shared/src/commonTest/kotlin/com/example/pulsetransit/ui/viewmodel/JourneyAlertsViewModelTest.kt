@@ -2,6 +2,7 @@ package com.example.pulsetransit.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.example.pulsetransit.data.journey.JourneyFixtures
+import com.example.pulsetransit.data.journey.JourneyHandoff
 import com.example.pulsetransit.data.journey.JourneyOpenRequests
 import com.example.pulsetransit.data.journey.JourneyStoreImpl
 import com.example.pulsetransit.data.journey.JourneyTrackingMode
@@ -90,13 +91,15 @@ class JourneyAlertsViewModelTest {
     private val store = JourneyStoreImpl(MapSettings())
     private val launcher = FakeLauncher()
     private val openRequests = JourneyOpenRequests()
+    private val handoff = JourneyHandoff()
+    private var nowMillis = JourneyFixtures.T0
     private val trip = JourneyFixtures.trip
 
     /** Another route: the same legs on other service journeys, so another journey. */
     private val otherTrip = trip.copy(legs = trip.legs.map { it.copy(serviceJourneyId = it.serviceJourneyId?.plus(":later")) })
     private val clock =
         object : Clock {
-            override fun now() = Instant.fromEpochMilliseconds(JourneyFixtures.T0)
+            override fun now() = Instant.fromEpochMilliseconds(nowMillis)
         }
 
     @BeforeTest
@@ -109,7 +112,7 @@ class JourneyAlertsViewModelTest {
         permissions: FakePermissions,
         body: suspend TestScope.(JourneyAlertsViewModel) -> Unit,
     ) = runTest(dispatcher) {
-        val vm = JourneyAlertsViewModel(store, permissions, launcher, openRequests, watch, clock)
+        val vm = JourneyAlertsViewModel(store, permissions, launcher, openRequests, handoff, watch, clock)
         runCurrent()
         try {
             body(vm)
@@ -401,6 +404,98 @@ class JourneyAlertsViewModelTest {
             assertTrue(vm.uiState.value.available)
         }
     }
+
+    /** The journey as another device followed it: by location, some alerts already shown. */
+    private val handedOver = JourneyFixtures.journey(JourneyTrackingMode.LOCATION, fired = setOf("walk-0", "depart-1"))
+
+    private fun TestScope.handOver() {
+        assertTrue(handoff.receive(JourneyHandoff.encode(handedOver)))
+        runCurrent()
+        assertNull(handoff.incoming.value, "taken by the board")
+    }
+
+    @Test
+    fun `a journey handed over is followed from where it was and opens`() =
+        vmTest(FakePermissions(GRANTED, GRANTED)) { vm ->
+            handOver()
+
+            assertEquals(handedOver, store.active.value)
+            assertEquals(1, launcher.starts)
+            assertTrue(vm.uiState.value.openJourneyRequested)
+            assertNull(vm.uiState.value.permissionRequest)
+        }
+
+    @Test
+    fun `a journey handed over asks for what this device never asked and then follows`() =
+        vmTest(FakePermissions(NOT_ASKED, NOT_ASKED)) { vm ->
+            handOver()
+
+            assertNull(store.active.value)
+            assertNull(vm.uiState.value.rationaleFor, "the mode was chosen on the other device")
+            assertEquals(
+                JourneyAlertsViewModel.PermissionRequest(JourneyTrackingMode.LOCATION, notifications = true, location = true),
+                vm.uiState.value.permissionRequest,
+            )
+
+            vm.onPermissionsResult(notificationsGranted = true, locationGranted = false)
+            runCurrent()
+            assertEquals(handedOver.copy(mode = JourneyTrackingMode.TIME_ONLY), store.active.value)
+            assertTrue(vm.uiState.value.followingWithoutLocation)
+            assertTrue(vm.uiState.value.openJourneyRequested)
+            assertEquals(1, launcher.starts)
+        }
+
+    @Test
+    fun `a journey handed over follows times only where location is denied`() =
+        vmTest(FakePermissions(GRANTED, DENIED)) { vm ->
+            handOver()
+
+            assertEquals(JourneyTrackingMode.TIME_ONLY, followedMode)
+            assertTrue(vm.uiState.value.followingWithoutLocation)
+        }
+
+    @Test
+    fun `a journey handed over is not followed where notifications are denied`() =
+        vmTest(FakePermissions(DENIED, GRANTED)) { vm ->
+            handOver()
+
+            assertNull(store.active.value)
+            assertNull(vm.uiState.value.permissionRequest)
+            assertEquals(0, launcher.starts)
+        }
+
+    @Test
+    fun `a journey handed over is not followed when its prompt is refused`() =
+        vmTest(FakePermissions(NOT_ASKED, GRANTED)) { vm ->
+            handOver()
+            vm.onPermissionsResult(notificationsGranted = false, locationGranted = true)
+            runCurrent()
+
+            assertNull(store.active.value)
+            assertFalse(vm.uiState.value.openJourneyRequested)
+        }
+
+    @Test
+    fun `a journey handed over after it arrived is dropped`() =
+        vmTest(FakePermissions(GRANTED, GRANTED)) { vm ->
+            nowMillis = JourneyFixtures.at(32)
+            handOver()
+
+            assertNull(store.active.value)
+            assertFalse(vm.uiState.value.openJourneyRequested)
+        }
+
+    @Test
+    fun `a journey handed over that is already followed here only opens`() =
+        vmTest(FakePermissions(GRANTED, GRANTED)) { vm ->
+            val here = handedOver.copy(firedAlertIds = handedOver.firedAlertIds + "next-stop-1")
+            store.start(here)
+            handOver()
+
+            assertEquals(here, store.active.value)
+            assertEquals(0, launcher.starts)
+            assertTrue(vm.uiState.value.openJourneyRequested)
+        }
 
     @Test
     fun `show journey from a notification opens the details once`() =
