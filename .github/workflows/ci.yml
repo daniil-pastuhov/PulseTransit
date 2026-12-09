@@ -11,7 +11,7 @@ name: CI
 # - Each push to a release/vX.Y.Z branch publishes the bundle and the store listing to the Play
 #   internal track and uploads a TestFlight build for internal testers, with the notes in
 #   release-notes/vX.Y.Z/.
-# - Merging that branch's PR promotes the internal Play release to closed testing (alpha), submits
+# - Merging that branch's PR promotes the internal Play release to production, submits
 #   the TestFlight build for App Store review (released once Apple approves it), and tags vX.Y.Z.
 # Main itself publishes nothing. Run by hand (workflow_dispatch), it only submits the given version's
 # TestFlight build to the App Store, for a release whose merge did not.
@@ -424,10 +424,10 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
 
-  # --- Merged release PR: move the tested builds on to closed testing / the App Store ------------
+  # --- Merged release PR: move the tested builds on to production / the App Store ---------------
 
   android-promote:
-    name: "Android: Promote to closed testing"
+    name: "Android: Promote to production"
     if: >-
       github.event_name == 'pull_request' && github.event.action == 'closed' &&
       github.event.pull_request.merged && startsWith(github.head_ref, 'release/v')
@@ -452,10 +452,10 @@ jobs:
 
       # The internal track's release is the build testers have been trying; it is promoted as is
       # rather than rebuilt from the merge commit.
-      - name: Promote internal to closed testing
+      - name: Promote internal to production
         run: |
           printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-service-account.json"
-          ./gradlew promoteReleaseArtifact --from-track internal --promote-track alpha --stacktrace
+          ./gradlew promoteReleaseArtifact --from-track internal --promote-track production --stacktrace
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           pulsePlayCredentials: ${{ runner.temp }}/play-service-account.json

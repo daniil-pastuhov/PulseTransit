@@ -157,8 +157,7 @@ play {
         ?.let { serviceAccountCredentials.set(file(it)) }
     track.set("internal")
     defaultToAppBundles.set(true)
-    // An app that has never passed review only accepts draft releases; switch to "completed"
-    // once the first production review is through.
+    // Draft unless told otherwise, so a local run never rolls anything out; CI passes "completed".
     releaseStatus.set(
         providers
             .gradleProperty("pulsePlayReleaseStatus")
