@@ -114,7 +114,7 @@ can affect, by path). A release goes out like this:
    those notes and the store listing, and uploads an iOS build to TestFlight for internal testers
    (`.github/workflows/ci.yml`, fastlane lane `beta`). Fixes for the release go on the branch;
    each push becomes a new internal build on both.
-3. **Closed testing**: merging the PR promotes the internal release to closed testing (`alpha`) and
+3. **Production**: merging the PR promotes the internal release to production on Play and
    tags `vX.Y.Z`, with a GitHub release; on iOS it submits the tested TestFlight build for App
    Store review (lane `release`), and the version goes live as soon as Apple approves it. Its
    "What's New" is the en-US / no-NO notes, from the app's second App Store version on (App Store

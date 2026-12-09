@@ -76,7 +76,7 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 `release/vX.Y.Z` branch and writes `release-notes/vX.Y.Z/<play-locale>.txt`. CI publishes pushes to
 `release/v*` to Play internal (copying the notes into GPP's git-ignored
 `app/src/main/play/release-notes/` via `scripts/stage-release-notes.sh`), and on the PR's merge
-promotes that release to closed testing and tags `vX.Y.Z`. Main publishes nothing. See "Releasing"
+promotes that release to production and tags `vX.Y.Z`. Main publishes nothing. See "Releasing"
 in README.MD. Both apps are checked and released by one workflow, `.github/workflows/ci.yml`, whose
 jobs run in parallel. On PRs its `changes` job skips the app a change cannot affect, by path; a new
 top-level directory or script that feeds a build must be added to its filters. The iOS app follows the same flow: release-branch pushes go to TestFlight
