@@ -1,0 +1,4 @@
+• Reisedetaljene viser nå et lite kart for hver gåetappe, med veien og hvor den fører. Trykk på det for å åpne kartappen
+• Velg hva kartknappen for gåetappen gjør: vise stedet på kartet, vise gåruten eller starte navigasjon. Appen husker det siste valget ditt
+• I modusen for der du er, peker en pil ved siden av avstanden til et holdeplass i nærheten veien dit mens du går
+• Skjermlesere leser nå valget av holdeplass i nærheten mer naturlig
