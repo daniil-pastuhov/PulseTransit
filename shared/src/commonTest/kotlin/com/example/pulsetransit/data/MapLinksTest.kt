@@ -74,7 +74,8 @@ class MapLinksTest {
             ),
             links(MapLinkPlatform.IOS, MapAction.WALKING_ROUTE),
         )
-        assertEquals("comgooglemaps://?daddr=59.9115,10.7505&directionsmode=walking&nav=1", links(MapLinkPlatform.IOS, MapAction.NAVIGATE).first())
+        // No documented iOS link starts navigation: it is the route preview there.
+        assertEquals(links(MapLinkPlatform.IOS, MapAction.WALKING_ROUTE), links(MapLinkPlatform.IOS, MapAction.NAVIGATE))
     }
 
     @Test

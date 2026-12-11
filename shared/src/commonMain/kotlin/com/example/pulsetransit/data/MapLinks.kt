@@ -20,7 +20,10 @@ enum class MapLinkPlatform {
     /** Google Maps, else any app that opens `geo:` links, else the browser. */
     ANDROID,
 
-    /** Google Maps when installed (`comgooglemaps:`), else Apple Maps, else Google Maps on the web. */
+    /**
+     * Google Maps when installed (`comgooglemaps:`), else Apple Maps, else Google Maps on the web. No
+     * link starts navigation here, so [MapAction.NAVIGATE] gives the walking route's.
+     */
     IOS,
 
     /** Google Maps in the browser, as on the desktop. */
@@ -61,18 +64,14 @@ object MapLinks {
                 when (action) {
                     MapAction.SHOW_ON_MAP ->
                         listOf("comgooglemaps://?q=$point", "https://maps.apple.com/?ll=$point&q=$appleQuery", webPin)
-                    MapAction.WALKING_ROUTE ->
+                    // Neither Apple Maps nor Google Maps' documented iOS scheme has a link that starts
+                    // navigation, so on iOS navigating is the route preview, one tap from Go/Start,
+                    // and the iOS app offers only the other two actions.
+                    MapAction.WALKING_ROUTE, MapAction.NAVIGATE ->
                         listOf(
                             "comgooglemaps://?daddr=$point&directionsmode=walking",
                             "https://maps.apple.com/?daddr=$point&dirflg=w",
                             webRoute,
-                        )
-                    // Apple Maps has no link that starts navigation: its route preview is one tap from Go.
-                    MapAction.NAVIGATE ->
-                        listOf(
-                            "comgooglemaps://?daddr=$point&directionsmode=walking&nav=1",
-                            "https://maps.apple.com/?daddr=$point&dirflg=w",
-                            webNavigate,
                         )
                 }
             }
@@ -98,13 +97,13 @@ object MapLinks {
     internal fun encode(text: String): String =
         buildString {
             for (byte in text.encodeToByteArray()) {
-                val c = byte.toInt() and 0xFF
+                val c = byte.toInt() and BYTE_MASK
                 if (c.toChar().isUnreserved()) {
                     append(c.toChar())
                 } else {
                     append('%')
-                    append(HEX[c shr 4])
-                    append(HEX[c and 0x0F])
+                    append(HEX[c shr NIBBLE_BITS])
+                    append(HEX[c and NIBBLE_MASK])
                 }
             }
         }
@@ -112,4 +111,7 @@ object MapLinks {
     private fun Char.isUnreserved() = this in 'A'..'Z' || this in 'a'..'z' || this in '0'..'9' || this in "-._~"
 
     private const val HEX = "0123456789ABCDEF"
+    private const val BYTE_MASK = 0xFF
+    private const val NIBBLE_BITS = 4
+    private const val NIBBLE_MASK = 0x0F
 }

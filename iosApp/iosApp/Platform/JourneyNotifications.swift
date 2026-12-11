@@ -230,7 +230,8 @@ final class JourneyNotifications: NSObject, JourneyNotifier, UNUserNotificationC
                 PulseTransitIos.shared.switchToFasterRoute()
             case Action.navigate:
                 if let latitude = info["latitude"] as? Double, let longitude = info["longitude"] as? Double {
-                    WalkingDirections.open(latitude: latitude, longitude: longitude)
+                    // Navigation, as on Android; on iOS that is the walking route (`MapsApp`).
+                    MapsApp.open(.navigate, latitude: latitude, longitude: longitude, name: nil)
                 }
             case UNNotificationDismissActionIdentifier:
                 break

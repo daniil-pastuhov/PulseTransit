@@ -14,8 +14,9 @@ struct TripSelection: Identifiable {
 /// distance, and waits between rides are shown. The stops each ride passes are fetched with
 /// `loadLegStops` while the sheet is open, and listed on request. Under the header is the journey
 /// alerts button, and the rationale it opens. While the trip is under way, a "Now" card says where
-/// it is, and its legs show which one it is on. Each walk offers walking directions to where it
-/// leads in the map app. With `onFilterOutLine`, each ride's menu filters its line out: the sheet
+/// it is, and its legs show which one it is on. Each walk hands where it leads to the map app as
+/// `mapAction` says (a pin or the walking route); choosing another from its menu calls
+/// `onChooseMapAction`, which keeps it for every details sheet. With `onFilterOutLine`, each ride's menu filters its line out: the sheet
 /// closes, since its route may no longer be offered, and the screen offers Undo. As on Android.
 struct TripDetailsView: View {
     let trip: TripInfo
@@ -23,6 +24,10 @@ struct TripDetailsView: View {
     let showMessages: Bool
     let loadLegStops: (TripLeg) async -> [JourneyStop]
     @ObservedObject var journey: JourneyAlertsModel
+    /// What a walk's map button does: the board's `UiState.mapAction`.
+    let mapAction: MapAction
+    /// Keeps an action chosen from a walk's menu (`StopBoardViewModel.chooseMapAction`).
+    let onChooseMapAction: (MapAction) -> Void
     var onFilterOutLine: ((String) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
@@ -125,12 +130,14 @@ struct TripDetailsView: View {
         trip.legs.indices.filter { trip.legs[$0].isShown }
     }
 
-    /// Opens walking directions to where the walk at `index` leads in the map app; nil for a ride.
-    private func showOnMap(forLeg index: Int) -> (() -> Void)? {
+    /// Hands where the walk at `index` leads to the map app as the action given, keeping it when it
+    /// was chosen from the menu; nil for a ride.
+    private func openMap(forLeg index: Int) -> ((MapAction, Bool) -> Void)? {
         guard let target = TripDetailsKt.walkDestination(trip: trip, index: Int32(index)) else { return nil }
-        return {
+        return { action, chosen in
             interactions += 1
-            WalkingDirections.open(latitude: target.latitude, longitude: target.longitude)
+            if chosen { onChooseMapAction(action) }
+            MapsApp.open(action, latitude: target.latitude, longitude: target.longitude, name: target.name)
         }
     }
 
@@ -162,7 +169,7 @@ struct TripDetailsView: View {
                     }
                 )
             } else {
-                WalkRow(leg: leg, endName: endName, showOnMap: showOnMap(forLeg: index))
+                WalkRow(leg: leg, endName: endName, mapAction: mapAction, onMap: openMap(forLeg: index))
             }
         }
     }
@@ -257,23 +264,24 @@ private struct TripHeader: View {
     }
 }
 
-/// A walk's time, distance and end; with `showOnMap`, a button that opens the walk in the map app.
+/// A walk's time, distance and end; with `onMap`, a split button that hands where it leads to the
+/// map app: `mapAction` on the button, the other in its menu, where choosing it tells `onMap` it was
+/// chosen, so it becomes the button's from then on.
 private struct WalkRow: View {
     let leg: TripLeg
     let endName: String?
-    let showOnMap: (() -> Void)?
+    let mapAction: MapAction
+    let onMap: ((MapAction, Bool) -> Void)?
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             summary
-            if let showOnMap {
-                Button(action: showOnMap) {
-                    Label(L("trip_details_show_on_map"), systemImage: "map")
-                        .font(.pulse(.subheadline))
-                }
-                .buttonStyle(.bordered)
-                .padding(.leading, 36)
-                .accessibilityIdentifier("tripDetails.showOnMap")
+            if let onMap {
+                MapSplitButton(current: mapAction, onMap: onMap)
+                    // Under the text beside the walk icon; at the largest sizes the whole width.
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : 36)
             }
         }
         .padding(.horizontal, 12)
@@ -298,6 +306,116 @@ private struct WalkRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// `current` as a tonal button joined to a chevron whose menu offers the other map actions, as on
+/// Android. A tap on the button performs its action (a long press opens the menu too); one chosen
+/// from the menu is performed and kept. The label wraps rather than shrinking away when the row is
+/// narrow or the text large, and both halves keep one height.
+private struct MapSplitButton: View {
+    let current: MapAction
+    let onMap: (MapAction, Bool) -> Void
+
+    /// The tonal pill's own height; the tap target adds to it.
+    @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 36
+
+    var body: some View {
+        let shown = MapsApp.offered(current)
+        let others = MapsApp.actions.filter { $0 != shown }
+        HStack(spacing: 2) {
+            Menu {
+                items(others)
+            } label: {
+                Label {
+                    Text(Self.title(shown)).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: Self.symbol(shown))
+                }
+                .font(.pulse(.subheadline, weight: .semibold))
+                .padding(.leading, 12)
+                .padding(.trailing, 14)
+                .padding(.vertical, 6)
+                .segment(height: height, leading: height / 2, trailing: 4)
+            } primaryAction: {
+                onMap(shown, false)
+            }
+            // A menu keeps the label it was first drawn with; a new action is a new button.
+            .id(shown)
+            .accessibilityIdentifier("tripDetails.showOnMap")
+            Menu {
+                items(others)
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.pulse(.subheadline, weight: .semibold))
+                    .padding(.horizontal, 10)
+                    .segment(height: height, leading: 4, trailing: height / 2)
+            }
+            .accessibilityLabel(L("trip_details_more_map_actions"))
+            .accessibilityIdentifier("tripDetails.moreMapActions")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func items(_ actions: [MapAction]) -> some View {
+        ForEach(actions, id: \.self) { action in
+            Button {
+                onMap(action, true)
+            } label: {
+                Label(Self.title(action), systemImage: Self.symbol(action))
+            }
+        }
+    }
+
+    static func title(_ action: MapAction) -> String {
+        switch action {
+        case .showOnMap: return L("trip_details_show_on_map")
+        case .walkingRoute: return L("trip_details_walking_route")
+        case .navigate: return L("trip_details_start_navigation")
+        }
+    }
+
+    static func symbol(_ action: MapAction) -> String {
+        switch action {
+        case .showOnMap: return "mappin.and.ellipse"
+        case .walkingRoute: return "arrow.triangle.turn.up.right.diamond"
+        case .navigate: return "location.north.fill"
+        }
+    }
+}
+
+private extension View {
+    /// One half of the split button: the tonal fill with its own corners, stretched to the row's
+    /// height, inside a tap target at least 44 points high.
+    func segment(height: CGFloat, leading: CGFloat, trailing: CGFloat) -> some View {
+        frame(minHeight: height)
+            .frame(maxHeight: .infinity)
+            .foregroundColor(Palette.onPrimaryContainer)
+            .background(SegmentShape(leading: leading, trailing: trailing).fill(Palette.primaryContainer))
+            .padding(.vertical, max(0, (44 - height) / 2))
+            .contentShape(Rectangle())
+    }
+}
+
+/// A rectangle with the leading corners rounded by `leading` and the trailing ones by `trailing`
+/// (`UnevenRoundedRectangle` is iOS 16).
+private struct SegmentShape: Shape {
+    let leading: CGFloat
+    let trailing: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let cap = min(rect.width, rect.height) / 2
+        let l = min(leading, cap)
+        let t = min(trailing, cap)
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX + l, y: rect.minY))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: t)
+        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY), radius: t)
+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.minY), radius: l)
+        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY), radius: l)
+        path.closeSubpath()
+        return path
     }
 }
 
