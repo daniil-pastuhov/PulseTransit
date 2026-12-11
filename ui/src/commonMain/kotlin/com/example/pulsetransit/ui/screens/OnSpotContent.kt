@@ -381,7 +381,7 @@ private fun OnSpotSplitBoard(
                 Crossfade(targetState = stopFolded, label = "stopFolded") { folded ->
                     if (folded) {
                         val shown = uiState.favorites.firstOrNull()
-                        val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.distanceMeters
+                        val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.shownDistanceMeters
                         FoldedSection(
                             // Says what it hides: "Show departures · Oslo S · 83 m".
                             label =
@@ -1158,7 +1158,8 @@ private fun RowScope.StopPicker(
     onFollowNearest: () -> Unit,
 ) {
     var choosing by rememberSaveable(key = "on_spot_choosing_stop") { mutableStateOf(false) }
-    val distance = nearbyStops.firstOrNull { it.stop.id == selected.id }?.distanceMeters
+    // None while at the stop: "Oslo S, Oslo" rather than "0 m".
+    val distance = nearbyStops.firstOrNull { it.stop.id == selected.id }?.shownDistanceMeters
     val distanceLabel = distance?.let { distanceText(it) }?.let { if (approximate) stringResource(Res.string.distance_about, it) else it }
     Row(
         modifier =
@@ -1256,7 +1257,7 @@ private fun StopChooserSheet(
                                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                nearby.distanceMeters?.let {
+                                nearby.shownDistanceMeters?.let {
                                     val text = distanceText(it)
                                     StopDistance(
                                         if (approximate) stringResource(Res.string.distance_about, text) else text,

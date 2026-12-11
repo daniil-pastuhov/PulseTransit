@@ -3,23 +3,46 @@ import SwiftUI
 
 /// A nearby stop's `distance` ("350 m", or "About 350 m") with the arrow of its `direction` beside
 /// it, turned towards the stop from the top of the screen; the distance alone without one. The
-/// counterpart of Android's StopDistance. A screen reader hears where the arrow points in words.
-/// Whether there is an arrow is the shared `StopDirectionTracker`'s decision, never this view's.
+/// counterpart of Android's StopDistance. The arrow fades and grows in and out; whoever holds this
+/// view animates the layout around it with `stopDirectionAnimation`, so neighbours glide rather
+/// than jump. A screen reader hears where the arrow points in words. Whether there is an arrow is the
+/// shared `StopDirectionTracker`'s decision, never this view's.
 struct StopDistanceView: View {
     let distance: String
     let direction: StopDirection?
+    /// A space of the text's size, before the arrow, as after it before " · ".
+    @ScaledMetric(relativeTo: .subheadline) private var gap: CGFloat = 4
 
     var body: some View {
-        if let direction {
-            HStack(spacing: FjordTokens.space1) {
-                Text(distance).lineLimit(1)
-                DirectionArrow(degrees: Int(direction.relativeDegrees))
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(stopDistanceDescription(distance: distance, direction: direction))
-        } else {
+        HStack(spacing: 0) {
             Text(distance).lineLimit(1)
+            if let direction {
+                DirectionArrow(degrees: Int(direction.relativeDegrees))
+                    .padding(.leading, gap)
+                    // Grows from and shrinks into the distance's end, which is where what follows it
+                    // glides to, so the two do not overlap on the way.
+                    .transition(.scale(scale: 0.01, anchor: .leading).combined(with: .opacity))
+            }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(stopDistanceDescription(distance: distance, direction: direction))
+    }
+}
+
+extension View {
+    /// Animates the arrow of a `StopDistanceView` in this view coming and going, and what moves
+    /// around it; at once with Reduce Motion on.
+    func stopDirectionAnimation(_ hasArrow: Bool) -> some View {
+        modifier(StopDirectionAnimation(hasArrow: hasArrow))
+    }
+}
+
+private struct StopDirectionAnimation: ViewModifier {
+    let hasArrow: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: hasArrow)
     }
 }
 

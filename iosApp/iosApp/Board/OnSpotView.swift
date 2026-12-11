@@ -165,7 +165,7 @@ private struct SplitSections: View {
                         label: [
                             L("on_spot_show_departures"),
                             state.favorites.first?.name,
-                            state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.distanceMeters.map { distanceText(Int($0.intValue)) },
+                            state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.shownDistanceMeters.map { distanceText(Int($0.intValue)) },
                         ].compactMap { $0 }.joined(separator: " · "),
                         systemImage: "bus.fill",
                         expandLabel: L("on_spot_show_departures"),
@@ -984,6 +984,7 @@ private struct StopPicker: View {
     let isPinned: Bool
     let onSelect: (String) -> Void
     let onFollowNearest: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var choosing = false
 
     var body: some View {
@@ -1010,6 +1011,8 @@ private struct StopPicker: View {
                         .font(.pulse(.subheadline, weight: .bold))
                 }
                 .foregroundColor(Palette.textPrimary)
+                // The arrow coming or going moves the locality and the chevron: they glide.
+                .stopDirectionAnimation(directions[selected.id] != nil)
             }
             .buttonStyle(.plain)
             // Read as "Oslo S, 322 m, ahead to the left, Oslo", not with the separator drawn between them.
@@ -1043,18 +1046,28 @@ private struct StopPicker: View {
                             choosing = false
                             onSelect(nearby.stop.id)
                         } label: {
-                            HStack {
-                                PlaceLabel(place: nearby.stop)
-                                Spacer()
-                                if let meters = nearby.distanceMeters {
-                                    StopDistanceView(distance: distance(Int(meters.intValue)), direction: directions[nearby.stop.id])
-                                        .font(.pulse(.subheadline, weight: .semibold))
-                                        .foregroundColor(Palette.textSecondary)
-                                }
-                                if nearby.stop.id == selected.id {
-                                    Image(systemName: "checkmark").foregroundColor(Palette.primary)
+                            // At the largest text sizes the distance goes under the name, so
+                            // neither has to break or truncate to make room for the other.
+                            Group {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        PlaceLabel(place: nearby.stop)
+                                        HStack {
+                                            stopDistance(nearby)
+                                            Spacer(minLength: 0)
+                                            checkmark(nearby)
+                                        }
+                                    }
+                                } else {
+                                    HStack {
+                                        PlaceLabel(place: nearby.stop)
+                                        Spacer()
+                                        stopDistance(nearby)
+                                        checkmark(nearby)
+                                    }
                                 }
                             }
+                            .stopDirectionAnimation(directions[nearby.stop.id] != nil)
                         }
                         .foregroundColor(.primary)
                         .accessibilityAddTraits(nearby.stop.id == selected.id ? .isSelected : [])
@@ -1070,12 +1083,31 @@ private struct StopPicker: View {
         }
     }
 
+    /// A row's distance and arrow; none while at the stop, rather than "0 m".
+    @ViewBuilder
+    private func stopDistance(_ nearby: NearbyStop) -> some View {
+        if let meters = nearby.shownDistanceMeters {
+            StopDistanceView(distance: distance(Int(meters.intValue)), direction: directions[nearby.stop.id])
+                .font(.pulse(.subheadline, weight: .semibold))
+                .foregroundColor(Palette.textSecondary)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private func checkmark(_ nearby: NearbyStop) -> some View {
+        if nearby.stop.id == selected.id {
+            Image(systemName: "checkmark").foregroundColor(Palette.primary)
+        }
+    }
+
     private func distance(_ meters: Int) -> String {
         approximate ? L("distance_about", distanceText(meters)) : distanceText(meters)
     }
 
     private var selectedDistance: String? {
-        nearbyStops.first { $0.stop.id == selected.id }?.distanceMeters.map { distance(Int($0.intValue)) }
+        // None while at the stop: "Oslo S, Oslo" rather than "0 m".
+        nearbyStops.first { $0.stop.id == selected.id }?.shownDistanceMeters.map { distance(Int($0.intValue)) }
     }
 }
 
@@ -1105,3 +1137,4 @@ func distanceText(_ meters: Int) -> String {
     if meters < 1000 { return L("distance_meters", meters) }
     return L("distance_kilometers", String(format: "%.1f", locale: Locale.current, Double(meters) / 1000))
 }
+

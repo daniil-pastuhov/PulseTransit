@@ -1831,6 +1831,7 @@ class StopBoardViewModel(
         _stopDirections.value =
             _uiState.value.nearbyStops
                 .mapNotNull { nearby ->
+                    if (nearby.isHere) return@mapNotNull null // nor its distance
                     val lat = nearby.stop.latitude ?: return@mapNotNull null
                     val lon = nearby.stop.longitude ?: return@mapNotNull null
                     directionTracker.direction(lat, lon, now)?.let { nearby.stop.id to it }
@@ -1987,15 +1988,8 @@ class StopBoardViewModel(
                 ensureActive() // see fetchStopDepartures
                 val nearby =
                     stops
-                        .map { stop ->
-                            val distance =
-                                if (stop.latitude != null && stop.longitude != null) {
-                                    distanceMeters(fix.latitude, fix.longitude, stop.latitude, stop.longitude).toInt()
-                                } else {
-                                    null
-                                }
-                            NearbyStop(stop, distance)
-                        }.sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+                        .map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
+                        .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
                 applyNearbyStops(nearby)
             }
     }
