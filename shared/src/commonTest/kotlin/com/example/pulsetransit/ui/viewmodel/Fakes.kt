@@ -9,9 +9,9 @@ import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.DimLevel
 import com.example.pulsetransit.data.EnturRepository
 import com.example.pulsetransit.data.JourneyStop
+import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.OnSpotSplit
 import com.example.pulsetransit.data.RouteOptions
-import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.RoutePreference
 import com.example.pulsetransit.data.RouteTransportMode
 import com.example.pulsetransit.data.SamplePlace
