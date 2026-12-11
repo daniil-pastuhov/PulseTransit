@@ -159,9 +159,7 @@ everything, URLs and categories too, but deletes that attachment. Builds are num
 like Android's `versionCode`: the CI run number plus `BUILD_NUMBER_BASE`.
 
 Crash reports use `iosApp/iosApp/GoogleService-Info.plist` (the Firebase project's iOS app), and the
-`beta` lane uploads the dSYM to Crashlytics. Collection is off in Debug builds, as on Android. For a
-build whose upload was cut off before that, the "iOS symbols" workflow fetches its dSYMs from App
-Store Connect instead: `gh workflow run ios-symbols.yml -f version=X.Y.Z -f build_number=N`.
+`beta` lane uploads the dSYM to Crashlytics. Collection is off in Debug builds, as on Android.
 
 ### Store screenshots and previews
 
