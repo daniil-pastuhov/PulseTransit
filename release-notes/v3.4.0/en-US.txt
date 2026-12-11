@@ -1,0 +1,4 @@
+• Route details now show a small map for each walk, with the way to go and where it leads. Tap it to open your maps app
+• Choose what the walk's map button does: show the place on a map, preview the walking route or start navigation. The app remembers your last choice
+• In on-spot mode, an arrow beside a nearby stop's distance points the way to it while you walk
+• Screen readers now read the nearby stop picker more naturally
