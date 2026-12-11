@@ -16,6 +16,7 @@ struct PulseTransitApp: App {
             locationSource: CoreLocationSource(),
             lightSource: EstimatedLightSource(),
             cameraFrameSource: FrontCamera.shared,
+            compassSource: DeviceCompass(),
             journeyLocationSource: CoreLocationSource(backgroundUpdates: true),
             journeyNotifier: JourneyNotifications.shared,
             journeyPermissions: JourneyPermissionsSource.shared,

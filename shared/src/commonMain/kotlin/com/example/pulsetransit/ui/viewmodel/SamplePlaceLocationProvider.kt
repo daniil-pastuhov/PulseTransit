@@ -23,11 +23,12 @@ internal class SamplePlaceLocationProvider(
     override fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long,
     ): Flow<LocationResult> =
         flow {
             val place = samplePlace()
             if (place == null) {
-                emitAll(device.locationUpdates(accuracy, minDistanceMeters))
+                emitAll(device.locationUpdates(accuracy, minDistanceMeters, intervalMillis))
             } else {
                 emit(place.fix)
                 awaitCancellation() // the place never moves; keep the flow open like a real one

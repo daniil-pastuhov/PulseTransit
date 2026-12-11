@@ -11,14 +11,21 @@ interface LocationProvider {
      * collection ends (the flow is cold, like `motionEvents()`).
      *
      * Emits a [LocationResult.Fix] for the first location and then each time the device has moved
-     * at least [minDistanceMeters]. Emits [LocationResult.Unavailable] when the platform reports it
+     * at least [minDistanceMeters], at most about once per [intervalMillis] where the platform
+     * takes an interval (Android; CoreLocation delivers as it sees fit). Emits [LocationResult.Unavailable] when the platform reports it
      * cannot locate the device at this accuracy (fixes may still follow), and
      * [LocationResult.PermissionDenied] when access is not granted, after which nothing more comes.
      */
     fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long = DEFAULT_UPDATE_INTERVAL_MILLIS,
     ): Flow<LocationResult>
+
+    companion object {
+        /** How often updates may come unless a caller asks for more. */
+        const val DEFAULT_UPDATE_INTERVAL_MILLIS = 10_000L
+    }
 }
 
 enum class LocationAccuracy {
@@ -39,6 +46,13 @@ sealed interface LocationResult {
         val accuracyMeters: Double? = null,
         /** The platform's own ground speed in m/s; null when it has none. */
         val speedMetersPerSecond: Double? = null,
+        /** The direction of travel, degrees clockwise from true north; null when the platform has none. */
+        val courseDegrees: Double? = null,
+        /**
+         * How far off [courseDegrees] may be, in degrees; null when the platform does not say (then
+         * the course is not trusted, see [com.example.pulsetransit.ui.sensors.StopDirectionTracker]).
+         */
+        val courseAccuracyDegrees: Double? = null,
     ) : LocationResult
 
     /** The platform answered, but had no location at this accuracy. */

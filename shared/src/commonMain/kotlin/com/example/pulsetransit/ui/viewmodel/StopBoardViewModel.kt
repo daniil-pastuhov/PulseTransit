@@ -49,6 +49,10 @@ import com.example.pulsetransit.platform.ConnectivityMonitor
 import com.example.pulsetransit.platform.LocationProvider
 import com.example.pulsetransit.platform.LocationResult
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
+import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.NoCompassSensor
+import com.example.pulsetransit.ui.sensors.StopDirection
+import com.example.pulsetransit.ui.sensors.StopDirectionTracker
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -88,6 +92,8 @@ class StopBoardViewModel(
     // One per app in production (Koin), shared with Settings and the journey tracker.
     private val walkingPace: WalkingPaceRecorder = WalkingPaceRecorder(settingsRepository, clock),
     private val reviewPrompter: ReviewPrompter = ReviewPrompter(settingsRepository, clock),
+    // On-spot mode's direction to each nearby stop; none on the desktop.
+    private val compassSensor: CompassSensor = NoCompassSensor,
 ) : ViewModel() {
     private companion object {
         // Auto theme hysteresis thresholds (lux). At/below DARK -> dark, at/above LIGHT -> light,
@@ -125,6 +131,10 @@ class StopBoardViewModel(
         const val WEATHER_MOVE_METERS = 1_000.0
 
         const val NEARBY_RADIUS_KM = 1.0
+
+        // While a heading is trusted, the stop directions are worked out again this often, so an
+        // arrow goes as soon as its heading is stale even if no reading comes.
+        const val DIRECTION_RECHECK_MILLIS = 500L
 
         // Each keystroke in the route search waits this long, so typing doesn't fire a request per letter.
         const val SEARCH_DEBOUNCE_MS = 300L
@@ -494,9 +504,24 @@ class StopBoardViewModel(
             onMoved = ::onDeviceMoved,
             // A sample place is not where the device is; its fixes carry no accuracy anyway.
             onFix = { fix -> if (_uiState.value.samplePlace == null) walkingPace.onFix(WalkingPaceRecorder.Source.ON_SPOT, fix) },
+            onEveryFix = ::onDirectionFix,
             onStopped = { walkingPace.endBout(WalkingPaceRecorder.Source.ON_SPOT) },
         )
     private var isTrackingRequested = false
+
+    /** On-spot: what the board may say about the direction to each nearby stop; see [stopDirections]. */
+    private val directionTracker = StopDirectionTracker()
+    private val _stopDirections = MutableStateFlow<Map<String, StopDirection>>(emptyMap())
+
+    /**
+     * On-spot mode only: the direction to each nearby stop by stop id, for beside its distance; a
+     * stop that is absent gets the distance alone. Its own flow, apart from [uiState], since it
+     * changes with every compass reading. An arrow needs [startCompass].
+     */
+    val stopDirections: StateFlow<Map<String, StopDirection>> = _stopDirections.asStateFlow()
+    private var isCompassRequested = false
+    private var compassJob: Job? = null
+    private var directionRecheckJob: Job? = null
     private var nearbyJob: Job? = null
     private var routeSearchJob: Job? = null
     private var lastWeatherFix: Pair<Double, Double>? = null
@@ -717,6 +742,7 @@ class StopBoardViewModel(
      */
     private fun switchMode(mode: AppMode) {
         follower.reset()
+        resetDirections()
         nearbyJob?.cancel()
         departuresJob?.cancel()
         tripsJob?.cancel()
@@ -758,6 +784,7 @@ class StopBoardViewModel(
             stopCameraMotion()
             if (isTrackingRequested) follower.start()
         }
+        updateCompass() // dense fixes only in on-spot mode
     }
 
     /**
@@ -1754,6 +1781,86 @@ class StopBoardViewModel(
     fun stopLocationTracking() {
         isTrackingRequested = false
         follower.stop()
+        // The device may move before the board shows again: no direction until a new fix.
+        resetDirections()
+    }
+
+    /**
+     * Starts the compass for the arrow beside each nearby stop's distance. The screen calls it while
+     * a stop's distance is on screen, and [stopCompass] when it goes or the app leaves the
+     * foreground. The compass runs only in on-spot mode, while the device is followed (not at a
+     * sample place), and once there is a fix.
+     */
+    fun startCompass() {
+        isCompassRequested = true
+        updateCompass()
+    }
+
+    fun stopCompass() {
+        isCompassRequested = false
+        updateCompass()
+    }
+
+    private fun updateCompass() {
+        // Fine-grained fixes cost battery: only while the direction is on screen.
+        follower.setDetailedFixes(isCompassRequested && isOnSpot && _uiState.value.samplePlace == null)
+        val wanted = isCompassRequested && isTrackingRequested && isOnSpot && _uiState.value.samplePlace == null
+        if (!wanted) {
+            if (compassJob != null) {
+                compassJob?.cancel()
+                compassJob = null
+                directionTracker.forgetCompass()
+                updateDirections()
+            }
+            return
+        }
+        if (compassJob?.isActive == true) return
+        val fix = directionTracker.latestFix ?: return // started on the first fix
+        compassJob =
+            compassSensor
+                .headings(fix.latitude, fix.longitude)
+                .onEach { reading ->
+                    directionTracker.onCompass(reading)
+                    updateDirections()
+                }.launchIn(viewModelScope)
+    }
+
+    private fun onDirectionFix(fix: LocationResult.Fix) {
+        // A sample place is not where the device is, so it has no direction (nor any accuracy).
+        if (_uiState.value.samplePlace != null) return
+        directionTracker.onFix(fix, clock.now().toEpochMilliseconds())
+        updateDirections()
+        updateCompass()
+    }
+
+    /** Works out [stopDirections] afresh, and again shortly while a heading is trusted. */
+    private fun updateDirections() {
+        val now = clock.now().toEpochMilliseconds()
+        _stopDirections.value =
+            _uiState.value.nearbyStops
+                .mapNotNull { nearby ->
+                    if (nearby.isHere) return@mapNotNull null // nor its distance
+                    val lat = nearby.stop.latitude ?: return@mapNotNull null
+                    val lon = nearby.stop.longitude ?: return@mapNotNull null
+                    directionTracker.direction(lat, lon, now)?.let { nearby.stop.id to it }
+                }.toMap()
+        if (directionTracker.hasHeading(now) && directionRecheckJob?.isActive != true) {
+            directionRecheckJob =
+                viewModelScope.launch {
+                    delay(DIRECTION_RECHECK_MILLIS.milliseconds)
+                    directionRecheckJob = null
+                    updateDirections()
+                }
+        }
+    }
+
+    private fun resetDirections() {
+        compassJob?.cancel()
+        compassJob = null
+        directionRecheckJob?.cancel()
+        directionRecheckJob = null
+        directionTracker.reset()
+        _stopDirections.value = emptyMap()
     }
 
     /**
@@ -1777,6 +1884,7 @@ class StopBoardViewModel(
      */
     private fun applySamplePlace(place: SamplePlace?) {
         follower.reset()
+        resetDirections()
         nearbyJob?.cancel()
         lastWeatherFix = null // the forecast is for the old place
         val onSpot = isOnSpot
@@ -1814,6 +1922,7 @@ class StopBoardViewModel(
                 isSearchingNearby = false,
             )
         }
+        updateCompass() // dense fixes only where the device is followed
         if (onSpot && isTrackingRequested) follower.start()
     }
 
@@ -1887,15 +1996,8 @@ class StopBoardViewModel(
                 ensureActive() // see fetchStopDepartures
                 val nearby =
                     stops
-                        .map { stop ->
-                            val distance =
-                                if (stop.latitude != null && stop.longitude != null) {
-                                    distanceMeters(fix.latitude, fix.longitude, stop.latitude, stop.longitude).toInt()
-                                } else {
-                                    null
-                                }
-                            NearbyStop(stop, distance)
-                        }.sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+                        .map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
+                        .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
                 applyNearbyStops(nearby)
             }
     }
@@ -1911,6 +2013,7 @@ class StopBoardViewModel(
         val keepPinned = state.isStopPinned && nearby.any { it.stop.id == state.selectedStopId }
         val selected = if (keepPinned) nearby.first { it.stop.id == state.selectedStopId } else nearby.firstOrNull()
         _uiState.update { it.copy(nearbyStops = nearby, isStopPinned = keepPinned, isSearchingNearby = false) }
+        updateDirections()
         if (selected == null) {
             _uiState.update { it.copy(selectedStopId = null, favorites = emptyList()) }
             refreshDepartures()

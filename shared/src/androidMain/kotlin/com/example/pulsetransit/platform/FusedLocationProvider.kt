@@ -49,6 +49,7 @@ class FusedLocationProvider(
     override fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long,
     ): Flow<LocationResult> =
         callbackFlow {
             val callback =
@@ -63,7 +64,7 @@ class FusedLocationProvider(
                 }
             val request =
                 LocationRequest
-                    .Builder(accuracy.toPriority(), UPDATE_INTERVAL_MILLIS)
+                    .Builder(accuracy.toPriority(), intervalMillis)
                     .setMinUpdateDistanceMeters(minDistanceMeters)
                     .build()
             try {
@@ -76,10 +77,6 @@ class FusedLocationProvider(
             }
             awaitClose { client.removeLocationUpdates(callback) }
         }
-
-    private companion object {
-        const val UPDATE_INTERVAL_MILLIS = 10_000L
-    }
 
     private fun LocationAccuracy.toPriority() =
         when (this) {

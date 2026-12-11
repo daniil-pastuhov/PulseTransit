@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -71,6 +73,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.example.pulsetransit.data.OnSpotSplit
 import com.example.pulsetransit.data.SamplePlace
 import com.example.pulsetransit.data.StopPlace
@@ -94,13 +97,16 @@ import com.example.pulsetransit.ui.components.PlaceRow
 import com.example.pulsetransit.ui.components.RefreshingIndicator
 import com.example.pulsetransit.ui.components.ScreenMessage
 import com.example.pulsetransit.ui.components.StopBoardPanel
+import com.example.pulsetransit.ui.components.StopDistance
 import com.example.pulsetransit.ui.components.TemporaryRouteActions
 import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
 import com.example.pulsetransit.ui.components.leavesInText
+import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
 import com.example.pulsetransit.ui.resources.*
+import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.NearbyStop
 import com.example.pulsetransit.ui.viewmodel.OnSpotLocation
 import com.example.pulsetransit.ui.viewmodel.OnSpotRoutePrompt
@@ -375,7 +381,7 @@ private fun OnSpotSplitBoard(
                 Crossfade(targetState = stopFolded, label = "stopFolded") { folded ->
                     if (folded) {
                         val shown = uiState.favorites.firstOrNull()
-                        val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.distanceMeters
+                        val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.shownDistanceMeters
                         FoldedSection(
                             // Says what it hides: "Show departures · Oslo S · 83 m".
                             label =
@@ -851,6 +857,7 @@ private fun PromptSearchRow(onSearch: () -> Unit) {
 @Composable
 internal fun GalleryOnSpotContent(
     uiState: StopBoardViewModel.UiState,
+    stopDirections: Map<String, StopDirection>,
     isLandscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -892,6 +899,7 @@ internal fun GalleryOnSpotContent(
                             approximate = false,
                             isSearching = false,
                             nearbyStops = uiState.nearbyStops,
+                            directions = stopDirections,
                             isPinned = false,
                             onSelect = {},
                             onFollowNearest = {},
@@ -1094,6 +1102,12 @@ private fun NearbyStopSection(
         }
         return
     }
+    // The compass runs only while a stop's distance, and so its direction, is on screen.
+    LifecycleStartEffect(viewModel) {
+        viewModel.startCompass()
+        onStopOrDispose { viewModel.stopCompass() }
+    }
+    val directions by viewModel.stopDirections.collectAsState()
     StopBoardPanel(
         stopPlace = stop,
         departureGroups = uiState.departures.find { it.stopId == stop.id }?.groups,
@@ -1118,6 +1132,7 @@ private fun NearbyStopSection(
                 approximate = (uiState.location as? OnSpotLocation.Located)?.accuracy == LocationAccuracy.APPROXIMATE,
                 isSearching = uiState.isSearchingNearby,
                 nearbyStops = uiState.nearbyStops,
+                directions = directions,
                 isPinned = uiState.isStopPinned,
                 onSelect = viewModel::selectStop,
                 onFollowNearest = viewModel::followNearest,
@@ -1127,8 +1142,9 @@ private fun NearbyStopSection(
 }
 
 /**
- * The shown stop's name and distance ("83 m · Oslo", or "About 300 m" from a rough fix), opening a
- * sheet of the stops within 1 km, nearest first; and "Back to nearest" while another is chosen.
+ * The shown stop's name and distance ("83 m · Oslo", or "About 300 m" from a rough fix) with its
+ * direction from [directions], opening a sheet of the stops within 1 km, nearest first; and "Back to
+ * nearest" while another is chosen.
  */
 @Composable
 private fun RowScope.StopPicker(
@@ -1136,12 +1152,14 @@ private fun RowScope.StopPicker(
     approximate: Boolean,
     isSearching: Boolean,
     nearbyStops: List<NearbyStop>,
+    directions: Map<String, StopDirection>,
     isPinned: Boolean,
     onSelect: (String) -> Unit,
     onFollowNearest: () -> Unit,
 ) {
     var choosing by rememberSaveable(key = "on_spot_choosing_stop") { mutableStateOf(false) }
-    val distance = nearbyStops.firstOrNull { it.stop.id == selected.id }?.distanceMeters
+    // None while at the stop: "Oslo S, Oslo" rather than "0 m".
+    val distance = nearbyStops.firstOrNull { it.stop.id == selected.id }?.shownDistanceMeters
     val distanceLabel = distance?.let { distanceText(it) }?.let { if (approximate) stringResource(Res.string.distance_about, it) else it }
     Row(
         modifier =
@@ -1151,14 +1169,24 @@ private fun RowScope.StopPicker(
                 .clickable(onClickLabel = stringResource(Res.string.choose_stop)) { choosing = true },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f, fill = false)) {
+        // Read as "Oslo S, 322 m, ahead to the left, Oslo", not with the separator drawn between them.
+        val description =
+            listOfNotNull(
+                selected.name,
+                distanceLabel?.let { stopDistanceDescription(it, directions[selected.id]) },
+                selected.locality,
+            ).joinToString(", ")
+        Column(modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { contentDescription = description }) {
             Text(text = selected.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                text = listOfNotNull(distanceLabel, selected.locality).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val style = MaterialTheme.typography.bodyMedium
+                val color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (distanceLabel != null) StopDistance(distanceLabel, directions[selected.id], style, color = color)
+                selected.locality?.let { locality ->
+                    val text = if (distanceLabel != null) " · $locality" else locality
+                    Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         Icon(PulseIcons.ExpandMore, contentDescription = null)
     }
@@ -1173,6 +1201,7 @@ private fun RowScope.StopPicker(
         StopChooserSheet(
             selectedId = selected.id,
             nearbyStops = nearbyStops,
+            directions = directions,
             isSearching = isSearching,
             approximate = approximate,
             onSelect = {
@@ -1189,6 +1218,7 @@ private fun RowScope.StopPicker(
 private fun StopChooserSheet(
     selectedId: String,
     nearbyStops: List<NearbyStop>,
+    directions: Map<String, StopDirection>,
     isSearching: Boolean,
     approximate: Boolean,
     onSelect: (String) -> Unit,
@@ -1227,10 +1257,11 @@ private fun StopChooserSheet(
                                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
-                                nearby.distanceMeters?.let {
+                                nearby.shownDistanceMeters?.let {
                                     val text = distanceText(it)
-                                    Text(
+                                    StopDistance(
                                         if (approximate) stringResource(Res.string.distance_about, text) else text,
+                                        directions[nearby.stop.id],
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

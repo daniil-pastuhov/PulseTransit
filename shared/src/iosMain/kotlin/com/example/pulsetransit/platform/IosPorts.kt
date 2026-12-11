@@ -4,6 +4,8 @@ import com.example.pulsetransit.data.SettingsRepository
 import com.example.pulsetransit.data.journey.JourneyAlert
 import com.example.pulsetransit.data.journey.JourneyProgress
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
+import com.example.pulsetransit.ui.sensors.CompassReading
+import com.example.pulsetransit.ui.sensors.CompassSensor
 import com.example.pulsetransit.ui.sensors.MotionFrameDiff
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import kotlinx.coroutines.channels.Channel
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import kotlin.time.Clock
 
 /*
  * The iOS app implements its platform services in Swift. Swift cannot implement a Kotlin
@@ -49,6 +52,26 @@ interface LocationSource {
     )
 
     fun stopUpdates()
+}
+
+/**
+ * The compass in Swift (CoreLocation's heading updates), for the arrow to a nearby stop in on-spot
+ * mode. After [start], call [onHeading] with each `CLHeading` until [stop]: `trueHeading` and
+ * `headingAccuracy` as they are (a negative accuracy, or a negative `trueHeading`, says the
+ * reading is not to be trusted; pass -1 as the accuracy then). The heading must be that of the top
+ * of the screen as the user sees it (set `headingOrientation` from the interface orientation).
+ * [latitude] and [longitude] are where the device roughly is; CoreLocation corrects to true north on
+ * its own, so they may be ignored. Whether to trust a reading is shared code
+ * ([com.example.pulsetransit.ui.sensors.StopDirectionTracker]), as on Android.
+ */
+interface CompassSource {
+    fun start(
+        latitude: Double,
+        longitude: Double,
+        onHeading: (trueHeadingDegrees: Double, accuracyDegrees: Double) -> Unit,
+    )
+
+    fun stop()
 }
 
 /** Ambient light, or the best estimate iOS allows, in lux. Emits through [onLux] until [stop]. */
@@ -189,6 +212,7 @@ internal class LocationSourceProvider(
     override fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long,
     ): Flow<LocationResult> =
         callbackFlow {
             source.startUpdates(accuracy, minDistanceMeters.toDouble()) { result ->
@@ -196,6 +220,23 @@ internal class LocationSourceProvider(
                 if (result is LocationResult.PermissionDenied) close()
             }
             awaitClose { source.stopUpdates() }
+        }
+}
+
+internal class CompassSourceSensor(
+    private val source: CompassSource,
+    private val clock: Clock = Clock.System,
+) : CompassSensor {
+    override fun headings(
+        latitude: Double,
+        longitude: Double,
+    ): Flow<CompassReading> =
+        callbackFlow {
+            source.start(latitude, longitude) { heading, accuracy ->
+                val valid = heading >= 0 && accuracy >= 0
+                trySend(CompassReading(heading, accuracy.takeIf { valid }, clock.now().toEpochMilliseconds()))
+            }
+            awaitClose { source.stop() }
         }
 }
 

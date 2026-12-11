@@ -32,6 +32,8 @@ import com.example.pulsetransit.platform.LocationAccuracy
 import com.example.pulsetransit.platform.LocationProvider
 import com.example.pulsetransit.platform.LocationResult
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
+import com.example.pulsetransit.ui.sensors.CompassReading
+import com.example.pulsetransit.ui.sensors.CompassSensor
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -47,6 +49,22 @@ class FakeSystemSensorManager : SystemSensorManager {
     val lux = MutableSharedFlow<Float>(extraBufferCapacity = 32)
 
     override fun getLightFlow(): Flow<Float> = lux
+}
+
+/** A compass whose readings the test sends; counts how often it is running. */
+class FakeCompassSensor : CompassSensor {
+    val readings = MutableSharedFlow<CompassReading>(extraBufferCapacity = 64)
+
+    var activeCollectors = 0
+        private set
+
+    override fun headings(
+        latitude: Double,
+        longitude: Double,
+    ): Flow<CompassReading> =
+        readings
+            .onStart { activeCollectors++ }
+            .onCompletion { activeCollectors-- }
 }
 
 class FakeCameraMotionDetector : CameraMotionDetector {
@@ -691,6 +709,9 @@ class FakeLocationProvider : LocationProvider {
     val updates = LocationAccuracy.entries.associateWith { MutableSharedFlow<LocationResult>(extraBufferCapacity = 16) }
     val updateRequests = mutableListOf<LocationAccuracy>()
 
+    /** The distance filter each update request asked for, in order. */
+    val updateDistances = mutableListOf<Float>()
+
     /** How many update flows are being collected right now, i.e. how many "GPS sessions" are open. */
     var activeCollectors = 0
         private set
@@ -703,11 +724,13 @@ class FakeLocationProvider : LocationProvider {
     override fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long,
     ): Flow<LocationResult> =
         updates
             .getValue(accuracy)
             .onStart {
                 updateRequests += accuracy
+                updateDistances += minDistanceMeters
                 activeCollectors++
             }.onCompletion { activeCollectors-- }
 }

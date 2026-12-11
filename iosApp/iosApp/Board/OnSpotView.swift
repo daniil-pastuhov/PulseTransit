@@ -99,6 +99,8 @@ private struct SplitSections: View {
     @State private var pendingSplit: Float?
     /// How tall the routes' cards are, measured; nil while they show something else.
     @State private var routesContentHeight: CGFloat?
+    /// The direction to each nearby stop, by stop id (`StopBoardViewModel.stopDirections`).
+    @State private var directions: [String: StopDirection] = [:]
 
     var body: some View {
         GeometryReader { geometry in
@@ -163,7 +165,7 @@ private struct SplitSections: View {
                         label: [
                             L("on_spot_show_departures"),
                             state.favorites.first?.name,
-                            state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.distanceMeters.map { distanceText(Int($0.intValue)) },
+                            state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.shownDistanceMeters.map { distanceText(Int($0.intValue)) },
                         ].compactMap { $0 }.joined(separator: " · "),
                         systemImage: "bus.fill",
                         expandLabel: L("on_spot_show_departures"),
@@ -172,7 +174,7 @@ private struct SplitSections: View {
                     )
                     .transition(.opacity)
                 } else {
-                    NearbyStopSection(state: state, viewModel: viewModel)
+                    NearbyStopSection(state: state, viewModel: viewModel, directions: directions)
                         .transition(.opacity)
                 }
             }
@@ -196,6 +198,12 @@ private struct SplitSections: View {
             }
         }
         .onPreferenceChange(RoutesContentHeightKey.self) { routesContentHeight = $0 }
+        // Its own flow, as it changes with every compass reading.
+        .task {
+            for await value in viewModel.stopDirections {
+                directions = value
+            }
+        }
         // The routes grow and shrink with what they show, and a split the ViewModel brings (a
         // restored one) moves like a dropped one; neither while dragged.
         .animation(dragSize == nil ? .spring() : nil, value: routesContentHeight)
@@ -902,6 +910,7 @@ private func leavesInText(_ time: String, now: Date) -> String {
 private struct NearbyStopSection: View {
     let state: StopBoardViewModel.UiState
     let viewModel: StopBoardViewModel
+    let directions: [String: StopDirection]
 
     var body: some View {
         if let stop = state.favorites.first {
@@ -931,10 +940,14 @@ private struct NearbyStopSection: View {
                         }(),
                         isSearching: state.isSearchingNearby,
                         nearbyStops: state.nearbyStops,
+                        directions: directions,
                         isPinned: state.isStopPinned,
                         onSelect: { viewModel.selectStop(stopId: $0) },
                         onFollowNearest: { viewModel.followNearest() }
                     )
+                    // The compass runs only while a stop's distance, and so its direction, is on
+                    // screen, and the app is in front.
+                    .runningCompass(viewModel)
                 ),
                 // Asks for enough departures to fill the panel, as on the wall board.
                 onRowCapacity: { viewModel.setPanelRowCapacity(stopId: stop.id, rows: Int32($0)) }
@@ -961,16 +974,19 @@ private struct NearbyStopSection: View {
     }
 }
 
-/// The shown stop's name and distance ("83 m · Oslo", or "About 300 m" from a rough fix), opening a
-/// sheet of the stops within 1 km, nearest first; and "Back to nearest" while another is chosen.
+/// The shown stop's name and distance ("83 m · Oslo", or "About 300 m" from a rough fix) with its
+/// direction from `directions`, opening a sheet of the stops within 1 km, nearest first; and "Back
+/// to nearest" while another is chosen.
 private struct StopPicker: View {
     let selected: StopPlace
     let approximate: Bool
     let isSearching: Bool
     let nearbyStops: [NearbyStop]
+    let directions: [String: StopDirection]
     let isPinned: Bool
     let onSelect: (String) -> Void
     let onFollowNearest: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var choosing = false
 
     var body: some View {
@@ -981,17 +997,31 @@ private struct StopPicker: View {
                         Text(selected.name)
                             .font(.pulse(role: FjordTokens.typeTitle, relativeTo: .title3))
                             .lineLimit(1)
-                        Text(subtitle)
-                            .font(.pulse(.subheadline))
-                            .foregroundColor(Palette.textSecondary)
-                            .lineLimit(1)
+                        HStack(spacing: 0) {
+                            if let distance = selectedDistance {
+                                StopDistanceView(distance: distance, direction: directions[selected.id])
+                                    .layoutPriority(1)
+                            }
+                            if let locality = selected.locality {
+                                Text(selectedDistance == nil ? locality : " · \(locality)").lineLimit(1)
+                            }
+                        }
+                        .font(.pulse(.subheadline))
+                        .foregroundColor(Palette.textSecondary)
                     }
                     Image(systemName: "chevron.down")
                         .font(.pulse(.subheadline, weight: .bold))
                 }
                 .foregroundColor(Palette.textPrimary)
+                // The arrow coming or going moves the locality and the chevron: they glide.
+                .stopDirectionAnimation(directions[selected.id] != nil)
             }
             .buttonStyle(.plain)
+            // Read as "Oslo S, 322 m, ahead to the left, Oslo", not with the separator drawn between them.
+            .accessibilityLabel(
+                [selected.name, selectedDistance.map { stopDistanceDescription(distance: $0, direction: directions[selected.id]) }, selected.locality]
+                    .compactMap { $0 }.joined(separator: ", ")
+            )
             .accessibilityHint(L("choose_stop"))
             Spacer(minLength: 0)
             if isPinned {
@@ -1018,16 +1048,28 @@ private struct StopPicker: View {
                             choosing = false
                             onSelect(nearby.stop.id)
                         } label: {
-                            HStack {
-                                PlaceLabel(place: nearby.stop)
-                                Spacer()
-                                if let meters = nearby.distanceMeters {
-                                    Text(distance(Int(meters.intValue))).font(.pulse(.subheadline, weight: .semibold)).foregroundColor(Palette.textSecondary)
-                                }
-                                if nearby.stop.id == selected.id {
-                                    Image(systemName: "checkmark").foregroundColor(Palette.primary)
+                            // At the largest text sizes the distance goes under the name, so
+                            // neither has to break or truncate to make room for the other.
+                            Group {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        PlaceLabel(place: nearby.stop)
+                                        HStack {
+                                            stopDistance(nearby)
+                                            Spacer(minLength: 0)
+                                            checkmark(nearby)
+                                        }
+                                    }
+                                } else {
+                                    HStack {
+                                        PlaceLabel(place: nearby.stop)
+                                        Spacer()
+                                        stopDistance(nearby)
+                                        checkmark(nearby)
+                                    }
                                 }
                             }
+                            .stopDirectionAnimation(directions[nearby.stop.id] != nil)
                         }
                         .foregroundColor(.primary)
                         .accessibilityAddTraits(nearby.stop.id == selected.id ? .isSelected : [])
@@ -1043,13 +1085,52 @@ private struct StopPicker: View {
         }
     }
 
+    /// A row's distance and arrow; none while at the stop, rather than "0 m".
+    @ViewBuilder
+    private func stopDistance(_ nearby: NearbyStop) -> some View {
+        if let meters = nearby.shownDistanceMeters {
+            StopDistanceView(distance: distance(Int(meters.intValue)), direction: directions[nearby.stop.id])
+                .font(.pulse(.subheadline, weight: .semibold))
+                .foregroundColor(Palette.textSecondary)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private func checkmark(_ nearby: NearbyStop) -> some View {
+        if nearby.stop.id == selected.id {
+            Image(systemName: "checkmark").foregroundColor(Palette.primary)
+        }
+    }
+
     private func distance(_ meters: Int) -> String {
         approximate ? L("distance_about", distanceText(meters)) : distanceText(meters)
     }
 
-    private var subtitle: String {
-        let distance = nearbyStops.first { $0.stop.id == selected.id }?.distanceMeters.map { self.distance(Int($0.intValue)) }
-        return [distance, selected.locality].compactMap { $0 }.joined(separator: " · ")
+    private var selectedDistance: String? {
+        // None while at the stop: "Oslo S, Oslo" rather than "0 m".
+        nearbyStops.first { $0.stop.id == selected.id }?.shownDistanceMeters.map { distance(Int($0.intValue)) }
+    }
+}
+
+private extension View {
+    /// Runs the board's compass while this view is on screen and the app is active.
+    func runningCompass(_ viewModel: StopBoardViewModel) -> some View {
+        modifier(RunningCompass(viewModel: viewModel))
+    }
+}
+
+private struct RunningCompass: ViewModifier {
+    let viewModel: StopBoardViewModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if scenePhase == .active { viewModel.startCompass() } }
+            .onDisappear { viewModel.stopCompass() }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { viewModel.startCompass() } else { viewModel.stopCompass() }
+            }
     }
 }
 
@@ -1058,3 +1139,4 @@ func distanceText(_ meters: Int) -> String {
     if meters < 1000 { return L("distance_meters", meters) }
     return L("distance_kilometers", String(format: "%.1f", locale: Locale.current, Double(meters) / 1000))
 }
+

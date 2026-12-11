@@ -512,6 +512,16 @@
     <string name="sample_place_use_mine">Use my location</string>
     <string name="norway_time">Norway time</string>
     <string name="distance_about">About %1$s</string>
+    <!-- What the arrow beside a stop's distance says to a screen reader: "350 m, ahead to the right". -->
+    <string name="stop_direction_arrow">%1$s, %2$s</string>
+    <string name="relative_ahead">straight ahead</string>
+    <string name="relative_ahead_right">ahead to the right</string>
+    <string name="relative_right">to the right</string>
+    <string name="relative_behind_right">behind to the right</string>
+    <string name="relative_behind">behind you</string>
+    <string name="relative_behind_left">behind to the left</string>
+    <string name="relative_left">to the left</string>
+    <string name="relative_ahead_left">ahead to the left</string>
     <string name="on_spot_no_destinations_title">No destinations yet</string>
     <string name="on_spot_where_to">Where to?</string>
     <string name="on_spot_none_active_title">No destinations scheduled now</string>

@@ -119,7 +119,7 @@ private fun render(options: GalleryOptions) {
             onSpot.flatMap { scenario ->
                 GalleryOnSpotState.entries.map { state ->
                     val uiState = galleryOnSpotUiState(scenario, state, now)
-                    val board: @Composable () -> Unit = { GalleryOnSpot(uiState) }
+                    val board: @Composable () -> Unit = { GalleryOnSpot(uiState, stopDirections = galleryOnSpotDirections(uiState)) }
                     Triple(scenario.name, state.label, board)
                 }
             }
