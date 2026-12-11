@@ -2,14 +2,24 @@ package com.example.pulsetransit.ui.platform
 
 import android.content.Context
 import android.content.pm.PackageManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +42,7 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberUpdatedMarkerState
+import kotlin.math.roundToInt
 
 /**
  * A lite-mode Google map: a still image the SDK draws once, with no gestures, so several can sit in
@@ -65,17 +76,39 @@ actual fun WalkMapView(
     val style = remember(darkTheme) { if (darkTheme) MapStyleOptions(DARK_STYLE) else null }
 
     key(bounds) {
+        // Shown only once the SDK says the map has loaded: without a network, or with tiles that
+        // never come, it would be the line and pin on a blank box. Until then it is laid out at its
+        // full size (a map that is never laid out never loads) but takes no room, draws nothing and
+        // is neither heard nor tapped; then it opens out, so the rows below glide down. Compose
+        // follows the system's animator scale, so with animations removed it simply appears.
+        var loaded by remember { mutableStateOf(false) }
+        val reveal by animateFloatAsState(if (loaded) 1f else 0f, tween(REVEAL_MILLIS), label = "walkMapReveal")
+        val tap = onClick.takeIf { loaded }
         GoogleMap(
             modifier =
-                modifier.semantics {
-                    if (onClick != null) {
-                        role = Role.Button
-                        onClick(label = onClickLabel) {
-                            onClick()
-                            true
-                        }
-                    }
-                },
+                Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, (placeable.height * reveal).roundToInt()) { placeable.place(0, 0) }
+                    }.graphicsLayer { alpha = reveal }
+                    .then(modifier)
+                    .then(
+                        if (!loaded) {
+                            Modifier.clearAndSetSemantics {}
+                        } else {
+                            Modifier.semantics {
+                                this.contentDescription = contentDescription
+                                if (tap != null) {
+                                    role = Role.Button
+                                    onClick(label = onClickLabel) {
+                                        tap()
+                                        true
+                                    }
+                                }
+                            }
+                        },
+                    ),
             mergeDescendants = true,
             focusable = false,
             cameraPositionState = cameraState,
@@ -85,10 +118,11 @@ actual fun WalkMapView(
             googleMapOptionsFactory = { GoogleMapOptions().liteMode(true).mapToolbarEnabled(false) },
             properties = MapProperties(isMyLocationEnabled = showMyLocation, mapStyleOptions = style),
             uiSettings = MapUiSettings(mapToolbarEnabled = false, myLocationButtonEnabled = false, zoomControlsEnabled = false, compassEnabled = false),
-            onMapClick = onClick?.let { { _: LatLng -> it() } },
+            onMapClick = tap?.let { { _: LatLng -> it() } },
             onMapLoaded = {
                 // Fitted once the map knows its size; a lone pin keeps the street-level zoom.
                 if (everything.size > 1) cameraState.move(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx))
+                loaded = true
             },
             // The SDK's own scheme would override the style; lite mode ignores it anyway.
             mapColorScheme = null,
@@ -102,7 +136,7 @@ actual fun WalkMapView(
                     title = map.destination?.name,
                     contentDescription = map.destination?.name,
                     onClick = {
-                        onClick?.invoke()
+                        tap?.invoke()
                         true
                     },
                 )
@@ -136,6 +170,7 @@ private var mapsAvailable: Boolean? = null
 
 private const val API_KEY_META_DATA = "com.google.android.geo.API_KEY"
 private const val SINGLE_POINT_ZOOM = 16f
+private const val REVEAL_MILLIS = 250
 private val MAP_PADDING = 24.dp
 private val LINE_WIDTH = 5.dp
 

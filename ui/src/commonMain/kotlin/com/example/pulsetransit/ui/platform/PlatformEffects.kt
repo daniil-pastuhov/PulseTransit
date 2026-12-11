@@ -72,7 +72,8 @@ expect fun rememberOpenMap(): (action: MapAction, destination: WalkDestination) 
  * true where location access is already granted), where the user is. Tapping it runs [onClick],
  * announced as [onClickLabel]. Draws nothing at all, not even an empty box, where no map can be
  * drawn: on Android without Google Play services or without a Maps API key in the build, and on
- * the desktop. So [modifier]'s size and padding apply only to a map that is drawn.
+ * the desktop. Nor until the map has loaded: it then opens out, and one that never loads (no
+ * network, say) stays hidden. So [modifier]'s size and padding apply only to a map that is shown.
  */
 @Composable
 expect fun WalkMapView(

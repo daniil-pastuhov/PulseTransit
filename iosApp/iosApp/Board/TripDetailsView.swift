@@ -284,7 +284,9 @@ private struct WalkRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // No spacing of its own: the map carries the gap above it, so a map that has not loaded
+        // leaves none.
+        VStack(alignment: .leading, spacing: 0) {
             summary
             if let map {
                 let shown = MapsApp.offered(mapAction)
@@ -295,13 +297,15 @@ private struct WalkRow: View {
                     actionLabel: MapSplitButton.title(shown),
                     onTap: onMap.map { open in { open(shown, false) } }
                 )
+                // Another walk is another map, hidden until it has loaded.
+                .id(map)
                 .padding(.leading, typeSize.isAccessibilitySize ? 0 : 36)
-                .padding(.top, 2)
             }
             if let onMap {
                 MapSplitButton(current: mapAction, onMap: onMap)
                     // Under the text beside the walk icon; at the largest sizes the whole width.
                     .padding(.leading, typeSize.isAccessibilitySize ? 0 : 36)
+                    .padding(.top, 6)
             }
         }
         .padding(.horizontal, 12)

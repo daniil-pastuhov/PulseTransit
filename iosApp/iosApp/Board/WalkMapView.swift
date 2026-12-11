@@ -14,6 +14,14 @@ import SwiftUI
 /// user's dot, where a snapshot carries no attribution and leaves all of that to the app. A route
 /// has one to three walks, so a few map views in the sheet cost little. SwiftUI's `Map` draws no
 /// lines before iOS 17, hence UIKit.
+///
+/// It shows only once MapKit reports the map fully drawn: without a network, or with tiles that
+/// never come, it would be the line and pin on a blank box. Until then it is laid out at its full
+/// size (a map view that is never laid out never loads) but takes no room in the row, draws nothing
+/// and is neither read by VoiceOver nor tapped; then it opens out, so the rows below glide down
+/// (it simply appears with Reduce Motion). A map that never loads stays hidden, as a walk without
+/// one: no spinner, no message. It carries the gap above it, so a hidden map leaves none; give each
+/// walk's map its own identity (`.id(map)`), so a changed walk starts hidden again.
 struct WalkMapView: View {
     let map: WalkMap
     /// "Map of the walk to Jernbanetorget".
@@ -24,24 +32,44 @@ struct WalkMapView: View {
     /// A fixed height, as on Android: the map shows a place, not text, and the row's width is what
     /// it is given.
     private static let height: CGFloat = 140
+    /// The space above the map, part of what it opens out.
+    private static let gap: CGFloat = 8
+
+    @State private var loaded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        WalkMapRepresentable(map: map, onTap: onTap)
+        WalkMapRepresentable(map: map, onTap: loaded ? onTap : nil, onLoaded: reveal)
             .frame(maxWidth: .infinity)
             .frame(height: Self.height)
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .padding(.top, Self.gap)
+            .opacity(loaded ? 1 : 0)
+            // Laid out at its full height either way; until it has loaded it overflows a frame of
+            // none, clipped away.
+            .frame(height: loaded ? Self.height + Self.gap : 0, alignment: .top)
+            .clipped()
+            .allowsHitTesting(loaded)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityAddTraits(onTap == nil ? [] : .isButton)
             .accessibilityHint(onTap == nil ? "" : actionLabel)
-            .accessibilityAction { onTap?() }
+            .accessibilityAction { if loaded { onTap?() } }
             .accessibilityIdentifier("tripDetails.walkMap")
+            .accessibilityHidden(!loaded)
+    }
+
+    private func reveal() {
+        guard !loaded else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { loaded = true }
     }
 }
 
 private struct WalkMapRepresentable: UIViewRepresentable {
     let map: WalkMap
     let onTap: (() -> Void)?
+    /// Called once, when MapKit has fully drawn the map.
+    let onLoaded: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -65,6 +93,7 @@ private struct WalkMapRepresentable: UIViewRepresentable {
 
     func updateUIView(_ view: FittedMapView, context: Context) {
         context.coordinator.onTap = onTap
+        context.coordinator.onLoaded = onLoaded
         view.show(map)
         // Only reads the permission: the map view never asks for it, and is not let near the
         // location without it.
@@ -74,10 +103,32 @@ private struct WalkMapRepresentable: UIViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         var onTap: (() -> Void)?
+        var onLoaded: (() -> Void)?
         /// Asked only for its authorization status.
         let locationManager = CLLocationManager()
 
+        /// A debug-only launch argument (`-PTWalkMapFails YES`) that treats every map as failed,
+        /// to see the details without one; always false in release builds.
+        private static let forcedFailure: Bool = {
+            #if DEBUG
+            UserDefaults.standard.bool(forKey: "PTWalkMapFails")
+            #else
+            false
+            #endif
+        }()
+
         @objc func tapped() { onTap?() }
+
+        /// The map is shown only once it is fully drawn. A render that ends with tiles missing, or a
+        /// failed load, leaves it hidden; a later full render (MapKit retries while it is on screen)
+        /// still shows it.
+        func mapViewDidFinishRenderingMap(_ mapView: MKMapView, fullyRendered: Bool) {
+            guard fullyRendered, !Self.forcedFailure else { return }
+            DispatchQueue.main.async { [weak self] in self?.onLoaded?() }
+        }
+
+        /// Stays hidden, with nothing said: the walk's button still hands it to the maps app.
+        func mapViewDidFailLoadingMap(_ mapView: MKMapView, withError error: Error) {}
 
         /// Taps on the map's own controls (the "Legal" link) stay theirs.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {

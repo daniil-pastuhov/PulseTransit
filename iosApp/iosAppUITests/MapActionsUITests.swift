@@ -42,7 +42,8 @@ final class MapActionsUITests: XCTestCase {
     }
 
     /// The walk's small map names where it leads, scrolls with the sheet rather than panning, and a
-    /// tap hands the walk to the maps app as the button would.
+    /// tap hands the walk to the maps app as the button would. It shows only once MapKit has drawn
+    /// it, so this one needs the network for Apple's map tiles.
     func testWalkMapScrollsWithTheSheetAndOpensTheMap() {
         app.launchArguments = ["-PTUITest", "YES", "-PTUITestReset", "YES"]
         app.launch()
@@ -51,7 +52,7 @@ final class MapActionsUITests: XCTestCase {
         banner.tap()
 
         let map = element("tripDetails.walkMap")
-        XCTAssertTrue(map.waitForExistence(timeout: 5), "the fixture's first walk has a way")
+        XCTAssertTrue(map.waitForExistence(timeout: 30), "the fixture's first walk has a way, shown once its tiles have loaded")
         XCTAssertEqual(map.label, "Map of the walk to Jernbanetorget")
         attachScreenshot("map")
 
@@ -63,6 +64,21 @@ final class MapActionsUITests: XCTestCase {
         map.tap()
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the maps app takes over")
         app.activate()
+    }
+
+    /// A map that does not load (forced here by -PTWalkMapFails, as MapKit's failure would) is not
+    /// shown at all: nothing for VoiceOver or a tap, and the button sits right under the walk.
+    func testWalkMapThatFailsIsNotShown() {
+        app.launchArguments = ["-PTUITest", "YES", "-PTUITestReset", "YES", "-PTWalkMapFails", "YES"]
+        app.launch()
+        let banner = element("fastestTrip")
+        XCTAssertTrue(banner.waitForExistence(timeout: 15), "the fixture route is on the board")
+        banner.tap()
+
+        let button = element("tripDetails.showOnMap")
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "the walk still offers the maps app")
+        XCTAssertFalse(element("tripDetails.walkMap").waitForExistence(timeout: 5), "no map, not even an empty one")
+        attachScreenshot("noMap")
     }
 
     private func element(_ identifier: String) -> XCUIElement {
