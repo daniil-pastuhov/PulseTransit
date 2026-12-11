@@ -15,6 +15,7 @@ import com.example.pulsetransit.data.DimLevel
 import com.example.pulsetransit.data.DirectionSummary
 import com.example.pulsetransit.data.EnturRepository
 import com.example.pulsetransit.data.JourneyStop
+import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.NorwayTimeZone
 import com.example.pulsetransit.data.OnSpotSplit
 import com.example.pulsetransit.data.Quay
@@ -179,6 +180,8 @@ class StopBoardViewModel(
         val tripOptionsCount: Int = SettingsRepository.TRIP_OPTIONS_AUTO,
         /** On-spot mode only: the routes' share of the board, as the user dragged it; see [OnSpotSplit]. */
         val onSpotSplit: Float = OnSpotSplit.DEFAULT,
+        /** What a walk's map button in the route details does; see [chooseMapAction]. */
+        val mapAction: MapAction = MapAction.SHOW_ON_MAP,
         /** On-spot mode only: finding the device. */
         val location: OnSpotLocation = OnSpotLocation.Idle,
         /** On-spot mode only: stops near the device, nearest first. */
@@ -604,11 +607,6 @@ class StopBoardViewModel(
         val favs = if (onSpot) _uiState.value.favorites else settingsRepository.getFavorites()
         val theme = settingsRepository.getThemeMode()
         val burnIn = settingsRepository.getBurnInProtectionLevel()
-        val dateStyle = settingsRepository.getDateDisplayStyle()
-        val interval = settingsRepository.getRefreshIntervalSeconds()
-        val showDelays = settingsRepository.isShowDelays()
-        val showMessages = settingsRepository.isShowMessages()
-        val showCancelledLines = settingsRepository.isShowCancelledLines()
         val showWeather = settingsRepository.isShowWeather()
         val weatherTurnedOn = showWeather && !_uiState.value.showWeather
         val destinations = settingsRepository.getDestinationStations()
@@ -628,11 +626,11 @@ class StopBoardViewModel(
                 // Pixel shift, auto-dim, camera wake, full screen and always-on are for the wall
                 // board; a phone in the hand needs none of them.
                 burnInLevel = if (onSpot) BurnInProtectionLevel.OFF else burnIn,
-                dateStyle = dateStyle,
-                refreshIntervalSeconds = interval,
-                showDelays = showDelays,
-                showMessages = showMessages,
-                showCancelledLines = showCancelledLines,
+                dateStyle = settingsRepository.getDateDisplayStyle(),
+                refreshIntervalSeconds = settingsRepository.getRefreshIntervalSeconds(),
+                showDelays = settingsRepository.isShowDelays(),
+                showMessages = settingsRepository.isShowMessages(),
+                showCancelledLines = settingsRepository.isShowCancelledLines(),
                 showWeather = showWeather,
                 weather = if (showWeather) it.weather else emptyList(),
                 destinationStations = destinations,
@@ -649,6 +647,7 @@ class StopBoardViewModel(
                 filteredLines = settingsRepository.getFilteredLines(),
                 tripOptionsCount = settingsRepository.getTripOptionsCount(),
                 onSpotSplit = settingsRepository.getOnSpotSplit(),
+                mapAction = settingsRepository.getMapAction(),
                 routeAlternativesShownIds = settingsRepository.getRouteAlternativesShownIds(),
             )
         }
@@ -1599,6 +1598,15 @@ class StopBoardViewModel(
     fun setOnSpotSplit(split: Float) {
         settingsRepository.setOnSpotSplit(split)
         _uiState.update { it.copy(onSpotSplit = settingsRepository.getOnSpotSplit()) }
+    }
+
+    /**
+     * A map action chosen from a walk's menu in the route details: it is performed, and becomes
+     * what the walk's map button does from now on, in every route's details.
+     */
+    fun chooseMapAction(action: MapAction) {
+        settingsRepository.setMapAction(action)
+        _uiState.update { it.copy(mapAction = action) }
     }
 
     /**

@@ -13,6 +13,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.example.pulsetransit.AppActivity
 import com.example.pulsetransit.R
+import com.example.pulsetransit.data.MapAction
+import com.example.pulsetransit.data.MapLinkPlatform
+import com.example.pulsetransit.data.MapLinks
 import com.example.pulsetransit.data.journey.JourneyAlert
 import com.example.pulsetransit.data.journey.JourneyPhase
 import com.example.pulsetransit.data.journey.JourneyProgress
@@ -237,14 +240,15 @@ class AndroidJourneyNotifier(
         latitude: Double,
         longitude: Double,
     ): PendingIntent? {
+        // The map apps' links only: a notification's action is no place to open a web page.
         val intent =
-            listOf(
-                "google.navigation:q=$latitude,$longitude&mode=w",
-                "geo:$latitude,$longitude?q=$latitude,$longitude",
-            ).firstNotNullOfOrNull { uri ->
-                val candidate = Intent(Intent.ACTION_VIEW, uri.toUri())
-                candidate.resolveActivity(context.packageManager)?.let { candidate.setComponent(it) }
-            } ?: return null
+            MapLinks
+                .uris(MapLinkPlatform.ANDROID, MapAction.NAVIGATE, latitude, longitude, null)
+                .filterNot(MapLinks::isWebLink)
+                .firstNotNullOfOrNull { uri ->
+                    val candidate = Intent(Intent.ACTION_VIEW, uri.toUri())
+                    candidate.resolveActivity(context.packageManager)?.let { candidate.setComponent(it) }
+                } ?: return null
         return PendingIntent.getActivity(
             context,
             REQUEST_NAVIGATE,

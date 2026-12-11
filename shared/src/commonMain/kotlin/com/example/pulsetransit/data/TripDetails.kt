@@ -85,17 +85,19 @@ fun currentTrip(
     return trips?.firstOrNull { tripKey(it) == key } ?: selected
 }
 
-/** Where a walk leads, for its "Show on map". */
+/** Where a walk leads, for its map button ([MapLinks]); [name] labels the pin, when known. */
 data class WalkDestination(
     val latitude: Double,
     val longitude: Double,
+    val name: String?,
 )
 
 /**
  * Where [trip]'s walk at [index] leads: the stop the next ride boards at, or where the walk ends
  * when no ride follows it (the destination, or another walk's start). Zero-minute transfers after
  * it are passed over, as the details do, the last of them arriving where the walk really ends.
- * Null for a ride, for a walk the details leave out, and without coordinates.
+ * Null for a ride, for a walk the details leave out, and without coordinates. Named after the
+ * place its coordinates come from.
  */
 fun walkDestination(
     trip: TripInfo,
@@ -104,10 +106,13 @@ fun walkDestination(
     trip.legs.getOrNull(index)?.takeIf { !it.isTransit && it.isShown } ?: return null
     val next = (index + 1 until trip.legs.size).firstOrNull { trip.legs[it].isShown }
     val ride = next?.let { trip.legs[it] }?.takeIf { it.isTransit }
-    val arrival = trip.legs[(next ?: trip.legs.size) - 1]
+    val arrivalIndex = (next ?: trip.legs.size) - 1
+    val arrival = trip.legs[arrivalIndex]
     val latitude = ride?.fromLatitude ?: arrival.toLatitude ?: return null
     val longitude = ride?.fromLongitude ?: arrival.toLongitude ?: return null
-    return WalkDestination(latitude, longitude)
+    // Named as its coordinates were chosen: the boarding stop, else where the arriving leg ends.
+    val name = if (ride?.fromLatitude != null && ride.fromLongitude != null) ride.fromName else legEndName(trip, arrivalIndex)
+    return WalkDestination(latitude, longitude, name?.takeIf { it.isNotBlank() })
 }
 
 /** The trip of [trips] that arrives first; null when none says when it arrives. */

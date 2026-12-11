@@ -81,7 +81,9 @@ import com.example.pulsetransit.ui.components.DestinationTripSaver
 import com.example.pulsetransit.ui.components.FollowedJourneyBar
 import com.example.pulsetransit.ui.components.JourneyAlertsEffects
 import com.example.pulsetransit.ui.components.JourneyNotifyButton
+import com.example.pulsetransit.ui.components.LocalMapActionChoice
 import com.example.pulsetransit.ui.components.LocalTripDetailsActions
+import com.example.pulsetransit.ui.components.MapActionChoice
 import com.example.pulsetransit.ui.components.RefreshingIndicator
 import com.example.pulsetransit.ui.components.RouteSearchSheet
 import com.example.pulsetransit.ui.components.StopBoardPanel
@@ -170,7 +172,10 @@ fun MainScreen(
     )
     val insets = if (uiState.isFullScreenMode) WindowInsets(0, 0, 0, 0) else WindowInsets.systemBars
 
-    CompositionLocalProvider(LocalTripDetailsActions provides journeyActions) {
+    CompositionLocalProvider(
+        LocalTripDetailsActions provides journeyActions,
+        LocalMapActionChoice provides MapActionChoice(uiState.mapAction, viewModel::chooseMapAction),
+    ) {
         PulseTransitTheme(themeMode = effectiveTheme) {
             BoxWithConstraints(
                 modifier =

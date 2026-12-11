@@ -53,6 +53,11 @@ interface SettingsRepository {
 
     fun setRoutePreference(preference: RoutePreference)
 
+    /** What a walk's map button does: the action last chosen from its menu, [MapAction.SHOW_ON_MAP] until then. */
+    fun getMapAction(): MapAction
+
+    fun setMapAction(action: MapAction)
+
     fun getWalkingSpeed(): WalkingSpeed
 
     fun setWalkingSpeed(speed: WalkingSpeed)

@@ -154,19 +154,19 @@ class TripDetailsTest {
     @Test
     fun `a walk to a ride leads to where the ride boards`() {
         val trip = trip(walkToMetro, metroWithCoordinates, walk, busWithCoordinates)
-        assertEquals(WalkDestination(59.9115, 10.7505), walkDestination(trip, 0))
-        assertEquals(WalkDestination(59.929, 10.715), walkDestination(trip, 2))
+        assertEquals(WalkDestination(59.9115, 10.7505, "Jernbanetorget"), walkDestination(trip, 0))
+        assertEquals(WalkDestination(59.929, 10.715, "Majorstuen"), walkDestination(trip, 2))
     }
 
     @Test
     fun `the last walk leads to where it ends`() {
         val trip = trip(walkToMetro, metroWithCoordinates, walkToDestination)
-        assertEquals(WalkDestination(59.922, 10.678), walkDestination(trip, 2))
+        assertEquals(WalkDestination(59.922, 10.678, "Skøyen"), walkDestination(trip, 2))
     }
 
     @Test
     fun `the end of the walk stands in when the ride has no coordinates`() {
-        assertEquals(WalkDestination(59.911, 10.750), walkDestination(trip(walkToMetro, metro), 0))
+        assertEquals(WalkDestination(59.911, 10.750, "Jernbanetorget"), walkDestination(trip(walkToMetro, metro), 0))
     }
 
     @Test
@@ -174,26 +174,27 @@ class TripDetailsTest {
         // Entur gives every leg where it starts, walks too; a walk's start is no boarding stop.
         val secondWalk = walk.copy(fromLatitude = 59.9112, fromLongitude = 10.7502, toLatitude = 59.912, toLongitude = 10.751)
         val trip = trip(walkToMetro, secondWalk, metroWithCoordinates)
-        assertEquals(WalkDestination(59.911, 10.750), walkDestination(trip, 0))
-        assertEquals(WalkDestination(59.9115, 10.7505), walkDestination(trip, 1))
+        assertEquals(WalkDestination(59.911, 10.750, "Jernbanetorget"), walkDestination(trip, 0))
+        assertEquals(WalkDestination(59.9115, 10.7505, "Jernbanetorget"), walkDestination(trip, 1))
     }
 
     @Test
     fun `a zero-minute transfer before the ride is passed over`() {
         val transfer = TripLeg(mode = "foot", durationMinutes = 0)
-        assertEquals(WalkDestination(59.9115, 10.7505), walkDestination(trip(walkToMetro, transfer, metroWithCoordinates), 0))
+        assertEquals(WalkDestination(59.9115, 10.7505, "Jernbanetorget"), walkDestination(trip(walkToMetro, transfer, metroWithCoordinates), 0))
     }
 
     @Test
     fun `without ride coordinates the leg arriving at the stop is used rather than the walk`() {
         val transfer = TripLeg(mode = "foot", durationMinutes = 0, toLatitude = 59.9118, toLongitude = 10.7508)
-        assertEquals(WalkDestination(59.9118, 10.7508), walkDestination(trip(walkToMetro, transfer, metro), 0))
+        // The transfer has no name, so neither has the pin.
+        assertEquals(WalkDestination(59.9118, 10.7508, null), walkDestination(trip(walkToMetro, transfer, metro), 0))
     }
 
     @Test
     fun `a trailing zero-minute leg is where the last walk ends`() {
         val transfer = TripLeg(mode = "foot", durationMinutes = 0, toLatitude = 59.923, toLongitude = 10.679)
-        assertEquals(WalkDestination(59.923, 10.679), walkDestination(trip(metroWithCoordinates, walkToDestination, transfer), 1))
+        assertEquals(WalkDestination(59.923, 10.679, "Skøyen"), walkDestination(trip(metroWithCoordinates, walkToDestination, transfer), 1))
     }
 
     @Test

@@ -545,6 +545,8 @@ private struct RoutesSection: View {
                     showMessages: state.showMessages,
                     loadLegStops: { leg in (try? await viewModel.tripLegStops(leg: leg)) ?? [] },
                     journey: journeyModel,
+                    mapAction: state.mapAction,
+                    onChooseMapAction: { viewModel.chooseMapAction(action: $0) },
                     onFilterOutLine: { viewModel.filterOutLine(line: $0) }
                 )
             }

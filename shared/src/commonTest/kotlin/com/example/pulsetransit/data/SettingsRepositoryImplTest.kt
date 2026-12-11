@@ -51,6 +51,17 @@ class SettingsRepositoryImplTest {
     }
 
     @Test
+    fun `the map action is the last one chosen and shows on the map until then`() {
+        assertEquals(MapAction.SHOW_ON_MAP, repo.getMapAction())
+
+        repo.setMapAction(MapAction.NAVIGATE)
+
+        assertEquals(MapAction.NAVIGATE, SettingsRepositoryImpl(store).getMapAction())
+        store.putString(SettingsRepositoryImpl.Keys.MAP_ACTION, "TELEPORT")
+        assertEquals(MapAction.SHOW_ON_MAP, repo.getMapAction())
+    }
+
+    @Test
     fun `a walking pace it cannot read is empty`() {
         val deviceState = MapSettings()
         deviceState.putString(SettingsRepositoryImpl.Keys.WALKING_PACE, "not json")

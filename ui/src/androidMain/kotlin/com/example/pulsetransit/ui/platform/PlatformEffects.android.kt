@@ -32,6 +32,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.pulsetransit.data.MapAction
+import com.example.pulsetransit.data.MapLinkPlatform
+import com.example.pulsetransit.data.MapLinks
+import com.example.pulsetransit.data.WalkDestination
 import com.example.pulsetransit.platform.isInstallable
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
@@ -195,25 +199,20 @@ private fun Context.openAppSettings() {
 }
 
 /**
- * Walking directions in Google Maps, or else a map app that opens `geo:` links, as the journey
- * alerts' "Open map" does; Google Maps on the web when neither is installed.
+ * The first of the action's [MapLinks] that an installed app opens: Google Maps, or else a map app
+ * that opens `geo:` links; the last, a web link, when none does.
  */
 @Composable
-actual fun rememberWalkingDirections(): (latitude: Double, longitude: Double) -> Unit {
+actual fun rememberOpenMap(): (action: MapAction, destination: WalkDestination) -> Unit {
     val context = LocalContext.current
-    return { latitude, longitude ->
+    return { action, destination ->
         // The map apps are declared in the manifest's <queries>, so they can be looked for; the web
         // page is just tried, as any browser opens it.
-        val intent =
-            listOf(
-                "google.navigation:q=$latitude,$longitude&mode=w",
-                "geo:$latitude,$longitude?q=$latitude,$longitude",
-            ).map { Intent(Intent.ACTION_VIEW, it.toUri()) }
-                .firstOrNull { it.resolveActivity(context.packageManager) != null }
-                ?: Intent(
-                    Intent.ACTION_VIEW,
-                    "https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=walking".toUri(),
-                )
+        val intents =
+            MapLinks
+                .uris(MapLinkPlatform.ANDROID, action, destination.latitude, destination.longitude, destination.name)
+                .map { Intent(Intent.ACTION_VIEW, it.toUri()) }
+        val intent = intents.firstOrNull { it.resolveActivity(context.packageManager) != null } ?: intents.last()
         try {
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {

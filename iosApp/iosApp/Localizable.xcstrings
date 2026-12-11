@@ -8741,6 +8741,23 @@
         }
       }
     },
+    "trip_details_more_map_actions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More map actions"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flere kartvalg"
+          }
+        }
+      }
+    },
     "trip_details_show_on_map": {
       "extractionState": "manual",
       "localizations": {
@@ -8771,6 +8788,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vis stopp"
+          }
+        }
+      }
+    },
+    "trip_details_start_navigation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start navigation"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start navigasjon"
           }
         }
       }
@@ -8897,6 +8931,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld m gange"
+          }
+        }
+      }
+    },
+    "trip_details_walking_route": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walking route"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rute til fots"
           }
         }
       }

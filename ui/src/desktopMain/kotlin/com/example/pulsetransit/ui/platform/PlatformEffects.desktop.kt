@@ -2,6 +2,10 @@ package com.example.pulsetransit.ui.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
+import com.example.pulsetransit.data.MapAction
+import com.example.pulsetransit.data.MapLinkPlatform
+import com.example.pulsetransit.data.MapLinks
+import com.example.pulsetransit.data.WalkDestination
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -37,13 +41,13 @@ actual fun rememberJourneyPermissionRequest(onResult: (notificationsGranted: Boo
 @Composable
 actual fun is24HourClock(): Boolean = (DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) as? SimpleDateFormat)?.toPattern()?.contains('H') ?: true
 
-/** The desktop has no map app of its own, so Google Maps' walking directions open in the browser. */
+/** The desktop has no map app of its own, so every action opens Google Maps in the browser. */
 @Composable
-actual fun rememberWalkingDirections(): (latitude: Double, longitude: Double) -> Unit {
+actual fun rememberOpenMap(): (action: MapAction, destination: WalkDestination) -> Unit {
     val uriHandler = LocalUriHandler.current
-    return { latitude, longitude ->
+    return { action, destination ->
         runCatching {
-            uriHandler.openUri("https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude&travelmode=walking")
+            uriHandler.openUri(MapLinks.uris(MapLinkPlatform.WEB, action, destination.latitude, destination.longitude, destination.name).first())
         }
     }
 }

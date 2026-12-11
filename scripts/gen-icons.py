@@ -43,7 +43,7 @@ ICONS = {
     "map": False, "location_on": False, "location_off": False, "my_location": False,
     "near_me": False, "near_me_disabled": False, "wrong_location": False, "where_to_vote": False,
     "home": False, "work": False, "school": False, "apartment": False, "church": False,
-    "sports_score": False, "flag": True, "directions": False,
+    "sports_score": False, "flag": True, "directions": False, "navigation": False,
     # Time
     "schedule": False, "event": False, "event_busy": False, "hourglass_top": False,
     # Status

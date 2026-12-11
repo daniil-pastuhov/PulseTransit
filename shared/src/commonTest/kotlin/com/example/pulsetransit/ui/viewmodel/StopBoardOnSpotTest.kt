@@ -3,6 +3,7 @@ package com.example.pulsetransit.ui.viewmodel
 import com.example.pulsetransit.data.AppMode
 import com.example.pulsetransit.data.BoardRouteAlternatives
 import com.example.pulsetransit.data.BurnInProtectionLevel
+import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.OnSpotSplit
 import com.example.pulsetransit.data.SettingsRepository
 import com.example.pulsetransit.data.Sourced
@@ -257,6 +258,20 @@ class StopBoardOnSpotTest : BoardTestBase() {
 
             assertEquals(OnSpotSplit.STOP_COLLAPSED, vm.uiState.value.onSpotSplit)
             assertEquals(OnSpotSplit.STOP_COLLAPSED, settings.split)
+        }
+
+    @Test
+    fun `a map action chosen from the menu is saved and shown at once`() =
+        boardTest {
+            onSpot()
+            settings.chosenMapAction = MapAction.WALKING_ROUTE
+            val vm = locatedBoard()
+            assertEquals(MapAction.WALKING_ROUTE, vm.uiState.value.mapAction)
+
+            vm.chooseMapAction(MapAction.NAVIGATE)
+
+            assertEquals(MapAction.NAVIGATE, vm.uiState.value.mapAction)
+            assertEquals(MapAction.NAVIGATE, settings.chosenMapAction)
         }
 
     @Test

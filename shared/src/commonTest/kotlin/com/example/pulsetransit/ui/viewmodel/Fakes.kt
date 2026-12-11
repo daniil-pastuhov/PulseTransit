@@ -9,6 +9,7 @@ import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.DimLevel
 import com.example.pulsetransit.data.EnturRepository
 import com.example.pulsetransit.data.JourneyStop
+import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.OnSpotSplit
 import com.example.pulsetransit.data.RouteOptions
 import com.example.pulsetransit.data.RoutePreference
@@ -381,6 +382,13 @@ class FakeSettingsRepository : SettingsRepository {
     var preference = RoutePreference.FASTEST
     var excludedModes = setOf<RouteTransportMode>()
     var walking = WalkingSpeed.NORMAL
+    var chosenMapAction = MapAction.SHOW_ON_MAP
+
+    override fun getMapAction() = chosenMapAction
+
+    override fun setMapAction(action: MapAction) {
+        chosenMapAction = action
+    }
 
     override fun getWalkingSpeed() = walking
 

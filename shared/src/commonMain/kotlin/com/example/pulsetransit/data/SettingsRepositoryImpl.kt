@@ -37,6 +37,7 @@ class SettingsRepositoryImpl(
         const val ROUTE_ALTERNATIVES_SHOWN = "route_alternatives_shown_json"
         const val SAMPLE_PLACE = "sample_place"
         const val WALKING_PACE = "walking_pace_json"
+        const val MAP_ACTION = "map_action"
 
         fun selectedQuays(stopId: String) = "quays_json_$stopId"
     }
@@ -138,6 +139,15 @@ class SettingsRepositoryImpl(
 
     override fun setRoutePreference(preference: RoutePreference) {
         prefs.putString("route_preference", preference.name)
+    }
+
+    override fun getMapAction(): MapAction {
+        val stored = prefs.getString(Keys.MAP_ACTION, MapAction.SHOW_ON_MAP.name)
+        return MapAction.entries.firstOrNull { it.name == stored } ?: MapAction.SHOW_ON_MAP
+    }
+
+    override fun setMapAction(action: MapAction) {
+        prefs.putString(Keys.MAP_ACTION, action.name)
     }
 
     override fun getWalkingSpeed(): WalkingSpeed {
