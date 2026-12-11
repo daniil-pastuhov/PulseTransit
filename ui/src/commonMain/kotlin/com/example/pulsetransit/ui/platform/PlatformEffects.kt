@@ -1,6 +1,9 @@
 package com.example.pulsetransit.ui.platform
 
 import androidx.compose.runtime.Composable
+import com.example.pulsetransit.data.MapAction
+import com.example.pulsetransit.data.MapLinks
+import com.example.pulsetransit.data.WalkDestination
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 
 // The board's few needs that Compose Multiplatform has no common API for: permissions, the system
@@ -55,11 +58,12 @@ expect fun rememberJourneyPermissionRequest(onResult: (notificationsGranted: Boo
 expect fun is24HourClock(): Boolean
 
 /**
- * Opens walking directions to a point in the installed map app: Google Maps, or else any app that
- * opens `geo:` links, on Android; the browser's Google Maps on the desktop.
+ * Hands a walk's destination to the maps app as a [MapAction], through the [MapLinks] of the
+ * platform: Google Maps, else any app that opens `geo:` links, else the browser on Android; the
+ * browser's Google Maps on the desktop.
  */
 @Composable
-expect fun rememberWalkingDirections(): (latitude: Double, longitude: Double) -> Unit
+expect fun rememberOpenMap(): (action: MapAction, destination: WalkDestination) -> Unit
 
 /** Opens this app's page in the system settings, where a denied permission can be turned on. */
 @Composable

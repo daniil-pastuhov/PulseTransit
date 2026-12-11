@@ -15,24 +15,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +57,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.JourneyStop
+import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
 import com.example.pulsetransit.data.clockTimeText
@@ -71,7 +77,7 @@ import com.example.pulsetransit.data.walkDistanceMeters
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.theme.PulseTheme
-import com.example.pulsetransit.ui.platform.rememberWalkingDirections
+import com.example.pulsetransit.ui.platform.rememberOpenMap
 import com.example.pulsetransit.ui.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,13 +91,24 @@ import org.jetbrains.compose.resources.stringResource
 val LocalTripDetailsActions = staticCompositionLocalOf<@Composable (TripInfo) -> Unit> { {} }
 
 /**
+ * What a walk's map button does ([current]), and how a choice from its menu is kept ([choose]),
+ * provided by the screen that holds the setting so every details sheet shares one choice.
+ */
+class MapActionChoice(
+    val current: MapAction,
+    val choose: (MapAction) -> Unit,
+)
+
+val LocalMapActionChoice = compositionLocalOf { MapActionChoice(MapAction.SHOW_ON_MAP) {} }
+
+/**
  * A route's every leg, opened by tapping a fastest route: the board fits it on one line. Each ride
  * has its line, which way it heads, the platform, live times and delays; walks have their time and
  * distance, and waits between rides are shown. The stops each ride passes are fetched with
  * [loadLegStops] while the sheet is open, and listed on request. Under the header go the
  * [LocalTripDetailsActions]: the journey alerts button. While the trip is under way, a "Now" card
- * says where it is, and its legs show which one it is on. Each walk offers walking directions to
- * where it leads in the map app. With [onFilterOutLine], each ride's menu filters its line out: the
+ * says where it is, and its legs show which one it is on. Each walk hands where it leads to the map
+ * app, as the [LocalMapActionChoice] says: a pin, the walking route or navigation. With [onFilterOutLine], each ride's menu filters its line out: the
  * sheet closes, since its route may no longer be offered, and the screen offers Undo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,7 +150,8 @@ fun TripDetailsSheet(
         }
     }
 
-    val openWalkingDirections = rememberWalkingDirections()
+    val openMap = rememberOpenMap()
+    val mapChoice = LocalMapActionChoice.current
     // Where the trip is, while it is under way; the same live times a followed journey goes by.
     val progress = remember(trip, legStops, nowMillis) { JourneyPosition.underWay(trip, legStops, nowMillis) }
 
@@ -189,11 +207,13 @@ fun TripDetailsSheet(
                             WalkRow(
                                 leg = leg,
                                 endName = legEndName(trip, index),
-                                onShowOnMap =
+                                mapAction = mapChoice.current,
+                                onMap =
                                     walkDestination(trip, index)?.let { target ->
-                                        {
+                                        { action, chosen ->
                                             interactions++
-                                            openWalkingDirections(target.latitude, target.longitude)
+                                            if (chosen) mapChoice.choose(action)
+                                            openMap(action, target)
                                         }
                                     },
                             )
@@ -362,12 +382,17 @@ private fun WaitRow(minutes: Int) {
     }
 }
 
-/** A walk's time, distance and end; with [onShowOnMap], a button that opens the walk in the map app. */
+/**
+ * A walk's time, distance and end; with [onMap], a split button that hands where it leads to the map
+ * app: [mapAction] on the button, the other two in its menu, where choosing one tells [onMap] it was
+ * chosen, so it becomes the button's from then on.
+ */
 @Composable
 private fun WalkRow(
     leg: TripLeg,
     endName: String?,
-    onShowOnMap: (() -> Unit)? = null,
+    mapAction: MapAction,
+    onMap: ((action: MapAction, chosen: Boolean) -> Unit)? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,19 +422,96 @@ private fun WalkRow(
                 }
             }
         }
-        if (onShowOnMap != null) {
-            OutlinedButton(
-                onClick = onShowOnMap,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                modifier = Modifier.padding(start = WALK_ICON_WIDTH + WALK_ICON_GAP, top = 6.dp).height(36.dp),
+        if (onMap != null) {
+            MapSplitButton(
+                current = mapAction,
+                onMap = onMap,
+                modifier = Modifier.padding(start = WALK_ICON_WIDTH + WALK_ICON_GAP, top = 6.dp),
+            )
+        }
+    }
+}
+
+/**
+ * [current] as a button, joined to a chevron whose menu offers the other map actions. The label
+ * wraps rather than shrinking to its icon when the row is narrow or the text large.
+ */
+@Composable
+private fun MapSplitButton(
+    current: MapAction,
+    onMap: (action: MapAction, chosen: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val colors =
+        ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    val outer = CornerSize(percent = 50)
+    val inner = CornerSize(4.dp)
+    Box(modifier = modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.height(IntrinsicSize.Min),
+        ) {
+            FilledTonalButton(
+                onClick = { onMap(current, false) },
+                shape = RoundedCornerShape(topStart = outer, topEnd = inner, bottomEnd = inner, bottomStart = outer),
+                colors = colors,
+                contentPadding = PaddingValues(start = 10.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                modifier = Modifier.weight(1f, fill = false).heightIn(min = MAP_BUTTON_HEIGHT).fillMaxHeight(),
             ) {
-                Icon(imageVector = PulseIcons.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(imageVector = current.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(Res.string.trip_details_show_on_map), maxLines = 1)
+                Text(text = current.label(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            FilledTonalButton(
+                onClick = { open = true },
+                shape = RoundedCornerShape(topStart = inner, topEnd = outer, bottomEnd = outer, bottomStart = inner),
+                colors = colors,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.widthIn(min = 40.dp).heightIn(min = MAP_BUTTON_HEIGHT).fillMaxHeight(),
+            ) {
+                Icon(
+                    imageVector = PulseIcons.ExpandMore,
+                    contentDescription = stringResource(Res.string.trip_details_more_map_actions),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MapAction.entries.filter { it != current }.forEach { action ->
+                DropdownMenuItem(
+                    text = { Text(action.label()) },
+                    leadingIcon = { Icon(action.icon, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        onMap(action, true)
+                    },
+                )
             }
         }
     }
 }
+
+private val MapAction.icon
+    get() =
+        when (this) {
+            MapAction.SHOW_ON_MAP -> PulseIcons.LocationOn
+            MapAction.WALKING_ROUTE -> PulseIcons.Directions
+            MapAction.NAVIGATE -> PulseIcons.Navigation
+        }
+
+@Composable
+private fun MapAction.label() =
+    stringResource(
+        when (this) {
+            MapAction.SHOW_ON_MAP -> Res.string.trip_details_show_on_map
+            MapAction.WALKING_ROUTE -> Res.string.trip_details_walking_route
+            MapAction.NAVIGATE -> Res.string.trip_details_start_navigation
+        },
+    )
 
 /** How faint the legs the trip is past are, while it is under way. */
 private const val DONE_LEG_ALPHA = 0.45f
@@ -417,6 +519,7 @@ private const val DONE_LEG_ALPHA = 0.45f
 /** The walk's icon column, so the map button lines up with the walk's text. */
 private val WALK_ICON_WIDTH = 24.dp
 private val WALK_ICON_GAP = 12.dp
+private val MAP_BUTTON_HEIGHT = 36.dp
 
 /**
  * One ride: line badge and heading, who runs it, then where it boards and gets off. Once its stops
