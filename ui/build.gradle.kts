@@ -50,6 +50,8 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.activity.compose)
             implementation(libs.play.app.update.ktx)
+            // The walks' small maps in trip details (WalkMapView); lite mode, no map ID.
+            implementation(libs.maps.compose)
         }
     }
 }

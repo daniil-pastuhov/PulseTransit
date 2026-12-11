@@ -90,6 +90,20 @@ abstract class CacheDatabaseContract {
         }
 
     @Test
+    fun tripLegs_keepTheirWalkPath() =
+        runTest {
+            val key = "c>NSR:StopPlace:3"
+            val legs =
+                listOf(
+                    CachedTripLeg(mode = "foot", durationMinutes = 4, walkPath = "_p~iF~ps|U_ulLnnqC"),
+                    CachedTripLeg(mode = "bus", lineName = "31", durationMinutes = 12),
+                )
+            trips.replaceRoute(key, listOf(trip(key, 0, now + minute).copy(legs = legs)))
+
+            assertEquals(legs, trips.getUpcoming(key, now).single().legs)
+        }
+
+    @Test
     fun tripReplaceRoute_replacesOnlyThatRoute() =
         runTest {
             val key = "a>NSR:StopPlace:3"

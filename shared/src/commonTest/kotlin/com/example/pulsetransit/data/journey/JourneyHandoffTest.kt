@@ -19,6 +19,16 @@ class JourneyHandoffTest {
     }
 
     @Test
+    fun `the payload leaves out the walks' ways which only their maps draw`() {
+        val followed = journey()
+        val withWays = followed.copy(trip = followed.trip.copy(legs = followed.trip.legs.map { it.copy(walkPath = "_p~iF~ps|U_ulLnnqC") }))
+
+        val received = JourneyHandoff.decode(JourneyHandoff.encode(withWays))
+
+        assertEquals(followed, received)
+    }
+
+    @Test
     fun `the payload stays within what the systems carry`() {
         val payload = JourneyHandoff.encode(journey(legStops = liveStops()))
 

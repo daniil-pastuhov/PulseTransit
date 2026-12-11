@@ -1,9 +1,11 @@
 package com.example.pulsetransit.ui.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.MapLinks
 import com.example.pulsetransit.data.WalkDestination
+import com.example.pulsetransit.data.WalkMap
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 
 // The board's few needs that Compose Multiplatform has no common API for: permissions, the system
@@ -64,6 +66,24 @@ expect fun is24HourClock(): Boolean
  */
 @Composable
 expect fun rememberOpenMap(): (action: MapAction, destination: WalkDestination) -> Unit
+
+/**
+ * A small still map of a walk: its way, the pin it leads to and, with [showMyLocation] (only ever
+ * true where location access is already granted), where the user is. Tapping it runs [onClick],
+ * announced as [onClickLabel]. Draws nothing at all, not even an empty box, where no map can be
+ * drawn: on Android without Google Play services or without a Maps API key in the build, and on
+ * the desktop. So [modifier]'s size and padding apply only to a map that is drawn.
+ */
+@Composable
+expect fun WalkMapView(
+    map: WalkMap,
+    showMyLocation: Boolean,
+    darkTheme: Boolean,
+    contentDescription: String,
+    onClickLabel: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+)
 
 /** Opens this app's page in the system settings, where a denied permission can be turned on. */
 @Composable

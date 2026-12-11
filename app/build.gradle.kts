@@ -1,6 +1,7 @@
 import com.android.build.api.variant.HostTestBuilder
 import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -34,6 +35,21 @@ android {
                 .getOrElse(1)
         versionName = "3.3.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The Maps SDK key for the walks' small maps in trip details: a Gradle property or an
+        // environment variable (CI's MAPS_API_KEY secret), else pulseMapsApiKey in the git-ignored
+        // local.properties. Never in the repo. Without one the app builds as before and shows no
+        // maps (WalkMapView checks for it).
+        manifestPlaceholders["mapsApiKey"] =
+            providers
+                .gradleProperty("pulseMapsApiKey")
+                .orElse(providers.environmentVariable("pulseMapsApiKey"))
+                .orElse(
+                    providers
+                        .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+                        .asText
+                        .map { text -> Properties().apply { load(text.reader()) }.getProperty("pulseMapsApiKey").orEmpty() },
+                ).getOrElse("")
     }
 
     androidResources {

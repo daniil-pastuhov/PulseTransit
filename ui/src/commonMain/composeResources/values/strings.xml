@@ -51,6 +51,8 @@
     <string name="trip_details_walking_route">Walking route</string>
     <string name="trip_details_start_navigation">Start navigation</string>
     <string name="trip_details_more_map_actions">More map actions</string>
+    <string name="trip_details_walk_map">Map of the walk to %1$s</string>
+    <string name="trip_details_walk_map_unnamed">Map of the walk</string>
     <string name="trip_details_wait">Wait %1$d min</string>
     <plurals name="trip_details_stops">
         <item quantity="one">%1$d stop</item>

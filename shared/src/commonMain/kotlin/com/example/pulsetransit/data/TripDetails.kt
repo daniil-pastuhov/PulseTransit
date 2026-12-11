@@ -115,6 +115,33 @@ fun walkDestination(
     return WalkDestination(latitude, longitude, name?.takeIf { it.isNotBlank() })
 }
 
+/**
+ * What the map of [trip]'s walk at [index] shows: the way it goes, as Entur draws it, and where it
+ * leads ([walkDestination]). The way runs on through the zero-minute transfers the details pass
+ * over, as the destination does. Null for a ride, for a walk the details leave out, and for a walk
+ * with neither a way nor a destination, whose map would show nothing.
+ */
+fun walkMap(
+    trip: TripInfo,
+    index: Int,
+): WalkMap? {
+    trip.legs.getOrNull(index)?.takeIf { !it.isTransit && it.isShown } ?: return null
+    val next = (index + 1 until trip.legs.size).firstOrNull { trip.legs[it].isShown } ?: trip.legs.size
+    val path =
+        (index until next)
+            .mapNotNull { trip.legs[it].walkPath }
+            .flatMap(EncodedPolyline::decode)
+    val destination = walkDestination(trip, index)
+    if (path.isEmpty() && destination == null) return null
+    return WalkMap(path, destination)
+}
+
+/** A walk's map: its [path] (empty when Entur gave none) and its [destination] pin, when known. */
+data class WalkMap(
+    val path: List<GeoPoint>,
+    val destination: WalkDestination?,
+)
+
 /** The trip of [trips] that arrives first; null when none says when it arrives. */
 fun earliestArriving(trips: List<TripInfo>): TripInfo? =
     trips

@@ -19,6 +19,7 @@ ktor = "3.6.2"
 koin = "4.2.2"
 kotlinxSerialization = "1.13.0"
 playServicesLocation = "21.4.0"
+mapsCompose = "10.0.0"
 playAppUpdate = "2.1.0"
 playReview = "2.0.2"
 androidxCamera = "1.7.0"
@@ -111,6 +112,9 @@ garmin-connectiq = { module = "com.garmin.connectiq:ciq-companion-app-sdk", vers
 
 # Play Services Location
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
+
+# Google Maps SDK through Compose: the walks' small maps in trip details (no map ID, so the free SKU)
+maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
 
 # Play In-App Updates
 play-app-update-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "playAppUpdate" }

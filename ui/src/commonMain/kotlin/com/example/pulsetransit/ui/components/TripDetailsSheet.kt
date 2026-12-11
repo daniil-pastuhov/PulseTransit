@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -60,6 +61,7 @@ import com.example.pulsetransit.data.JourneyStop
 import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
+import com.example.pulsetransit.data.WalkMap
 import com.example.pulsetransit.data.clockTimeText
 import com.example.pulsetransit.data.isShown
 import com.example.pulsetransit.data.isTransit
@@ -74,10 +76,14 @@ import com.example.pulsetransit.data.tripKey
 import com.example.pulsetransit.data.waitMinutesBefore
 import com.example.pulsetransit.data.walkDestination
 import com.example.pulsetransit.data.walkDistanceMeters
+import com.example.pulsetransit.data.walkMap
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.theme.PulseTheme
+import com.example.pulsetransit.ui.platform.AppPermission
+import com.example.pulsetransit.ui.platform.WalkMapView
 import com.example.pulsetransit.ui.platform.rememberOpenMap
+import com.example.pulsetransit.ui.platform.rememberPermissionGranted
 import com.example.pulsetransit.ui.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,7 +114,9 @@ val LocalMapActionChoice = compositionLocalOf { MapActionChoice(MapAction.SHOW_O
  * [loadLegStops] while the sheet is open, and listed on request. Under the header go the
  * [LocalTripDetailsActions]: the journey alerts button. While the trip is under way, a "Now" card
  * says where it is, and its legs show which one it is on. Each walk hands where it leads to the map
- * app, as the [LocalMapActionChoice] says: a pin, the walking route or navigation. With [onFilterOutLine], each ride's menu filters its line out: the
+ * app, as the [LocalMapActionChoice] says: a pin, the walking route or navigation, from its button or
+ * its small map ([WalkMapView]), which shows the user's position only where location access is
+ * already granted, never asking for it. With [onFilterOutLine], each ride's menu filters its line out: the
  * sheet closes, since its route may no longer be offered, and the screen offers Undo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,6 +160,7 @@ fun TripDetailsSheet(
 
     val openMap = rememberOpenMap()
     val mapChoice = LocalMapActionChoice.current
+    val locationGranted = rememberPermissionGranted(AppPermission.LOCATION)
     // Where the trip is, while it is under way; the same live times a followed journey goes by.
     val progress = remember(trip, legStops, nowMillis) { JourneyPosition.underWay(trip, legStops, nowMillis) }
 
@@ -207,6 +216,8 @@ fun TripDetailsSheet(
                             WalkRow(
                                 leg = leg,
                                 endName = legEndName(trip, index),
+                                map = remember(trip, index) { walkMap(trip, index) },
+                                showMyLocation = locationGranted,
                                 mapAction = mapChoice.current,
                                 onMap =
                                     walkDestination(trip, index)?.let { target ->
@@ -383,14 +394,17 @@ private fun WaitRow(minutes: Int) {
 }
 
 /**
- * A walk's time, distance and end; with [onMap], a split button that hands where it leads to the map
- * app: [mapAction] on the button, the other two in its menu, where choosing one tells [onMap] it was
- * chosen, so it becomes the button's from then on.
+ * A walk's time, distance and end, then its small [map] where the platform draws one; with [onMap],
+ * a split button that hands where it leads to the map app: [mapAction] on the button, the other two
+ * in its menu, where choosing one tells [onMap] it was chosen, so it becomes the button's from then
+ * on. Tapping the map runs [mapAction], as the button does.
  */
 @Composable
 private fun WalkRow(
     leg: TripLeg,
     endName: String?,
+    map: WalkMap?,
+    showMyLocation: Boolean,
     mapAction: MapAction,
     onMap: ((action: MapAction, chosen: Boolean) -> Unit)? = null,
 ) {
@@ -421,6 +435,25 @@ private fun WalkRow(
                     )
                 }
             }
+        }
+        map?.let {
+            val name = it.destination?.name ?: endName
+            WalkMapView(
+                map = it,
+                showMyLocation = showMyLocation,
+                darkTheme = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE,
+                contentDescription =
+                    name?.let { place -> stringResource(Res.string.trip_details_walk_map, place) }
+                        ?: stringResource(Res.string.trip_details_walk_map_unnamed),
+                onClickLabel = mapAction.label(),
+                onClick = onMap?.let { open -> { open(mapAction, false) } },
+                modifier =
+                    Modifier
+                        .padding(start = WALK_ICON_WIDTH + WALK_ICON_GAP, top = 8.dp)
+                        .fillMaxWidth()
+                        .height(WALK_MAP_HEIGHT)
+                        .clip(RoundedCornerShape(12.dp)),
+            )
         }
         if (onMap != null) {
             MapSplitButton(
@@ -520,6 +553,10 @@ private const val DONE_LEG_ALPHA = 0.45f
 private val WALK_ICON_WIDTH = 24.dp
 private val WALK_ICON_GAP = 12.dp
 private val MAP_BUTTON_HEIGHT = 36.dp
+private val WALK_MAP_HEIGHT = 140.dp
+
+/** Below this background luminance the theme is dark, and so is the walk's map. */
+private const val DARK_LUMINANCE = 0.5f
 
 /**
  * One ride: line badge and heading, who runs it, then where it boards and gets off. Once its stops

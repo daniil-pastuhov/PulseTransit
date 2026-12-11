@@ -183,6 +183,12 @@ data class TripLeg(
     val fromLongitude: Double? = null,
     val toLatitude: Double? = null,
     val toLongitude: Double? = null,
+    /**
+     * The way a walk goes, as Entur draws it: a Google encoded polyline ([EncodedPolyline]), which
+     * stays encoded until a map shows it ([walkMap]). Only walks keep it, since only their map
+     * draws it; null on rides and on routes cached before it was kept.
+     */
+    val walkPath: String? = null,
 )
 
 @Serializable

@@ -39,10 +39,18 @@ class JourneyHandoff {
 
         /**
          * [journey] as sent to another device: without the live stops, which the tracker there
-         * fetches at once, and the faster route on offer, so it stays within what the systems carry
-         * (a few kB). The alerts already shown go along, so the other device does not repeat them.
+         * fetches at once, the faster route on offer and the walks' ways, which only their maps
+         * draw, so it stays within what the systems carry (a few kB). The alerts already shown go
+         * along, so the other device does not repeat them.
          */
-        fun encode(journey: TrackedJourney): String = json.encodeToString(journey.copy(legStops = emptyMap(), fasterRoute = null))
+        fun encode(journey: TrackedJourney): String =
+            json.encodeToString(
+                journey.copy(
+                    trip = journey.trip.copy(legs = journey.trip.legs.map { it.copy(walkPath = null) }),
+                    legStops = emptyMap(),
+                    fasterRoute = null,
+                ),
+            )
 
         /** The journey in [payload]; null when it is not one, or one that has ended. */
         fun decode(payload: String): TrackedJourney? =
