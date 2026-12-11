@@ -47,6 +47,13 @@
             android:name="firebase_crashlytics_collection_enabled"
             android:value="${crashlyticsCollectionEnabled}" />
 
+        <!-- The Maps SDK key for the walks' small maps in trip details, set from the build's
+             pulseMapsApiKey (app/build.gradle.kts); empty in a build without one, which then shows
+             no maps. No map ID: that would move the maps off the free SKU. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${mapsApiKey}" />
+
         <activity
             android:name=".AppActivity"
             android:exported="false"

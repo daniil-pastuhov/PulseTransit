@@ -90,6 +90,8 @@ data class CachedTripLeg(
     val fromLongitude: Double? = null,
     val toLatitude: Double? = null,
     val toLongitude: Double? = null,
+    /** [TripLeg.walkPath][com.example.pulsetransit.data.TripLeg.walkPath]: encoded, walks only. */
+    val walkPath: String? = null,
 )
 
 /**

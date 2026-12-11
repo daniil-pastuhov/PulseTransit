@@ -185,6 +185,34 @@ class EnturDepartureDetailsTest {
         }
 
     @Test
+    fun `walks keep their way for the map and rides do not`() =
+        runTest {
+            val body =
+                """{"data":{"trip":{"tripPatterns":[{"expectedStartTime":"2026-10-16T20:29:00+02:00",
+                   "expectedEndTime":"2026-10-16T20:50:00+02:00","duration":1260,"legs":[
+                   {"mode":"foot","duration":300,"distance":400,"pointsOnLink":{"points":"_p~iF~ps|U_ulLnnqC"}},
+                   {"mode":"bus","duration":900,"distance":4000,"line":{"publicCode":"31"},
+                    "pointsOnLink":{"points":"_mqNvxq`@"}}]}]}}}"""
+            val requests = mutableListOf<HttpRequestData>()
+            val engine =
+                MockEngine { request ->
+                    requests += request
+                    respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+
+            val legs =
+                repo(engine)
+                    .getTripOptions(59.91, 10.75, StopPlace(id = "NSR:StopPlace:1", name = "Home"), count = 1)
+                    .data
+                    .single()
+                    .legs
+
+            assertTrue((requests.single().body as TextContent).text.contains("pointsOnLink"))
+            assertEquals(listOf("_p~iF~ps|U_ulLnnqC", null), legs.map { it.walkPath })
+            assertEquals(legs[0], legs[0].toCacheEntity().toTripLeg())
+        }
+
+    @Test
     fun `a trip whose stops cannot be fetched has none`() =
         runTest {
             val stops = repo(MockEngine { throw IOException("offline") }).getJourneyStops("RUT:ServiceJourney:1", "2026-10-16")

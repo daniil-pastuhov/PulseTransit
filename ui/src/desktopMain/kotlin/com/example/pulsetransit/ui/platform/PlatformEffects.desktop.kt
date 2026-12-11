@@ -1,11 +1,13 @@
 package com.example.pulsetransit.ui.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import com.example.pulsetransit.data.MapAction
 import com.example.pulsetransit.data.MapLinkPlatform
 import com.example.pulsetransit.data.MapLinks
 import com.example.pulsetransit.data.WalkDestination
+import com.example.pulsetransit.data.WalkMap
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -51,6 +53,18 @@ actual fun rememberOpenMap(): (action: MapAction, destination: WalkDestination) 
         }
     }
 }
+
+/** No map SDK on the desktop: the walk keeps only its map button. */
+@Composable
+actual fun WalkMapView(
+    map: WalkMap,
+    showMyLocation: Boolean,
+    darkTheme: Boolean,
+    contentDescription: String,
+    onClickLabel: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier,
+) = Unit
 
 /** The desktop app has no permission settings to open. */
 @Composable

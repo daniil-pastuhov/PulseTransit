@@ -9071,6 +9071,40 @@
         }
       }
     },
+    "trip_details_walk_map": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of the walk to %1$@"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kart over gåturen til %1$@"
+          }
+        }
+      }
+    },
+    "trip_details_walk_map_unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of the walk"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kart over gåturen"
+          }
+        }
+      }
+    },
     "trip_details_walk_total": {
       "extractionState": "manual",
       "localizations": {

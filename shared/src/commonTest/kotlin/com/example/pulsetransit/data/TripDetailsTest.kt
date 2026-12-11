@@ -208,6 +208,40 @@ class TripDetailsTest {
     }
 
     @Test
+    fun `a walk's map draws its way and pins where it leads`() {
+        val trip = trip(walkToMetro.copy(walkPath = "_p~iF~ps|U_ulLnnqC"), metroWithCoordinates, walkToDestination)
+
+        val map = walkMap(trip, 0)
+
+        assertEquals(listOf(GeoPoint(38.5, -120.2), GeoPoint(40.7, -120.95)), map?.path)
+        assertEquals(WalkDestination(59.9115, 10.7505, "Jernbanetorget"), map?.destination)
+    }
+
+    @Test
+    fun `a walk's map runs on through the zero-minute transfers after it`() {
+        // Each leg's way is encoded on its own, so the transfer's point is read from zero.
+        val transfer = TripLeg(mode = "foot", durationMinutes = 0, walkPath = "_mqNvxq`@")
+        val trip = trip(walkToMetro.copy(walkPath = "_p~iF~ps|U_ulLnnqC"), transfer, metroWithCoordinates)
+
+        assertEquals(3, walkMap(trip, 0)?.path?.size)
+    }
+
+    @Test
+    fun `a walk's map without a way still pins where it leads`() {
+        val map = walkMap(trip(walkToMetro, metroWithCoordinates), 0)
+
+        assertEquals(emptyList(), map?.path)
+        assertEquals("Jernbanetorget", map?.destination?.name)
+    }
+
+    @Test
+    fun `no map for rides or for walks with nothing to show`() {
+        assertNull(walkMap(trip(walk, metro), 0))
+        assertNull(walkMap(trip(walk, metro), 1))
+        assertNull(walkMap(trip(walk, metro), 2))
+    }
+
+    @Test
     fun `no destination without coordinates`() {
         assertNull(walkDestination(trip(walk, metro), 0))
         assertNull(walkDestination(trip(metro, walk), 1))

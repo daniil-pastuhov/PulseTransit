@@ -51,6 +51,8 @@
     <string name="trip_details_walking_route">Rute til fots</string>
     <string name="trip_details_start_navigation">Start navigasjon</string>
     <string name="trip_details_more_map_actions">Flere kartvalg</string>
+    <string name="trip_details_walk_map">Kart over gåturen til %1$s</string>
+    <string name="trip_details_walk_map_unnamed">Kart over gåturen</string>
     <string name="trip_details_wait">Vent %1$d min</string>
     <plurals name="trip_details_stops">
         <item quantity="one">%1$d stopp</item>

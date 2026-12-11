@@ -59,6 +59,7 @@ internal fun TripLeg.toCacheEntity() =
         fromLongitude = fromLongitude,
         toLatitude = toLatitude,
         toLongitude = toLongitude,
+        walkPath = walkPath,
     )
 
 internal fun CachedTripLeg.toTripLeg() =
@@ -86,4 +87,5 @@ internal fun CachedTripLeg.toTripLeg() =
         fromLongitude = fromLongitude,
         toLatitude = toLatitude,
         toLongitude = toLongitude,
+        walkPath = walkPath,
     )

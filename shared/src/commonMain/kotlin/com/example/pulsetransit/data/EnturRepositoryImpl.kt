@@ -101,6 +101,9 @@ class EnturRepositoryImpl(
                     text
                   }
                 }
+                pointsOnLink {
+                  points
+                }
               }
             }
             """.trimIndent()
@@ -201,6 +204,13 @@ class EnturRepositoryImpl(
         val toPlace: TripPlaceGraphQL? = null,
         val fromEstimatedCall: LegCallGraphQL? = null,
         val serviceJourney: ServiceJourneyGraphQL? = null,
+        val pointsOnLink: PointsOnLinkGraphQL? = null,
+    )
+
+    /** A leg's way, as a Google encoded polyline. */
+    @Serializable
+    private data class PointsOnLinkGraphQL(
+        val points: String? = null,
     )
 
     @Serializable
@@ -934,6 +944,8 @@ class EnturRepositoryImpl(
             fromLongitude = leg.fromPlace?.longitude,
             toLatitude = leg.toPlace?.latitude,
             toLongitude = leg.toPlace?.longitude,
+            // Rides' ways are long and no map draws them, so only walks keep theirs.
+            walkPath = leg.pointsOnLink?.points?.takeIf { leg.line == null && it.isNotEmpty() },
         )
 
     /** Stable key for an origin set and destination, independent of the order favourites are in. */
