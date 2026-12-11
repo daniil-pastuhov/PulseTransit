@@ -52,6 +52,7 @@ class SystemLocationProvider(
     override fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long,
     ): Flow<LocationResult> =
         callbackFlow {
             val provider = providerFor(accuracy)
@@ -74,7 +75,7 @@ class SystemLocationProvider(
                 }
             val request =
                 LocationRequestCompat
-                    .Builder(UPDATE_INTERVAL_MILLIS)
+                    .Builder(intervalMillis)
                     .setMinUpdateDistanceMeters(minDistanceMeters)
                     .setQuality(accuracy.toQuality())
                     .build()
@@ -120,8 +121,6 @@ class SystemLocationProvider(
         }
 
     private companion object {
-        const val UPDATE_INTERVAL_MILLIS = 10_000L
-
         // "fused" is LocationManager.FUSED_PROVIDER, which only has a constant from API 31; on older
         // versions isProviderEnabled simply reports it as off.
         val COARSE_PROVIDERS = listOf(LocationManager.NETWORK_PROVIDER, "fused")

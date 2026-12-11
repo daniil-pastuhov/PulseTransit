@@ -17,6 +17,8 @@ import com.example.pulsetransit.platform.SystemClockFormatter
 import com.example.pulsetransit.platform.SystemLocationProvider
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
 import com.example.pulsetransit.ui.sensors.CameraMotionDetectorImpl
+import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.CompassSensorImpl
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import com.example.pulsetransit.ui.sensors.SystemSensorManagerImpl
 import com.google.android.gms.common.ConnectionResult
@@ -43,6 +45,7 @@ val androidPlatformModule =
         single<CameraMotionDetector> {
             CameraMotionDetectorImpl(context = androidContext(), settingsRepository = get())
         }
+        single<CompassSensor> { CompassSensorImpl(context = androidContext()) }
     }
 
 /**

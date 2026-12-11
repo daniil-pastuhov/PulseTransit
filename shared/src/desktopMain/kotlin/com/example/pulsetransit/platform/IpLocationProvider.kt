@@ -33,6 +33,7 @@ class IpLocationProvider(
     override fun locationUpdates(
         accuracy: LocationAccuracy,
         minDistanceMeters: Float,
+        intervalMillis: Long,
     ): Flow<LocationResult> =
         flow {
             if (accuracy == LocationAccuracy.PRECISE) {

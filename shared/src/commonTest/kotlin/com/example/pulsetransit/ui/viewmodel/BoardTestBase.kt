@@ -39,6 +39,7 @@ abstract class BoardTestBase {
     protected val clockFormatter = FakeClockFormatter()
     protected val connectivity = FakeConnectivityMonitor()
     protected val location = FakeLocationProvider()
+    protected val compass = FakeCompassSensor()
 
     protected val minute = 60 * 1000L
     protected val oslo = StopPlace(id = "NSR:StopPlace:1", name = "Oslo S", locality = "Oslo")
@@ -89,6 +90,7 @@ abstract class BoardTestBase {
                 clock,
                 timeZone = { timeZone },
                 deviceTimeZone = { deviceTimeZone },
+                compassSensor = compass,
             )
         created += vm
         runCurrent() // let init's loadSettings / first refresh / sensor wiring run

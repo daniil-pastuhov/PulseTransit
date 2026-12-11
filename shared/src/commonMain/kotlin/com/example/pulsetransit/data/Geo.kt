@@ -2,6 +2,7 @@ package com.example.pulsetransit.data
 
 import kotlin.math.PI
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -25,6 +26,27 @@ fun distanceMeters(
 }
 
 private fun Double.toRadians(): Double = this * PI / DEGREES_PER_HALF_TURN
+
+private const val DEGREES_PER_TURN = 360.0
+
+/**
+ * The initial great-circle bearing from the first coordinate to the second, in degrees clockwise
+ * from true north, in [0, 360).
+ */
+fun bearingDegrees(
+    lat1: Double,
+    lon1: Double,
+    lat2: Double,
+    lon2: Double,
+): Double {
+    val phi1 = lat1.toRadians()
+    val phi2 = lat2.toRadians()
+    val dLon = (lon2 - lon1).toRadians()
+    val y = sin(dLon) * cos(phi2)
+    val x = cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(dLon)
+    val degrees = atan2(y, x) * DEGREES_PER_HALF_TURN / PI
+    return (degrees + DEGREES_PER_TURN) % DEGREES_PER_TURN
+}
 
 /**
  * How near a destination the trip's origin must be to count as already there, so a route to it

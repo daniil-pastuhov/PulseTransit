@@ -18,6 +18,8 @@ import com.example.pulsetransit.platform.NoCameraMotion
 import com.example.pulsetransit.platform.NoJourneyAlerts
 import com.example.pulsetransit.platform.NoLightSensor
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
+import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.NoCompassSensor
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import com.russhwolf.settings.PreferencesSettings
 import com.russhwolf.settings.Settings
@@ -29,7 +31,7 @@ import java.util.prefs.Preferences
 /**
  * The desktop half of [sharedModule], for the Compose Hot Reload app. Settings persist in the
  * user's Java preferences, so stops added once stay between runs. Location is by IP address and
- * connectivity by network interface; there is no light sensor, camera, store or journey alerts.
+ * connectivity by network interface; there is no light sensor, camera, compass, store or journey alerts.
  */
 val desktopPlatformModule =
     module {
@@ -42,6 +44,7 @@ val desktopPlatformModule =
         single<AppUpdateChecker> { NoAppUpdates() }
         single<SystemSensorManager> { NoLightSensor() }
         single<CameraMotionDetector> { NoCameraMotion() }
+        single<CompassSensor> { NoCompassSensor }
         single { NoJourneyAlerts() }
         single<JourneyNotifier> { get<NoJourneyAlerts>() }
         single<JourneyPermissions> { get<NoJourneyAlerts>() }

@@ -110,6 +110,7 @@ val sharedModule =
                 locationProvider = get(),
                 walkingPace = get(),
                 reviewPrompter = get(),
+                compassSensor = get(),
             )
         }
         viewModel { ModeSelectionViewModel(settingsRepository = get()) }

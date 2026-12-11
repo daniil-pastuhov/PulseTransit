@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.example.pulsetransit.data.OnSpotSplit
 import com.example.pulsetransit.data.SamplePlace
 import com.example.pulsetransit.data.StopPlace
@@ -94,13 +96,16 @@ import com.example.pulsetransit.ui.components.PlaceRow
 import com.example.pulsetransit.ui.components.RefreshingIndicator
 import com.example.pulsetransit.ui.components.ScreenMessage
 import com.example.pulsetransit.ui.components.StopBoardPanel
+import com.example.pulsetransit.ui.components.StopDistance
 import com.example.pulsetransit.ui.components.TemporaryRouteActions
 import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
+import com.example.pulsetransit.ui.components.label
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.tripDurationText
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
 import com.example.pulsetransit.ui.resources.*
+import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.NearbyStop
 import com.example.pulsetransit.ui.viewmodel.OnSpotLocation
 import com.example.pulsetransit.ui.viewmodel.OnSpotRoutePrompt
@@ -244,8 +249,10 @@ private fun LocatedContent(
     onSearchRoute: () -> Unit,
     modifier: Modifier,
 ) {
+    val stopDirections by viewModel.stopDirections.collectAsState()
     OnSpotSplitBoard(
         uiState = uiState,
+        stopDirections = stopDirections,
         isLandscape = isLandscape,
         onSplitChange = viewModel::setOnSpotSplit,
         routes = { countHeight, onContentHeight, sectionModifier ->
@@ -272,6 +279,7 @@ private fun LocatedContent(
 @Composable
 private fun OnSpotSplitBoard(
     uiState: StopBoardViewModel.UiState,
+    stopDirections: Map<String, StopDirection>,
     isLandscape: Boolean,
     onSplitChange: (Float) -> Unit,
     routes: @Composable (countHeight: Dp?, onContentHeight: (Float?) -> Unit, modifier: Modifier) -> Unit,
@@ -376,13 +384,17 @@ private fun OnSpotSplitBoard(
                     if (folded) {
                         val shown = uiState.favorites.firstOrNull()
                         val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.distanceMeters
+                        // In words even beside an arrow: the folded label is text only.
+                        val point = shown?.let { stopDirections[it.id] }?.point
                         FoldedSection(
-                            // Says what it hides: "Show departures · Oslo S · 83 m".
+                            // Says what it hides: "Show departures · Oslo S · 83 m north-east".
                             label =
                                 listOfNotNull(
                                     stringResource(Res.string.on_spot_show_departures),
                                     shown?.name,
-                                    distance?.let { distanceText(it) },
+                                    distance?.let { distanceText(it) }?.let { text ->
+                                        point?.let { stringResource(Res.string.distance_toward, text, stringResource(it.label)) } ?: text
+                                    },
                                 ).joinToString(" · "),
                             icon = PulseIcons.DirectionsBus,
                             expandLabel = stringResource(Res.string.on_spot_show_departures),
@@ -851,6 +863,7 @@ private fun PromptSearchRow(onSearch: () -> Unit) {
 @Composable
 internal fun GalleryOnSpotContent(
     uiState: StopBoardViewModel.UiState,
+    stopDirections: Map<String, StopDirection>,
     isLandscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -865,6 +878,7 @@ internal fun GalleryOnSpotContent(
         }
         OnSpotSplitBoard(
             uiState = uiState,
+            stopDirections = stopDirections,
             isLandscape = isLandscape,
             onSplitChange = {},
             routes = { countHeight, onContentHeight, sectionModifier ->
@@ -892,6 +906,7 @@ internal fun GalleryOnSpotContent(
                             approximate = false,
                             isSearching = false,
                             nearbyStops = uiState.nearbyStops,
+                            directions = stopDirections,
                             isPinned = false,
                             onSelect = {},
                             onFollowNearest = {},
@@ -1094,6 +1109,12 @@ private fun NearbyStopSection(
         }
         return
     }
+    // The compass runs only while a stop's distance, and so its direction, is on screen.
+    LifecycleStartEffect(viewModel) {
+        viewModel.startCompass()
+        onStopOrDispose { viewModel.stopCompass() }
+    }
+    val directions by viewModel.stopDirections.collectAsState()
     StopBoardPanel(
         stopPlace = stop,
         departureGroups = uiState.departures.find { it.stopId == stop.id }?.groups,
@@ -1118,6 +1139,7 @@ private fun NearbyStopSection(
                 approximate = (uiState.location as? OnSpotLocation.Located)?.accuracy == LocationAccuracy.APPROXIMATE,
                 isSearching = uiState.isSearchingNearby,
                 nearbyStops = uiState.nearbyStops,
+                directions = directions,
                 isPinned = uiState.isStopPinned,
                 onSelect = viewModel::selectStop,
                 onFollowNearest = viewModel::followNearest,
@@ -1127,8 +1149,9 @@ private fun NearbyStopSection(
 }
 
 /**
- * The shown stop's name and distance ("83 m · Oslo", or "About 300 m" from a rough fix), opening a
- * sheet of the stops within 1 km, nearest first; and "Back to nearest" while another is chosen.
+ * The shown stop's name and distance ("83 m · Oslo", or "About 300 m" from a rough fix) with its
+ * direction from [directions], opening a sheet of the stops within 1 km, nearest first; and "Back to
+ * nearest" while another is chosen.
  */
 @Composable
 private fun RowScope.StopPicker(
@@ -1136,6 +1159,7 @@ private fun RowScope.StopPicker(
     approximate: Boolean,
     isSearching: Boolean,
     nearbyStops: List<NearbyStop>,
+    directions: Map<String, StopDirection>,
     isPinned: Boolean,
     onSelect: (String) -> Unit,
     onFollowNearest: () -> Unit,
@@ -1153,12 +1177,15 @@ private fun RowScope.StopPicker(
     ) {
         Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(text = selected.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                text = listOfNotNull(distanceLabel, selected.locality).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val style = MaterialTheme.typography.bodyMedium
+                val color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (distanceLabel != null) StopDistance(distanceLabel, directions[selected.id], style, color = color)
+                selected.locality?.let { locality ->
+                    val text = if (distanceLabel != null) " · $locality" else locality
+                    Text(text = text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         Icon(PulseIcons.ExpandMore, contentDescription = null)
     }
@@ -1173,6 +1200,7 @@ private fun RowScope.StopPicker(
         StopChooserSheet(
             selectedId = selected.id,
             nearbyStops = nearbyStops,
+            directions = directions,
             isSearching = isSearching,
             approximate = approximate,
             onSelect = {
@@ -1189,6 +1217,7 @@ private fun RowScope.StopPicker(
 private fun StopChooserSheet(
     selectedId: String,
     nearbyStops: List<NearbyStop>,
+    directions: Map<String, StopDirection>,
     isSearching: Boolean,
     approximate: Boolean,
     onSelect: (String) -> Unit,
@@ -1229,8 +1258,9 @@ private fun StopChooserSheet(
                                 }
                                 nearby.distanceMeters?.let {
                                     val text = distanceText(it)
-                                    Text(
+                                    StopDistance(
                                         if (approximate) stringResource(Res.string.distance_about, text) else text,
+                                        directions[nearby.stop.id],
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

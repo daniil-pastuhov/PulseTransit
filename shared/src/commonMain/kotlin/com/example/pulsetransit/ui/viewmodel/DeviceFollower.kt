@@ -21,6 +21,11 @@ import kotlin.time.Duration.Companion.milliseconds
  * through [onLocation], but calls [onMoved] only once the device has gone [MIN_MOVE_METERS] from
  * where it last did, and at most once per [MOVE_THROTTLE_MILLIS] (with the latest fix by then), so
  * walking doesn't hammer Entur.
+ *
+ * The platform is asked for fixes every [FIX_FILTER_METERS] and up to every [FIX_INTERVAL_MILLIS],
+ * so the direction to a stop ([onEveryFix]) follows the device closely. Everything else still sees
+ * fixes [MIN_MOVE_METERS] apart, as when that was the platform's own distance filter: [onLocation]
+ * and [onFix] get a fix only once it is that far from the last they got.
  */
 @Suppress("LongParameterList") // the callbacks are how the board hears of each state, move and fix
 internal class DeviceFollower(
@@ -29,8 +34,13 @@ internal class DeviceFollower(
     private val scope: CoroutineScope,
     private val onLocation: (OnSpotLocation) -> Unit,
     private val onMoved: (LocationResult.Fix) -> Unit,
-    /** Every fix as it comes, moved far enough or not (the walking pace reads them). */
+    /**
+     * Fixes [MIN_MOVE_METERS] apart, moved far enough to report as a move or not (the walking pace
+     * reads them; it expects that spacing).
+     */
     private val onFix: (LocationResult.Fix) -> Unit = {},
+    /** Every fix as the platform sends it, [FIX_FILTER_METERS] apart (the stop direction reads them). */
+    private val onEveryFix: (LocationResult.Fix) -> Unit = {},
     /** Following stopped, by [stop] or [reset]. */
     private val onStopped: () -> Unit = {},
 ) {
@@ -38,6 +48,12 @@ internal class DeviceFollower(
         const val MIN_MOVE_METERS = 20.0
         const val MOVE_THROTTLE_MILLIS = 15_000L
         const val FIRST_FIX_TIMEOUT_MILLIS = 15_000L
+
+        /** The platform's distance filter: fine enough for the direction to a stop to keep up with a walk. */
+        const val FIX_FILTER_METERS = 2f
+
+        /** How often the platform may send fixes, where it takes an interval (Android). */
+        const val FIX_INTERVAL_MILLIS = 1_000L
     }
 
     /** The newest fix, whether or not it was far enough to report as a move. */
@@ -48,6 +64,10 @@ internal class DeviceFollower(
     private var moveJob: Job? = null
     private var lastMovedFix: LocationResult.Fix? = null
     private var lastMovedAtMillis: Long? = null
+
+    /** The last fix [onLocation] and [onFix] were told of, and at what accuracy. */
+    private var lastPassedFix: LocationResult.Fix? = null
+    private var lastPassedAccuracy: LocationAccuracy? = null
 
     /** Starts following, or starts again if already following. */
     fun start() {
@@ -67,11 +87,14 @@ internal class DeviceFollower(
     fun reset() {
         stop()
         latestFix = null
+        lastPassedFix = null
+        lastPassedAccuracy = null
         lastMovedFix = null
         lastMovedAtMillis = null
     }
 
     private suspend fun follow() {
+        lastPassedFix = null // the first fix after starting again is reported
         var located = false
         for (accuracy in LocationAccuracy.entries) {
             if (!located) onLocation(OnSpotLocation.Locating(accuracy))
@@ -98,7 +121,7 @@ internal class DeviceFollower(
         onFix: (LocationResult.Fix) -> Unit,
     ): Boolean =
         coroutineScope {
-            val updates = locationProvider.locationUpdates(accuracy, MIN_MOVE_METERS.toFloat()).produceIn(this)
+            val updates = locationProvider.locationUpdates(accuracy, FIX_FILTER_METERS, FIX_INTERVAL_MILLIS).produceIn(this)
             try {
                 // A platform may report "unavailable" while it is still acquiring (iOS does for every
                 // transient "location unknown"), so only the timeout ends the wait for a first fix.
@@ -133,8 +156,17 @@ internal class DeviceFollower(
         accuracy: LocationAccuracy,
     ) {
         latestFix = fix
-        onFix(fix)
-        onLocation(OnSpotLocation.Located(fix.latitude, fix.longitude, accuracy))
+        onEveryFix(fix)
+        val passed = lastPassedFix
+        if (passed == null ||
+            accuracy != lastPassedAccuracy ||
+            distanceMeters(passed.latitude, passed.longitude, fix.latitude, fix.longitude) >= MIN_MOVE_METERS
+        ) {
+            lastPassedFix = fix
+            lastPassedAccuracy = accuracy
+            onFix(fix)
+            onLocation(OnSpotLocation.Located(fix.latitude, fix.longitude, accuracy))
+        }
         val last = lastMovedFix
         val moved = last == null || distanceMeters(last.latitude, last.longitude, fix.latitude, fix.longitude) >= MIN_MOVE_METERS
         if (!moved || moveJob?.isActive == true) return // a pending move reads the latest fix when it runs

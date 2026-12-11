@@ -19,6 +19,7 @@ import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseTransitTheme
 import com.example.pulsetransit.ui.screens.routecards.BoardBody
 import com.example.pulsetransit.ui.screens.routecards.RouteCardActions
+import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 
 /**
@@ -68,15 +69,17 @@ fun GalleryBoard(
 /**
  * The on-spot board as [MainScreen] draws it when its routes section shows the route prompt (dark
  * theme, the real header, the split with the prompt and the stop's panel), from [uiState] alone:
- * what `:desktopApp:renderGallery` draws for its on-spot scenarios. Landscape when wider than tall.
+ * what `:desktopApp:renderGallery` draws for its on-spot scenarios, with [stopDirections] beside the
+ * stops' distances. Landscape when wider than tall.
  */
 @Composable
 fun GalleryOnSpot(
     uiState: StopBoardViewModel.UiState,
     modifier: Modifier = Modifier,
+    stopDirections: Map<String, StopDirection> = emptyMap(),
 ) {
     GalleryFrame(uiState, modifier) { _, isLandscape ->
-        GalleryOnSpotContent(uiState, isLandscape = isLandscape, modifier = Modifier.fillMaxWidth().weight(1f))
+        GalleryOnSpotContent(uiState, stopDirections, isLandscape = isLandscape, modifier = Modifier.fillMaxWidth().weight(1f))
     }
 }
 

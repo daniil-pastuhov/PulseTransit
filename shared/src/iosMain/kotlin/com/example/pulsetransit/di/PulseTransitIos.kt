@@ -14,6 +14,8 @@ import com.example.pulsetransit.data.journey.switchToFasterRoute
 import com.example.pulsetransit.platform.CameraFrameMotionDetector
 import com.example.pulsetransit.platform.CameraFrameSource
 import com.example.pulsetransit.platform.ClockFormatter
+import com.example.pulsetransit.platform.CompassSource
+import com.example.pulsetransit.platform.CompassSourceSensor
 import com.example.pulsetransit.platform.IosJourneyLauncher
 import com.example.pulsetransit.platform.JourneyLauncher
 import com.example.pulsetransit.platform.JourneyNotifier
@@ -33,6 +35,7 @@ import com.example.pulsetransit.platform.WatchSourceWording
 import com.example.pulsetransit.platform.WatchWording
 import com.example.pulsetransit.platform.WatchWordingSource
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
+import com.example.pulsetransit.ui.sensors.CompassSensor
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import com.example.pulsetransit.ui.viewmodel.AppUpdateViewModel
 import com.example.pulsetransit.ui.viewmodel.DataSourcesViewModel
@@ -55,6 +58,8 @@ object PulseTransitIos : KoinComponent {
      * launch. [crashReporting] is true when the app has configured Firebase; unhandled Kotlin
      * exceptions then reach Crashlytics with Kotlin stack traces rather than as a bare abort.
      *
+     * [compassSource] is only started while on-spot mode shows a stop's direction.
+     *
      * [journeyLocationSource] is a second location source of its own for journey alerts, which may
      * run in the background alongside the board's. A journey saved before the app was closed is
      * followed again at once. [watchSource] (Garmin) and [watchMirror] (Apple Watch) show a followed journey on a watch, worded by [watchWording].
@@ -71,6 +76,7 @@ object PulseTransitIos : KoinComponent {
         locationSource: LocationSource,
         lightSource: LightSource,
         cameraFrameSource: CameraFrameSource,
+        compassSource: CompassSource,
         journeyLocationSource: LocationSource,
         journeyNotifier: JourneyNotifier,
         journeyPermissions: JourneyPermissions,
@@ -93,6 +99,7 @@ object PulseTransitIos : KoinComponent {
                     single<LocationProvider> { LocationSourceProvider(locationSource) }
                     single<SystemSensorManager> { LightSourceSensorManager(lightSource) }
                     single<CameraMotionDetector> { CameraFrameMotionDetector(cameraFrameSource, settingsRepository = get()) }
+                    single<CompassSensor> { CompassSourceSensor(compassSource) }
                     single<LocationProvider>(named(JOURNEY_LOCATION)) { LocationSourceProvider(journeyLocationSource) }
                     single<JourneyNotifier> { journeyNotifier }
                     single<JourneyPermissions> { journeyPermissions }
