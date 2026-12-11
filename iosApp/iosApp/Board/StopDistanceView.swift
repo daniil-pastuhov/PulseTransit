@@ -21,11 +21,21 @@ struct StopDistanceView: View {
                     DirectionArrow(degrees: Int(arrow.relativeDegrees))
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L("stop_direction_arrow", distance, arrow.point.label, arrow.relative.label))
+                .accessibilityLabel(stopDistanceDescription(distance: distance, direction: direction))
             }
         } else {
             Text(distance).lineLimit(1)
         }
+    }
+}
+
+/// What a screen reader says for a stop's distance and direction: "350 m north-east", with where
+/// the arrow points when one is shown ("350 m north-east, ahead to the right").
+func stopDistanceDescription(distance: String, direction: (any StopDirection)?) -> String {
+    guard let direction else { return distance }
+    switch onEnum(of: direction) {
+    case let .toward(toward): return L("distance_toward", distance, toward.point.label)
+    case let .arrow(arrow): return L("stop_direction_arrow", distance, arrow.point.label, arrow.relative.label)
     }
 }
 

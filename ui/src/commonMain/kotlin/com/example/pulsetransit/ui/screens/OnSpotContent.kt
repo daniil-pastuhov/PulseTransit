@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -102,6 +103,7 @@ import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
 import com.example.pulsetransit.ui.components.label
 import com.example.pulsetransit.ui.components.leavesInText
+import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
 import com.example.pulsetransit.ui.resources.*
@@ -1175,7 +1177,14 @@ private fun RowScope.StopPicker(
                 .clickable(onClickLabel = stringResource(Res.string.choose_stop)) { choosing = true },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f, fill = false)) {
+        // Read as "Oslo S, 322 m south, Oslo", not with the separator drawn between them.
+        val description =
+            listOfNotNull(
+                selected.name,
+                distanceLabel?.let { stopDistanceDescription(it, directions[selected.id]) },
+                selected.locality,
+            ).joinToString(", ")
+        Column(modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { contentDescription = description }) {
             Text(text = selected.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val style = MaterialTheme.typography.bodyMedium

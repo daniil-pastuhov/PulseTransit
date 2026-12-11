@@ -57,13 +57,7 @@ fun StopDistance(
                 modifier = modifier,
             )
         is StopDirection.Arrow -> {
-            val description =
-                stringResource(
-                    Res.string.stop_direction_arrow,
-                    distance,
-                    stringResource(direction.point.label),
-                    stringResource(direction.relative.label),
-                )
+            val description = stopDistanceDescription(distance, direction)
             Row(
                 modifier = modifier.clearAndSetSemantics { contentDescription = description },
                 verticalAlignment = Alignment.CenterVertically,
@@ -75,6 +69,27 @@ fun StopDistance(
         }
     }
 }
+
+/**
+ * What a screen reader says for a stop's [distance] and [direction]: "350 m north-east", with where
+ * the arrow points when one is shown ("350 m north-east, ahead to the right").
+ */
+@Composable
+fun stopDistanceDescription(
+    distance: String,
+    direction: StopDirection?,
+): String =
+    when (direction) {
+        null -> distance
+        is StopDirection.Toward -> stringResource(Res.string.distance_toward, distance, stringResource(direction.point.label))
+        is StopDirection.Arrow ->
+            stringResource(
+                Res.string.stop_direction_arrow,
+                distance,
+                stringResource(direction.point.label),
+                stringResource(direction.relative.label),
+            )
+    }
 
 /** An arrow [degrees] clockwise from straight up, turning the short way round as it changes. */
 @Composable

@@ -1017,6 +1017,11 @@ private struct StopPicker: View {
                 .foregroundColor(Palette.textPrimary)
             }
             .buttonStyle(.plain)
+            // Read as "Oslo S, 322 m south, Oslo", not with the separator drawn between them.
+            .accessibilityLabel(
+                [selected.name, selectedDistance.map { stopDistanceDescription(distance: $0, direction: directions[selected.id]) }, selected.locality]
+                    .compactMap { $0 }.joined(separator: ", ")
+            )
             .accessibilityHint(L("choose_stop"))
             Spacer(minLength: 0)
             if isPinned {
