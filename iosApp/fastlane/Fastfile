@@ -2,6 +2,7 @@
 #
 #   bundle exec fastlane beta version:1.0.2 build_number:42   # build, upload to internal testers
 #   bundle exec fastlane release version:1.0.2                # submit that version's build to the App Store
+#   bundle exec fastlane symbols version:1.0.2 build_number:42 upload_symbols:<path>  # its dSYMs to Crashlytics
 #   bundle exec fastlane metadata                             # push the App Store texts in fastlane/metadata
 #
 # All need an App Store Connect API key with the Admin role in ASC_KEY_ID, ASC_ISSUER_ID and
@@ -79,6 +80,15 @@ platform :ios do
       export_options: { signingStyle: "automatic", teamID: "S8Q8KHX6G5" },
     )
 
+    # The Kotlin framework is static, so its code and symbols are in the app's own dSYM. Before the
+    # TestFlight upload, whose wait for App Store Connect can outlast the job: the build is in
+    # TestFlight by then, and can be released, whether or not this lane got to its end.
+    upload_symbols_to_crashlytics(
+      dsym_path: lane_context[SharedValues::DSYM_OUTPUT_PATH],
+      gsp_path: File.join(ROOT, "iosApp/iosApp/GoogleService-Info.plist"),
+      binary_path: File.join(derived_data, "SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"),
+    )
+
     # Waits for App Store Connect to process the build: the release notes can only be set on a
     # processed build. Internal groups with automatic distribution then receive it; export
     # compliance is answered by ITSAppUsesNonExemptEncryption in the app's Info.plist.
@@ -87,12 +97,25 @@ platform :ios do
       distribute_external: false,
       **build_info(version),
     )
+  end
 
-    # The Kotlin framework is static, so its code and symbols are in the app's own dSYM.
+  desc "Upload a TestFlight build's dSYMs from App Store Connect to Crashlytics"
+  lane :symbols do |options|
+    # For a build whose beta lane was cut off before it uploaded them (builds up to 3.4.0 uploaded
+    # them last). upload_symbols is the path to Crashlytics' upload-symbols tool.
+    download_dsyms(
+      api_key: api_key,
+      version: options.fetch(:version),
+      build_number: options.fetch(:build_number).to_s,
+      output_directory: File.join(ROOT, "iosApp/build/dsyms"),
+    )
+    paths = lane_context[SharedValues::DSYM_PATHS] || []
+    UI.user_error!("App Store Connect offers no dSYMs for this build") if paths.empty?
+
     upload_symbols_to_crashlytics(
-      dsym_path: lane_context[SharedValues::DSYM_OUTPUT_PATH],
+      dsym_paths: paths,
       gsp_path: File.join(ROOT, "iosApp/iosApp/GoogleService-Info.plist"),
-      binary_path: File.join(derived_data, "SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"),
+      binary_path: options.fetch(:upload_symbols),
     )
   end
 

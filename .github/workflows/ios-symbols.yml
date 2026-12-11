@@ -1,0 +1,57 @@
+name: iOS symbols
+
+# Run by hand: uploads the dSYMs of a build already in TestFlight to Crashlytics, for a release whose
+# "iOS: Upload to TestFlight" job was cut off before it did (the fastlane `symbols` lane).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (X.Y.Z) of the TestFlight build"
+        required: true
+      build_number:
+        description: "Its build number"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: "iOS: Upload dSYMs to Crashlytics"
+    # The same Xcode as the build, so the project opens to resolve its packages.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    environment: Release
+    env:
+      # Install exactly what Gemfile.lock pins: these steps hold the App Store Connect key.
+      BUNDLE_FROZEN: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '27.1'
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: iosApp
+
+      # Crashlytics' upload-symbols tool comes with the Firebase package; nothing is built.
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
+
+      - name: Download and upload the dSYMs
+        working-directory: iosApp
+        run: |
+          bundle exec fastlane symbols version:"$VERSION" build_number:"$BUILD_NUMBER" \
+            upload_symbols:"$RUNNER_TEMP/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols"
+        env:
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
