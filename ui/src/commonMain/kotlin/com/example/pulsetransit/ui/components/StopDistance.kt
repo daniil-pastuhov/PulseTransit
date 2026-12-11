@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.ui.resources.*
-import com.example.pulsetransit.ui.sensors.CompassPoint
 import com.example.pulsetransit.ui.sensors.RelativeDirection
 import com.example.pulsetransit.ui.sensors.StopDirection
 import org.jetbrains.compose.resources.StringResource
@@ -32,10 +31,10 @@ private const val FULL_TURN = 360f
 private const val HALF_TURN = 180f
 
 /**
- * A nearby stop's [distance] ("350 m", or "About 350 m") with its [direction] beside it: an arrow
- * turned towards the stop from the top of the screen while a heading is trusted, else the compass
- * point in words ("350 m north-east"), else the distance alone. A screen reader hears the direction
- * in words either way. See [com.example.pulsetransit.ui.sensors.StopDirectionTracker].
+ * A nearby stop's [distance] ("350 m", or "About 350 m") with the arrow of its [direction] beside it,
+ * turned towards the stop from the top of the screen; the distance alone without one. A screen
+ * reader hears where the arrow points in words. See
+ * [com.example.pulsetransit.ui.sensors.StopDirectionTracker].
  */
 @Composable
 fun StopDistance(
@@ -45,51 +44,30 @@ fun StopDistance(
     modifier: Modifier = Modifier,
     color: Color = LocalContentColor.current,
 ) {
-    when (direction) {
-        null -> Text(distance, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
-        is StopDirection.Toward ->
-            Text(
-                stringResource(Res.string.distance_toward, distance, stringResource(direction.point.label)),
-                style = style,
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = modifier,
-            )
-        is StopDirection.Arrow -> {
-            val description = stopDistanceDescription(distance, direction)
-            Row(
-                modifier = modifier.clearAndSetSemantics { contentDescription = description },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(FjordDimens.space1),
-            ) {
-                Text(distance, style = style, color = color, maxLines = 1)
-                DirectionArrow(direction.relativeDegrees, style, color)
-            }
-        }
+    if (direction == null) {
+        Text(distance, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+        return
+    }
+    val description = stopDistanceDescription(distance, direction)
+    Row(
+        modifier = modifier.clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(FjordDimens.space1),
+    ) {
+        Text(distance, style = style, color = color, maxLines = 1)
+        DirectionArrow(direction.relativeDegrees, style, color)
     }
 }
 
 /**
- * What a screen reader says for a stop's [distance] and [direction]: "350 m north-east", with where
- * the arrow points when one is shown ("350 m north-east, ahead to the right").
+ * What a screen reader says for a stop's [distance] and [direction]: the distance, and where the
+ * arrow points when one is shown ("350 m, ahead to the right").
  */
 @Composable
 fun stopDistanceDescription(
     distance: String,
     direction: StopDirection?,
-): String =
-    when (direction) {
-        null -> distance
-        is StopDirection.Toward -> stringResource(Res.string.distance_toward, distance, stringResource(direction.point.label))
-        is StopDirection.Arrow ->
-            stringResource(
-                Res.string.stop_direction_arrow,
-                distance,
-                stringResource(direction.point.label),
-                stringResource(direction.relative.label),
-            )
-    }
+): String = direction?.let { stringResource(Res.string.stop_direction_arrow, distance, stringResource(it.relative.label)) } ?: distance
 
 /** An arrow [degrees] clockwise from straight up, turning the short way round as it changes. */
 @Composable
@@ -111,20 +89,6 @@ private fun DirectionArrow(
         modifier = Modifier.size(size).rotate(angle),
     )
 }
-
-/** The compass point in words, as said after a distance: "north-east". */
-val CompassPoint.label: StringResource
-    get() =
-        when (this) {
-            CompassPoint.NORTH -> Res.string.compass_north
-            CompassPoint.NORTH_EAST -> Res.string.compass_north_east
-            CompassPoint.EAST -> Res.string.compass_east
-            CompassPoint.SOUTH_EAST -> Res.string.compass_south_east
-            CompassPoint.SOUTH -> Res.string.compass_south
-            CompassPoint.SOUTH_WEST -> Res.string.compass_south_west
-            CompassPoint.WEST -> Res.string.compass_west
-            CompassPoint.NORTH_WEST -> Res.string.compass_north_west
-        }
 
 private val RelativeDirection.label: StringResource
     get() =

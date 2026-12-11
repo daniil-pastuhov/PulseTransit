@@ -34,7 +34,7 @@ interface CompassSensor {
     ): Flow<CompassReading>
 }
 
-/** No compass (the desktop): stop directions are words at most. */
+/** No compass (the desktop): no arrow but from a walk's course, and IP fixes have none. */
 object NoCompassSensor : CompassSensor {
     override fun headings(
         latitude: Double,

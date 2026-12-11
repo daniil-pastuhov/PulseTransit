@@ -34,24 +34,6 @@ internal fun degreesApart(
 
 private fun eighth(degrees: Double): Int = ((normalizedDegrees(degrees) + SECTOR / 2) / SECTOR).toInt() % POINTS
 
-/** The eight compass points, for a direction that holds however the phone is held: "north-east". */
-enum class CompassPoint {
-    NORTH,
-    NORTH_EAST,
-    EAST,
-    SOUTH_EAST,
-    SOUTH,
-    SOUTH_WEST,
-    WEST,
-    NORTH_WEST,
-    ;
-
-    companion object {
-        /** The point nearest [bearingDegrees] (clockwise from true north). */
-        fun of(bearingDegrees: Double): CompassPoint = entries[eighth(bearingDegrees)]
-    }
-}
-
 /** Where an arrow points, in words, for a screen reader: "ahead to the right". */
 enum class RelativeDirection {
     AHEAD,
@@ -79,32 +61,22 @@ enum class HeadingKind {
     COMPASS,
 }
 
-/** The direction to a nearby stop, as the on-spot board shows it beside the stop's distance. */
-sealed interface StopDirection {
-    /** The stop's compass point from the device, which is true however the phone is held. */
-    val point: CompassPoint
-
-    /** No trustworthy heading: "350 m north-east". */
-    data class Toward(
-        override val point: CompassPoint,
-    ) : StopDirection
-
-    /**
-     * A trusted heading: an arrow [relativeDegrees] clockwise from the top of the screen, in
-     * (-180, 180], rounded to [StopDirectionTracker.ARROW_STEP_DEGREES].
-     */
-    data class Arrow(
-        val relativeDegrees: Int,
-        override val point: CompassPoint,
-        val heading: HeadingKind,
-    ) : StopDirection {
-        val relative: RelativeDirection get() = RelativeDirection.of(relativeDegrees.toDouble())
-    }
+/**
+ * The direction to a nearby stop, as the on-spot board shows it beside the stop's distance: an arrow
+ * [relativeDegrees] clockwise from the top of the screen, in (-180, 180], rounded to
+ * [StopDirectionTracker.ARROW_STEP_DEGREES], from a trusted [heading]. Without one there is none.
+ */
+data class StopDirection(
+    val relativeDegrees: Int,
+    val heading: HeadingKind,
+) {
+    /** Where the arrow points, in words, for a screen reader. */
+    val relative: RelativeDirection get() = RelativeDirection.of(relativeDegrees.toDouble())
 }
 
 /**
  * Decides what the on-spot board may say about the direction to a stop, so that it never misleads:
- * an arrow only from a heading it can trust, else the compass point, else nothing. Platforms only
+ * an arrow only from a heading it can trust, else nothing beyond the distance. Platforms only
  * feed it readings ([onFix], [onCompass]); every rule is here, so both apps behave alike (as
  * [MotionFrameDiff] is for the camera). Not thread-safe: feed and ask it from one thread.
  *
@@ -119,9 +91,9 @@ sealed interface StopDirection {
  *   are within [CROSS_CHECK_AGREE_DEGREES]).
  *
  * An arrow appears only after a heading has been trusted without a break for [ARROW_SETTLE_MILLIS],
- * and goes as soon as it is not, so the board cannot flicker between arrow and word faster than
- * that. Compass readings are smoothed over [COMPASS_SMOOTHING_MILLIS]. A stop nearer than the fix's
- * accuracy radius, or any stop while the fix has no accuracy, gets no direction at all.
+ * and goes as soon as it is not, so the board cannot flicker between arrow and distance alone
+ * faster than that. Compass readings are smoothed over [COMPASS_SMOOTHING_MILLIS]. A stop nearer
+ * than the fix's accuracy radius, or any stop while the fix has no accuracy, gets no direction.
  */
 class StopDirectionTracker {
     companion object {
@@ -158,7 +130,7 @@ class StopDirectionTracker {
         /** ...and trusted again once they are this close. */
         const val CROSS_CHECK_AGREE_DEGREES = 30.0
 
-        /** How long a heading must have been trusted before an arrow replaces the word. */
+        /** How long a heading must have been trusted before an arrow shows. */
         const val ARROW_SETTLE_MILLIS = 1_500L
 
         /** The arrow's angle is rounded to this, so tiny changes do not redraw it. */
@@ -246,7 +218,7 @@ class StopDirectionTracker {
         return heading(nowMillis) != null
     }
 
-    /** What to show for a stop at [latitude], [longitude]; null for nothing beyond the distance. */
+    /** The arrow for a stop at [latitude], [longitude]; null for nothing beyond the distance. */
     @Suppress("ReturnCount") // each return is one way there is less to say
     fun direction(
         latitude: Double,
@@ -254,14 +226,13 @@ class StopDirectionTracker {
         nowMillis: Long,
     ): StopDirection? {
         refresh(nowMillis)
+        val heading = shownHeading(nowMillis) ?: return null
         val fix = fix ?: return null
         val accuracy = fix.accuracyMeters?.takeIf { it >= 0 } ?: return null
         if (distanceMeters(fix.latitude, fix.longitude, latitude, longitude) <= accuracy) return null
         val bearing = bearingDegrees(fix.latitude, fix.longitude, latitude, longitude)
-        val point = CompassPoint.of(bearing)
-        val heading = shownHeading(nowMillis) ?: return StopDirection.Toward(point)
         val relative = (signedDegrees(bearing - heading.first) / ARROW_STEP_DEGREES).roundToInt() * ARROW_STEP_DEGREES
-        return StopDirection.Arrow(if (relative == -HALF_TURN.toInt()) HALF_TURN.toInt() else relative, point, heading.second)
+        return StopDirection(if (relative == -HALF_TURN.toInt()) HALF_TURN.toInt() else relative, heading.second)
     }
 
     private fun course(now: Long): Double? {

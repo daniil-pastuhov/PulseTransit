@@ -800,142 +800,6 @@
         }
       }
     },
-    "compass_east": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "east"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "øst"
-          }
-        }
-      }
-    },
-    "compass_north": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "north"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nord"
-          }
-        }
-      }
-    },
-    "compass_north_east": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "north-east"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nordøst"
-          }
-        }
-      }
-    },
-    "compass_north_west": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "north-west"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "nordvest"
-          }
-        }
-      }
-    },
-    "compass_south": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "south"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sør"
-          }
-        }
-      }
-    },
-    "compass_south_east": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "south-east"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sørøst"
-          }
-        }
-      }
-    },
-    "compass_south_west": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "south-west"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sørvest"
-          }
-        }
-      }
-    },
-    "compass_west": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "west"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "vest"
-          }
-        }
-      }
-    },
     "countdown_minutes": {
       "extractionState": "manual",
       "localizations": {
@@ -2085,23 +1949,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld m"
-          }
-        }
-      }
-    },
-    "distance_toward": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ %2$@"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ %2$@"
           }
         }
       }
@@ -8876,13 +8723,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ %2$@, %3$@"
+            "value": "%1$@, %2$@"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ %2$@, %3$@"
+            "value": "%1$@, %2$@"
           }
         }
       }

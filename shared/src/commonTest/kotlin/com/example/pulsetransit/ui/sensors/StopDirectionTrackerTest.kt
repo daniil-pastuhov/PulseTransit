@@ -8,7 +8,7 @@ import com.example.pulsetransit.ui.sensors.StopDirectionTracker.Companion.COURSE
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -92,31 +92,17 @@ class StopDirectionTrackerTest {
     @Test
     fun `nothing for a stop nearer than the fix's accuracy radius`() {
         val tracker = StopDirectionTracker().apply { onFix(fix(accuracy = 400.0), start) }
-        assertNull(tracker.direction(north, start))
-        tracker.onFix(fix(accuracy = 200.0), start + 1)
-        assertEquals(StopDirection.Toward(CompassPoint.NORTH), tracker.direction(north, start + 1))
+        tracker.compass(heading = 0.0, from = start, to = start + 2_000)
+        assertNull(tracker.direction(north, start + 2_000))
+        tracker.onFix(fix(accuracy = 200.0), start + 2_000)
+        assertNotNull(tracker.direction(north, start + 2_000))
     }
 
     @Test
-    fun `without a heading a stop gets its compass point`() {
+    fun `without a heading no stop gets a direction`() {
         val tracker = located()
-        assertEquals(StopDirection.Toward(CompassPoint.NORTH), tracker.direction(north, start))
-        assertEquals(StopDirection.Toward(CompassPoint.NORTH_EAST), tracker.direction(northEast, start))
-        assertEquals(StopDirection.Toward(CompassPoint.EAST), tracker.direction(east, start))
-        assertEquals(StopDirection.Toward(CompassPoint.SOUTH), tracker.direction(south, start))
-        assertEquals(StopDirection.Toward(CompassPoint.WEST), tracker.direction(west, start))
-    }
-
-    @Test
-    fun `compass points split the circle into eighths centred on each point`() {
-        assertEquals(CompassPoint.NORTH, CompassPoint.of(0.0))
-        assertEquals(CompassPoint.NORTH, CompassPoint.of(22.4))
-        assertEquals(CompassPoint.NORTH_EAST, CompassPoint.of(22.6))
-        assertEquals(CompassPoint.NORTH, CompassPoint.of(337.6))
-        assertEquals(CompassPoint.NORTH_WEST, CompassPoint.of(337.4))
-        assertEquals(CompassPoint.SOUTH, CompassPoint.of(180.0))
-        assertEquals(CompassPoint.NORTH, CompassPoint.of(-10.0))
-        assertEquals(CompassPoint.EAST, CompassPoint.of(450.0))
+        for (stop in listOf(north, northEast, east, south, west)) assertNull(tracker.direction(stop, start), "stop $stop")
+        assertTrue(!tracker.hasHeading(start))
     }
 
     @Test
@@ -139,25 +125,24 @@ class StopDirectionTrackerTest {
     }
 
     @Test
-    fun `a calibrated compass shows an arrow once it has settled`() {
+    fun `a calibrated compass shows an arrow once it has settled and nothing before`() {
         val tracker = located()
         tracker.compass(heading = 90.0, from = start, to = start + ARROW_SETTLE_MILLIS - 100)
-        assertEquals(StopDirection.Toward(CompassPoint.NORTH), tracker.direction(north, start + ARROW_SETTLE_MILLIS - 100))
+        assertNull(tracker.direction(north, start + ARROW_SETTLE_MILLIS - 100))
         tracker.compass(heading = 90.0, from = start + ARROW_SETTLE_MILLIS, to = start + ARROW_SETTLE_MILLIS)
-        val arrow = assertIs<StopDirection.Arrow>(tracker.direction(north, start + ARROW_SETTLE_MILLIS))
+        val arrow = assertNotNull(tracker.direction(north, start + ARROW_SETTLE_MILLIS))
         // Facing east, a stop to the north is to the left.
         assertEquals(-90, arrow.relativeDegrees)
         assertEquals(RelativeDirection.LEFT, arrow.relative)
-        assertEquals(CompassPoint.NORTH, arrow.point)
         assertEquals(HeadingKind.COMPASS, arrow.heading)
     }
 
     @Test
-    fun `an uncalibrated compass shows no arrow`() {
+    fun `an uncalibrated compass gives no direction`() {
         for (accuracy in listOf(null, -1.0, 30.0)) {
             val tracker = located()
             tracker.compass(heading = 0.0, from = start, to = start + 3_000, accuracy = accuracy)
-            assertEquals(StopDirection.Toward(CompassPoint.NORTH), tracker.direction(north, start + 3_000), "accuracy $accuracy")
+            assertNull(tracker.direction(north, start + 3_000), "accuracy $accuracy")
         }
     }
 
@@ -165,21 +150,21 @@ class StopDirectionTrackerTest {
     fun `one uncalibrated reading takes the arrow away at once and it settles again before returning`() {
         val tracker = located()
         tracker.compass(heading = 0.0, from = start, to = start + 2_000)
-        assertIs<StopDirection.Arrow>(tracker.direction(north, start + 2_000))
+        assertNotNull(tracker.direction(north, start + 2_000))
         tracker.onCompass(CompassReading(0.0, 45.0, start + 2_100))
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 2_100))
+        assertNull(tracker.direction(north, start + 2_100))
         tracker.compass(heading = 0.0, from = start + 2_200, to = start + 3_000)
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 3_000))
+        assertNull(tracker.direction(north, start + 3_000))
         tracker.compass(heading = 0.0, from = start + 3_100, to = start + 3_700)
-        assertIs<StopDirection.Arrow>(tracker.direction(north, start + 3_700))
+        assertNotNull(tracker.direction(north, start + 3_700))
     }
 
     @Test
     fun `a compass that stops reading goes stale`() {
         val tracker = located()
         tracker.compass(heading = 0.0, from = start, to = start + 2_000)
-        assertIs<StopDirection.Arrow>(tracker.direction(north, start + 2_000 + COMPASS_STALE_MILLIS))
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 2_001 + COMPASS_STALE_MILLIS))
+        assertNotNull(tracker.direction(north, start + 2_000 + COMPASS_STALE_MILLIS))
+        assertNull(tracker.direction(north, start + 2_001 + COMPASS_STALE_MILLIS))
         assertTrue(!tracker.hasHeading(start + 2_001 + COMPASS_STALE_MILLIS))
     }
 
@@ -189,7 +174,7 @@ class StopDirectionTrackerTest {
         tracker.compass(heading = 0.0, from = start, to = start + 2_000)
         // Nobody asked in between, so the lapse is only seen from the gap.
         tracker.compass(heading = 0.0, from = start + 6_000, to = start + 6_000)
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 6_000))
+        assertNull(tracker.direction(north, start + 6_000))
     }
 
     @Test
@@ -200,36 +185,36 @@ class StopDirectionTrackerTest {
             tracker.onCompass(CompassReading(if ((t / 100) % 2 == 0L) 350.0 else 10.0, 10.0, t))
             t += 100
         }
-        val arrow = assertIs<StopDirection.Arrow>(tracker.direction(north, start + 3_000))
+        val arrow = assertNotNull(tracker.direction(north, start + 3_000))
         assertTrue(abs(arrow.relativeDegrees) <= 6, "relative ${arrow.relativeDegrees}")
     }
 
     @Test
-    fun `a compass swinging wildly is not trusted`() {
+    fun `a compass swinging wildly gives no direction`() {
         val tracker = located()
         var t = start
         while (t <= start + 3_000) {
             tracker.onCompass(CompassReading(if ((t / 100) % 2 == 0L) 0.0 else 180.0, 10.0, t))
             t += 100
         }
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 3_000))
+        assertNull(tracker.direction(north, start + 3_000))
     }
 
     @Test
     fun `the arrow angle is relative to the heading and rounded`() {
         val tracker = located()
         tracker.compass(heading = 350.0, from = start, to = start + 2_000)
-        assertEquals(10, assertIs<StopDirection.Arrow>(tracker.direction(north, start + 2_000)).relativeDegrees)
+        assertEquals(10, assertNotNull(tracker.direction(north, start + 2_000)).relativeDegrees)
         tracker.compass(heading = 180.0, from = start + 2_100, to = start + 6_000)
-        assertEquals(180, assertIs<StopDirection.Arrow>(tracker.direction(north, start + 6_000)).relativeDegrees)
-        assertEquals(0, StopDirectionTracker.ARROW_STEP_DEGREES.let { assertIs<StopDirection.Arrow>(tracker.direction(east, start + 6_000)).relativeDegrees % it })
+        assertEquals(180, assertNotNull(tracker.direction(north, start + 6_000)).relativeDegrees)
+        assertEquals(0, StopDirectionTracker.ARROW_STEP_DEGREES.let { assertNotNull(tracker.direction(east, start + 6_000)).relativeDegrees % it })
     }
 
     @Test
     fun `the course of a walk shows an arrow`() {
         val tracker = StopDirectionTracker()
         tracker.walk(course = 0.0, from = start, to = start + 2_000)
-        val arrow = assertIs<StopDirection.Arrow>(tracker.direction(east, start + 2_000))
+        val arrow = assertNotNull(tracker.direction(east, start + 2_000))
         assertEquals(90, arrow.relativeDegrees)
         assertEquals(HeadingKind.COURSE, arrow.heading)
     }
@@ -239,7 +224,7 @@ class StopDirectionTrackerTest {
         for (accuracy in listOf(null, -1.0, 40.0)) {
             val tracker = StopDirectionTracker()
             tracker.walk(course = 0.0, from = start, to = start + 3_000, courseAccuracy = accuracy)
-            assertIs<StopDirection.Toward>(tracker.direction(east, start + 3_000), "accuracy $accuracy")
+            assertNull(tracker.direction(east, start + 3_000), "accuracy $accuracy")
         }
     }
 
@@ -247,7 +232,7 @@ class StopDirectionTrackerTest {
     fun `a course below walking speed is not trusted`() {
         val tracker = StopDirectionTracker()
         tracker.walk(course = 0.0, from = start, to = start + 3_000, speed = 0.9)
-        assertIs<StopDirection.Toward>(tracker.direction(east, start + 3_000))
+        assertNull(tracker.direction(east, start + 3_000))
     }
 
     @Test
@@ -255,17 +240,17 @@ class StopDirectionTrackerTest {
         val tracker = StopDirectionTracker()
         tracker.walk(course = 0.0, from = start, to = start + 2_000)
         tracker.walk(course = 0.0, from = start + 3_000, to = start + 3_000, speed = 0.9)
-        assertIs<StopDirection.Arrow>(tracker.direction(east, start + 3_000))
+        assertNotNull(tracker.direction(east, start + 3_000))
         tracker.walk(course = 0.0, from = start + 4_000, to = start + 4_000, speed = 0.5)
-        assertIs<StopDirection.Toward>(tracker.direction(east, start + 4_000))
+        assertNull(tracker.direction(east, start + 4_000))
     }
 
     @Test
     fun `the course goes stale without new fixes`() {
         val tracker = StopDirectionTracker()
         tracker.walk(course = 0.0, from = start, to = start + 2_000)
-        assertIs<StopDirection.Arrow>(tracker.direction(east, start + 2_000 + COURSE_STALE_MILLIS))
-        assertIs<StopDirection.Toward>(tracker.direction(east, start + 2_001 + COURSE_STALE_MILLIS))
+        assertNotNull(tracker.direction(east, start + 2_000 + COURSE_STALE_MILLIS))
+        assertNull(tracker.direction(east, start + 2_001 + COURSE_STALE_MILLIS))
     }
 
     @Test
@@ -276,7 +261,7 @@ class StopDirectionTrackerTest {
             tracker.onFix(fix(speed = 1.4, course = 0.0, courseAccuracy = 10.0, time = t - COURSE_STALE_MILLIS - 1), t)
             t += 1_000
         }
-        assertIs<StopDirection.Toward>(tracker.direction(east, start + 3_000))
+        assertNull(tracker.direction(east, start + 3_000))
     }
 
     @Test
@@ -284,7 +269,7 @@ class StopDirectionTrackerTest {
         val tracker = StopDirectionTracker()
         tracker.walk(course = 0.0, from = start, to = start + 2_000)
         tracker.compass(heading = 20.0, from = start, to = start + 2_000)
-        val arrow = assertIs<StopDirection.Arrow>(tracker.direction(east, start + 2_000))
+        val arrow = assertNotNull(tracker.direction(east, start + 2_000))
         assertEquals(HeadingKind.COURSE, arrow.heading)
         assertEquals(90, arrow.relativeDegrees)
     }
@@ -298,13 +283,13 @@ class StopDirectionTrackerTest {
         // Standing still now: the compass alone is not believed.
         tracker.onFix(fix(speed = 0.0), start + 3_000)
         tracker.compass(heading = 90.0, from = start + 3_000, to = start + 8_000)
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 8_000))
+        assertNull(tracker.direction(north, start + 8_000))
         // Walking again, the two agree, and the compass is trusted when standing once more.
         tracker.walk(course = 0.0, from = start + 9_000, to = start + 10_000)
         tracker.compass(heading = 10.0, from = start + 9_000, to = start + 10_000)
         tracker.onFix(fix(speed = 0.0), start + 11_000)
         tracker.compass(heading = 10.0, from = start + 11_000, to = start + 11_000)
-        val arrow = assertIs<StopDirection.Arrow>(tracker.direction(north, start + 11_000))
+        val arrow = assertNotNull(tracker.direction(north, start + 11_000))
         assertEquals(HeadingKind.COMPASS, arrow.heading)
     }
 
@@ -315,7 +300,7 @@ class StopDirectionTrackerTest {
         tracker.compass(heading = 40.0, from = start, to = start + 2_000)
         tracker.onFix(fix(speed = 0.0), start + 2_100)
         tracker.compass(heading = 40.0, from = start + 2_100, to = start + 2_200)
-        assertEquals(HeadingKind.COMPASS, assertIs<StopDirection.Arrow>(tracker.direction(north, start + 2_200)).heading)
+        assertEquals(HeadingKind.COMPASS, assertNotNull(tracker.direction(north, start + 2_200)).heading)
     }
 
     @Test
@@ -325,7 +310,7 @@ class StopDirectionTrackerTest {
         tracker.compass(heading = 0.0, from = start, to = start + 2_000)
         tracker.onFix(fix(speed = 0.0), start + 2_100)
         tracker.compass(heading = 0.0, from = start + 2_100, to = start + 2_100)
-        assertEquals(HeadingKind.COMPASS, assertIs<StopDirection.Arrow>(tracker.direction(north, start + 2_100)).heading)
+        assertEquals(HeadingKind.COMPASS, assertNotNull(tracker.direction(north, start + 2_100)).heading)
     }
 
     @Test
@@ -333,7 +318,7 @@ class StopDirectionTrackerTest {
         val tracker = located()
         tracker.compass(heading = 0.0, from = start, to = start + 2_000)
         tracker.forgetCompass()
-        assertIs<StopDirection.Toward>(tracker.direction(north, start + 2_000))
+        assertNull(tracker.direction(north, start + 2_000))
     }
 
     @Test

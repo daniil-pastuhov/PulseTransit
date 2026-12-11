@@ -509,18 +509,8 @@
     <string name="sample_place_use_mine">Use my location</string>
     <string name="norway_time">Norway time</string>
     <string name="distance_about">About %1$s</string>
-    <!-- On-spot mode: a stop's distance with the compass point it lies in, "350 m north-east". -->
-    <string name="distance_toward">%1$s %2$s</string>
-    <string name="compass_north">north</string>
-    <string name="compass_north_east">north-east</string>
-    <string name="compass_east">east</string>
-    <string name="compass_south_east">south-east</string>
-    <string name="compass_south">south</string>
-    <string name="compass_south_west">south-west</string>
-    <string name="compass_west">west</string>
-    <string name="compass_north_west">north-west</string>
-    <!-- What the arrow beside a stop's distance says to a screen reader: "350 m north-east, ahead to the right". -->
-    <string name="stop_direction_arrow">%1$s %2$s, %3$s</string>
+    <!-- What the arrow beside a stop's distance says to a screen reader: "350 m, ahead to the right". -->
+    <string name="stop_direction_arrow">%1$s, %2$s</string>
     <string name="relative_ahead">straight ahead</string>
     <string name="relative_ahead_right">ahead to the right</string>
     <string name="relative_right">to the right</string>

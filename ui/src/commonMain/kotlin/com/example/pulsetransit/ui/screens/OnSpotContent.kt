@@ -101,7 +101,6 @@ import com.example.pulsetransit.ui.components.StopDistance
 import com.example.pulsetransit.ui.components.TemporaryRouteActions
 import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
-import com.example.pulsetransit.ui.components.label
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
@@ -251,10 +250,8 @@ private fun LocatedContent(
     onSearchRoute: () -> Unit,
     modifier: Modifier,
 ) {
-    val stopDirections by viewModel.stopDirections.collectAsState()
     OnSpotSplitBoard(
         uiState = uiState,
-        stopDirections = stopDirections,
         isLandscape = isLandscape,
         onSplitChange = viewModel::setOnSpotSplit,
         routes = { countHeight, onContentHeight, sectionModifier ->
@@ -281,7 +278,6 @@ private fun LocatedContent(
 @Composable
 private fun OnSpotSplitBoard(
     uiState: StopBoardViewModel.UiState,
-    stopDirections: Map<String, StopDirection>,
     isLandscape: Boolean,
     onSplitChange: (Float) -> Unit,
     routes: @Composable (countHeight: Dp?, onContentHeight: (Float?) -> Unit, modifier: Modifier) -> Unit,
@@ -386,17 +382,13 @@ private fun OnSpotSplitBoard(
                     if (folded) {
                         val shown = uiState.favorites.firstOrNull()
                         val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.distanceMeters
-                        // In words even beside an arrow: the folded label is text only.
-                        val point = shown?.let { stopDirections[it.id] }?.point
                         FoldedSection(
-                            // Says what it hides: "Show departures · Oslo S · 83 m north-east".
+                            // Says what it hides: "Show departures · Oslo S · 83 m".
                             label =
                                 listOfNotNull(
                                     stringResource(Res.string.on_spot_show_departures),
                                     shown?.name,
-                                    distance?.let { distanceText(it) }?.let { text ->
-                                        point?.let { stringResource(Res.string.distance_toward, text, stringResource(it.label)) } ?: text
-                                    },
+                                    distance?.let { distanceText(it) },
                                 ).joinToString(" · "),
                             icon = PulseIcons.DirectionsBus,
                             expandLabel = stringResource(Res.string.on_spot_show_departures),
@@ -880,7 +872,6 @@ internal fun GalleryOnSpotContent(
         }
         OnSpotSplitBoard(
             uiState = uiState,
-            stopDirections = stopDirections,
             isLandscape = isLandscape,
             onSplitChange = {},
             routes = { countHeight, onContentHeight, sectionModifier ->
@@ -1177,7 +1168,7 @@ private fun RowScope.StopPicker(
                 .clickable(onClickLabel = stringResource(Res.string.choose_stop)) { choosing = true },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Read as "Oslo S, 322 m south, Oslo", not with the separator drawn between them.
+        // Read as "Oslo S, 322 m, ahead to the left, Oslo", not with the separator drawn between them.
         val description =
             listOfNotNull(
                 selected.name,

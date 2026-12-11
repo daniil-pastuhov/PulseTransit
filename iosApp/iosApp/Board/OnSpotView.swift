@@ -100,7 +100,7 @@ private struct SplitSections: View {
     /// How tall the routes' cards are, measured; nil while they show something else.
     @State private var routesContentHeight: CGFloat?
     /// The direction to each nearby stop, by stop id (`StopBoardViewModel.stopDirections`).
-    @State private var directions: [String: any StopDirection] = [:]
+    @State private var directions: [String: StopDirection] = [:]
 
     var body: some View {
         GeometryReader { geometry in
@@ -161,16 +161,11 @@ private struct SplitSections: View {
             let stop = Group {
                 if stopFolded {
                     FoldedSection(
-                        // Says what it hides: "Show departures · Oslo S · 83 m north-east", in
-                        // words even beside an arrow, as the bar is text only.
+                        // Says what it hides: "Show departures · Oslo S · 83 m".
                         label: [
                             L("on_spot_show_departures"),
                             state.favorites.first?.name,
-                            state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.distanceMeters.map { meters in
-                                let text = distanceText(Int(meters.intValue))
-                                guard let id = state.favorites.first?.id, let point = directions[id]?.point else { return text }
-                                return L("distance_toward", text, point.label)
-                            },
+                            state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.distanceMeters.map { distanceText(Int($0.intValue)) },
                         ].compactMap { $0 }.joined(separator: " · "),
                         systemImage: "bus.fill",
                         expandLabel: L("on_spot_show_departures"),
@@ -913,7 +908,7 @@ private func leavesInText(_ time: String, now: Date) -> String {
 private struct NearbyStopSection: View {
     let state: StopBoardViewModel.UiState
     let viewModel: StopBoardViewModel
-    let directions: [String: any StopDirection]
+    let directions: [String: StopDirection]
 
     var body: some View {
         if let stop = state.favorites.first {
@@ -985,7 +980,7 @@ private struct StopPicker: View {
     let approximate: Bool
     let isSearching: Bool
     let nearbyStops: [NearbyStop]
-    let directions: [String: any StopDirection]
+    let directions: [String: StopDirection]
     let isPinned: Bool
     let onSelect: (String) -> Void
     let onFollowNearest: () -> Void
@@ -1017,7 +1012,7 @@ private struct StopPicker: View {
                 .foregroundColor(Palette.textPrimary)
             }
             .buttonStyle(.plain)
-            // Read as "Oslo S, 322 m south, Oslo", not with the separator drawn between them.
+            // Read as "Oslo S, 322 m, ahead to the left, Oslo", not with the separator drawn between them.
             .accessibilityLabel(
                 [selected.name, selectedDistance.map { stopDistanceDescription(distance: $0, direction: directions[selected.id]) }, selected.locality]
                     .compactMap { $0 }.joined(separator: ", ")

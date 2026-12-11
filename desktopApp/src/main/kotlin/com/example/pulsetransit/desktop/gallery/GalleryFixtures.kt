@@ -16,7 +16,6 @@ import com.example.pulsetransit.data.WeatherInfo
 import com.example.pulsetransit.data.pace.MeasuredWalkingPace
 import com.example.pulsetransit.data.pace.WalkingSpeedProposal
 import com.example.pulsetransit.platform.LocationAccuracy
-import com.example.pulsetransit.ui.sensors.CompassPoint
 import com.example.pulsetransit.ui.sensors.HeadingKind
 import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.NearbyStop
@@ -469,9 +468,9 @@ fun galleryOnSpotScenarios(): List<GalleryOnSpotScenario> =
 
 /**
  * The direction beside each nearby stop's distance: an arrow ahead and to the right, as with a
- * calibrated compass (the folded label says it in words).
+ * calibrated compass (the folded label shows the distance alone).
  */
-fun galleryOnSpotDirections(uiState: StopBoardViewModel.UiState): Map<String, StopDirection> = uiState.nearbyStops.associate { it.stop.id to StopDirection.Arrow(36, CompassPoint.NORTH_EAST, HeadingKind.COMPASS) }
+fun galleryOnSpotDirections(uiState: StopBoardViewModel.UiState): Map<String, StopDirection> = uiState.nearbyStops.associate { it.stop.id to StopDirection(36, HeadingKind.COMPASS) }
 
 /** The on-spot board as the ViewModel leaves it at Oslo S for [scenario], split as [state] says. */
 fun galleryOnSpotUiState(

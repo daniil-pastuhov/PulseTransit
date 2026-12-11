@@ -5,9 +5,7 @@ import com.example.pulsetransit.data.SamplePlace
 import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.platform.LocationAccuracy
 import com.example.pulsetransit.platform.LocationResult
-import com.example.pulsetransit.ui.sensors.CompassPoint
 import com.example.pulsetransit.ui.sensors.CompassReading
-import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.sensors.StopDirectionTracker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -15,7 +13,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -64,14 +63,14 @@ class StopBoardDirectionTest : BoardTestBase() {
     }
 
     @Test
-    fun `each nearby stop gets its compass point without a compass`() =
+    fun `without a trusted heading no nearby stop gets a direction`() =
         boardTest {
             onSpot()
             val vm = locatedBoard(virtualClock())
-            assertEquals(
-                mapOf(north.id to StopDirection.Toward(CompassPoint.NORTH), east.id to StopDirection.Toward(CompassPoint.EAST)),
-                vm.stopDirections.value,
-            )
+            assertEquals(emptyMap(), vm.stopDirections.value, "no compass")
+            vm.startCompass()
+            runCurrent()
+            assertEquals(emptyMap(), vm.stopDirections.value, "a compass not yet settled")
         }
 
     @Test
@@ -157,7 +156,7 @@ class StopBoardDirectionTest : BoardTestBase() {
         }
 
     @Test
-    fun `a calibrated compass turns the word into an arrow and a silent one turns it back`() =
+    fun `a calibrated compass shows an arrow and a silent one takes it away`() =
         boardTest {
             onSpot()
             val clock = virtualClock()
@@ -165,13 +164,13 @@ class StopBoardDirectionTest : BoardTestBase() {
             vm.startCompass()
             runCurrent()
             face(heading = 90.0, clock = clock, millis = StopDirectionTracker.ARROW_SETTLE_MILLIS + 200)
-            val arrow = assertIs<StopDirection.Arrow>(vm.stopDirections.value[north.id])
+            val arrow = assertNotNull(vm.stopDirections.value[north.id])
             assertEquals(-90, arrow.relativeDegrees)
 
             // No more readings: the arrow goes once they are stale, with nothing else happening.
             advanceTimeBy((StopDirectionTracker.COMPASS_STALE_MILLIS + 600).milliseconds)
             runCurrent()
-            assertEquals(StopDirection.Toward(CompassPoint.NORTH), vm.stopDirections.value[north.id])
+            assertEquals(emptyMap(), vm.stopDirections.value)
         }
 
     @Test
@@ -181,12 +180,18 @@ class StopBoardDirectionTest : BoardTestBase() {
             // About 30 m north of [here].
             val close = StopPlace("NSR:StopPlace:close", "Close", latitude = here.latitude + 0.00027, longitude = here.longitude)
             entur.nearby = listOf(close)
-            val vm = locatedBoard(virtualClock())
-            assertEquals(StopDirection.Toward(CompassPoint.NORTH), vm.stopDirections.value[close.id])
+            val clock = virtualClock()
+            val vm = locatedBoard(clock)
+            vm.startCompass()
+            runCurrent()
+            face(heading = 0.0, clock = clock, millis = StopDirectionTracker.ARROW_SETTLE_MILLIS + 200)
+            assertEquals(0, assertNotNull(vm.stopDirections.value[close.id]).relativeDegrees)
             // 19 m east: not a move (no new nearby search), but the direction follows.
             emit(here.copy(longitude = here.longitude + 0.00034))
             runCurrent()
             assertEquals(1, entur.nearbyCalls, "no new nearby search")
-            assertEquals(StopDirection.Toward(CompassPoint.NORTH_WEST), vm.stopDirections.value[close.id])
+            // Now about 32 degrees to the left of straight ahead.
+            val relative = assertNotNull(vm.stopDirections.value[close.id]).relativeDegrees
+            assertTrue(relative in -36..-28, "relative $relative")
         }
 }

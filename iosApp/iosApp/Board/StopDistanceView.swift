@@ -1,42 +1,33 @@
 import Shared
 import SwiftUI
 
-/// A nearby stop's `distance` ("350 m", or "About 350 m") with its `direction` beside it, the
-/// counterpart of Android's StopDistance: an arrow turned towards the stop from the top of the screen
-/// while a heading is trusted, else the compass point in words ("350 m north-east"), else the
-/// distance alone. A screen reader hears the direction in words either way. Which one is shown is
-/// the shared `StopDirectionTracker`'s decision, never this view's.
+/// A nearby stop's `distance` ("350 m", or "About 350 m") with the arrow of its `direction` beside
+/// it, turned towards the stop from the top of the screen; the distance alone without one. The
+/// counterpart of Android's StopDistance. A screen reader hears where the arrow points in words.
+/// Whether there is an arrow is the shared `StopDirectionTracker`'s decision, never this view's.
 struct StopDistanceView: View {
     let distance: String
-    let direction: (any StopDirection)?
+    let direction: StopDirection?
 
     var body: some View {
         if let direction {
-            switch onEnum(of: direction) {
-            case let .toward(toward):
-                Text(L("distance_toward", distance, toward.point.label)).lineLimit(1)
-            case let .arrow(arrow):
-                HStack(spacing: FjordTokens.space1) {
-                    Text(distance).lineLimit(1)
-                    DirectionArrow(degrees: Int(arrow.relativeDegrees))
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(stopDistanceDescription(distance: distance, direction: direction))
+            HStack(spacing: FjordTokens.space1) {
+                Text(distance).lineLimit(1)
+                DirectionArrow(degrees: Int(direction.relativeDegrees))
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stopDistanceDescription(distance: distance, direction: direction))
         } else {
             Text(distance).lineLimit(1)
         }
     }
 }
 
-/// What a screen reader says for a stop's distance and direction: "350 m north-east", with where
-/// the arrow points when one is shown ("350 m north-east, ahead to the right").
-func stopDistanceDescription(distance: String, direction: (any StopDirection)?) -> String {
+/// What a screen reader says for a stop's distance and direction: the distance, and where the arrow
+/// points when one is shown ("350 m, ahead to the right").
+func stopDistanceDescription(distance: String, direction: StopDirection?) -> String {
     guard let direction else { return distance }
-    switch onEnum(of: direction) {
-    case let .toward(toward): return L("distance_toward", distance, toward.point.label)
-    case let .arrow(arrow): return L("stop_direction_arrow", distance, arrow.point.label, arrow.relative.label)
-    }
+    return L("stop_direction_arrow", distance, direction.relative.label)
 }
 
 /// An arrow `degrees` clockwise from straight up, turning the short way round as it changes.
@@ -55,22 +46,6 @@ private struct DirectionArrow: View {
                 let turn = delta > 180 ? delta - 360 : (delta <= -180 ? delta + 360 : delta)
                 withAnimation(.easeInOut(duration: 0.3)) { angle = from + turn }
             }
-    }
-}
-
-extension CompassPoint {
-    /// The compass point in words, as said after a distance: "north-east".
-    var label: String {
-        switch self {
-        case .north: L("compass_north")
-        case .northEast: L("compass_north_east")
-        case .east: L("compass_east")
-        case .southEast: L("compass_south_east")
-        case .south: L("compass_south")
-        case .southWest: L("compass_south_west")
-        case .west: L("compass_west")
-        case .northWest: L("compass_north_west")
-        }
     }
 }
 
