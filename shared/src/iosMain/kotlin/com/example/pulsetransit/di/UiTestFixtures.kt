@@ -179,6 +179,8 @@ private class FixtureEnturRepository(
                         distanceMeters = 200,
                         toLatitude = 59.9118,
                         toLongitude = 10.7500,
+                        // Along the square in front of the station, for the details' walk map.
+                        walkPath = "wjtlJ_ds`Ak@`Cc@hDk@~Cc@bB",
                     ),
                     TripLeg(
                         mode = "metro",
@@ -213,6 +215,7 @@ private class FixtureEnturRepository(
                         fromLongitude = 10.7155,
                         toLatitude = 59.9290,
                         toLongitude = 10.7120,
+                        walkPath = "s_xlJ{zk`Ab@~C`@fE`@zEb@vB",
                     ),
                 ),
         )

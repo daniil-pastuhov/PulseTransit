@@ -169,7 +169,13 @@ struct TripDetailsView: View {
                     }
                 )
             } else {
-                WalkRow(leg: leg, endName: endName, mapAction: mapAction, onMap: openMap(forLeg: index))
+                WalkRow(
+                    leg: leg,
+                    endName: endName,
+                    map: TripDetailsKt.walkMap(trip: trip, index: Int32(index)),
+                    mapAction: mapAction,
+                    onMap: openMap(forLeg: index)
+                )
             }
         }
     }
@@ -264,12 +270,14 @@ private struct TripHeader: View {
     }
 }
 
-/// A walk's time, distance and end; with `onMap`, a split button that hands where it leads to the
-/// map app: `mapAction` on the button, the other in its menu, where choosing it tells `onMap` it was
-/// chosen, so it becomes the button's from then on.
+/// A walk's time, distance and end, then its small `map` (`WalkMapView`); with `onMap`, a split
+/// button that hands where it leads to the map app: `mapAction` on the button, the other in its
+/// menu, where choosing it tells `onMap` it was chosen, so it becomes the button's from then on.
+/// Tapping the map runs `mapAction`, as the button does.
 private struct WalkRow: View {
     let leg: TripLeg
     let endName: String?
+    let map: WalkMap?
     let mapAction: MapAction
     let onMap: ((MapAction, Bool) -> Void)?
 
@@ -278,6 +286,18 @@ private struct WalkRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             summary
+            if let map {
+                let shown = MapsApp.offered(mapAction)
+                let name = map.destination?.name ?? endName
+                WalkMapView(
+                    map: map,
+                    label: name.map { L("trip_details_walk_map", $0) } ?? L("trip_details_walk_map_unnamed"),
+                    actionLabel: MapSplitButton.title(shown),
+                    onTap: onMap.map { open in { open(shown, false) } }
+                )
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 36)
+                .padding(.top, 2)
+            }
             if let onMap {
                 MapSplitButton(current: mapAction, onMap: onMap)
                     // Under the text beside the walk icon; at the largest sizes the whole width.

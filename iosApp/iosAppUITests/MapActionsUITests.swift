@@ -41,6 +41,30 @@ final class MapActionsUITests: XCTestCase {
         attachScreenshot("chosen")
     }
 
+    /// The walk's small map names where it leads, scrolls with the sheet rather than panning, and a
+    /// tap hands the walk to the maps app as the button would.
+    func testWalkMapScrollsWithTheSheetAndOpensTheMap() {
+        app.launchArguments = ["-PTUITest", "YES", "-PTUITestReset", "YES"]
+        app.launch()
+        let banner = element("fastestTrip")
+        XCTAssertTrue(banner.waitForExistence(timeout: 15), "the fixture route is on the board")
+        banner.tap()
+
+        let map = element("tripDetails.walkMap")
+        XCTAssertTrue(map.waitForExistence(timeout: 5), "the fixture's first walk has a way")
+        XCTAssertEqual(map.label, "Map of the walk to Jernbanetorget")
+        attachScreenshot("map")
+
+        let top = map.frame.minY
+        map.swipeUp()
+        XCTAssertLessThan(map.frame.minY, top, "a drag on the map scrolls the sheet")
+
+        app.swipeDown()
+        map.tap()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the maps app takes over")
+        app.activate()
+    }
+
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
