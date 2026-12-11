@@ -107,6 +107,31 @@ class StopBoardDirectionTest : BoardTestBase() {
         }
 
     @Test
+    fun `close fixes are asked for only while the direction is shown`() =
+        boardTest {
+            onSpot()
+            val vm = locatedBoard(virtualClock())
+            assertEquals(listOf(DeviceFollower.MIN_MOVE_METERS.toFloat()), location.updateDistances)
+            vm.startCompass()
+            runCurrent()
+            assertEquals(DeviceFollower.FIX_FILTER_METERS, location.updateDistances.last())
+            assertEquals(1, location.activeCollectors, "the request is replaced, not added to")
+            vm.stopCompass()
+            runCurrent()
+            assertEquals(DeviceFollower.MIN_MOVE_METERS.toFloat(), location.updateDistances.last())
+            assertEquals(1, location.activeCollectors)
+
+            // Shown while the board is away: close fixes again once it follows the device again.
+            vm.stopLocationTracking()
+            vm.startCompass()
+            runCurrent()
+            assertEquals(0, location.activeCollectors)
+            vm.startLocationTracking()
+            runCurrent()
+            assertEquals(DeviceFollower.FIX_FILTER_METERS, location.updateDistances.last())
+        }
+
+    @Test
     fun `no compass in board mode`() =
         boardTest {
             val vm = viewModel(virtualClock())

@@ -785,6 +785,7 @@ class StopBoardViewModel(
             stopCameraMotion()
             if (isTrackingRequested) follower.start()
         }
+        updateCompass() // dense fixes only in on-spot mode
     }
 
     /**
@@ -1793,6 +1794,8 @@ class StopBoardViewModel(
     }
 
     private fun updateCompass() {
+        // Fine-grained fixes cost battery: only while the direction is on screen.
+        follower.setDetailedFixes(isCompassRequested && isOnSpot && _uiState.value.samplePlace == null)
         val wanted = isCompassRequested && isTrackingRequested && isOnSpot && _uiState.value.samplePlace == null
         if (!wanted) {
             if (compassJob != null) {
@@ -1910,6 +1913,7 @@ class StopBoardViewModel(
                 isSearchingNearby = false,
             )
         }
+        updateCompass() // dense fixes only where the device is followed
         if (onSpot && isTrackingRequested) follower.start()
     }
 

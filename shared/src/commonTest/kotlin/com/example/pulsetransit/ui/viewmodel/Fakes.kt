@@ -701,6 +701,9 @@ class FakeLocationProvider : LocationProvider {
     val updates = LocationAccuracy.entries.associateWith { MutableSharedFlow<LocationResult>(extraBufferCapacity = 16) }
     val updateRequests = mutableListOf<LocationAccuracy>()
 
+    /** The distance filter each update request asked for, in order. */
+    val updateDistances = mutableListOf<Float>()
+
     /** How many update flows are being collected right now, i.e. how many "GPS sessions" are open. */
     var activeCollectors = 0
         private set
@@ -719,6 +722,7 @@ class FakeLocationProvider : LocationProvider {
             .getValue(accuracy)
             .onStart {
                 updateRequests += accuracy
+                updateDistances += minDistanceMeters
                 activeCollectors++
             }.onCompletion { activeCollectors-- }
 }

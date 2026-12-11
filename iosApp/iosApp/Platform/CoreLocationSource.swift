@@ -139,13 +139,17 @@ final class CoreLocationSource: NSObject, LocationSource, CLLocationManagerDeleg
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        // Time, accuracy and speed feed the walking pace; CoreLocation marks an unknown one negative.
+        // Time, accuracy and speed feed the walking pace, the course the direction to a stop;
+        // CoreLocation marks an unknown one negative.
+        let hasCourse = location.course >= 0 && location.courseAccuracy >= 0
         let fix = LocationResultFix(
             latitude: location.coordinate.latitude,
             longitude: location.coordinate.longitude,
             timeMillis: KotlinLong(value: Int64(location.timestamp.timeIntervalSince1970 * 1000)),
             accuracyMeters: location.horizontalAccuracy >= 0 ? KotlinDouble(value: location.horizontalAccuracy) : nil,
-            speedMetersPerSecond: location.speed >= 0 ? KotlinDouble(value: location.speed) : nil
+            speedMetersPerSecond: location.speed >= 0 ? KotlinDouble(value: location.speed) : nil,
+            courseDegrees: hasCourse ? KotlinDouble(value: location.course) : nil,
+            courseAccuracyDegrees: hasCourse ? KotlinDouble(value: location.courseAccuracy) : nil
         )
         updates?(fix)
         finish(fix)

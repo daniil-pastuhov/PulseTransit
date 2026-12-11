@@ -5,9 +5,12 @@ import com.example.pulsetransit.platform.LocationAccuracy
 import com.example.pulsetransit.platform.LocationProvider
 import com.example.pulsetransit.platform.LocationResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.produceIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -22,10 +25,12 @@ import kotlin.time.Duration.Companion.milliseconds
  * where it last did, and at most once per [MOVE_THROTTLE_MILLIS] (with the latest fix by then), so
  * walking doesn't hammer Entur.
  *
- * The platform is asked for fixes every [FIX_FILTER_METERS] and up to every [FIX_INTERVAL_MILLIS],
- * so the direction to a stop ([onEveryFix]) follows the device closely. Everything else still sees
- * fixes [MIN_MOVE_METERS] apart, as when that was the platform's own distance filter: [onLocation]
- * and [onFix] get a fix only once it is that far from the last they got.
+ * The platform is asked for fixes [MIN_MOVE_METERS] apart, except while [setDetailedFixes] is on
+ * (the direction to a stop is on screen): then every [FIX_FILTER_METERS] and up to every
+ * [FIX_INTERVAL_MILLIS], so the direction ([onEveryFix]) follows the device closely, at a cost in
+ * battery paid only while it is shown. Switching asks the platform again at the current accuracy.
+ * Everything else sees fixes [MIN_MOVE_METERS] apart either way: [onLocation] and [onFix] get a fix
+ * only once it is that far from the last they got.
  */
 @Suppress("LongParameterList") // the callbacks are how the board hears of each state, move and fix
 internal class DeviceFollower(
@@ -49,16 +54,19 @@ internal class DeviceFollower(
         const val MOVE_THROTTLE_MILLIS = 15_000L
         const val FIRST_FIX_TIMEOUT_MILLIS = 15_000L
 
-        /** The platform's distance filter: fine enough for the direction to a stop to keep up with a walk. */
+        /** The platform's distance filter while detailed: fine enough for the direction to a stop to keep up with a walk. */
         const val FIX_FILTER_METERS = 2f
 
-        /** How often the platform may send fixes, where it takes an interval (Android). */
+        /** How often the platform may send fixes while detailed, where it takes an interval (Android). */
         const val FIX_INTERVAL_MILLIS = 1_000L
     }
 
     /** The newest fix, whether or not it was far enough to report as a move. */
     var latestFix: LocationResult.Fix? = null
         private set
+
+    /** Whether the platform is asked for [FIX_FILTER_METERS] fixes; kept across [stop] and [reset]. */
+    private val detailed = MutableStateFlow(false)
 
     private var followJob: Job? = null
     private var moveJob: Job? = null
@@ -68,6 +76,14 @@ internal class DeviceFollower(
     /** The last fix [onLocation] and [onFix] were told of, and at what accuracy. */
     private var lastPassedFix: LocationResult.Fix? = null
     private var lastPassedAccuracy: LocationAccuracy? = null
+
+    /**
+     * Asks the platform for fixes every [FIX_FILTER_METERS] while [on] (the direction to a stop is
+     * on screen), else [MIN_MOVE_METERS] apart. Takes effect at once while following.
+     */
+    fun setDetailedFixes(on: Boolean) {
+        detailed.value = on
+    }
 
     /** Starts following, or starts again if already following. */
     fun start() {
@@ -116,12 +132,21 @@ internal class DeviceFollower(
      * time (false). Once a fix has come it keeps following, through any spells without a signal,
      * for as long as it is collected.
      */
+    @OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest
     private suspend fun followAt(
         accuracy: LocationAccuracy,
         onFix: (LocationResult.Fix) -> Unit,
     ): Boolean =
         coroutineScope {
-            val updates = locationProvider.locationUpdates(accuracy, FIX_FILTER_METERS, FIX_INTERVAL_MILLIS).produceIn(this)
+            val updates =
+                detailed
+                    .flatMapLatest { on ->
+                        if (on) {
+                            locationProvider.locationUpdates(accuracy, FIX_FILTER_METERS, FIX_INTERVAL_MILLIS)
+                        } else {
+                            locationProvider.locationUpdates(accuracy, MIN_MOVE_METERS.toFloat())
+                        }
+                    }.produceIn(this)
             try {
                 // A platform may report "unavailable" while it is still acquiring (iOS does for every
                 // transient "location unknown"), so only the timeout ends the wait for a first fix.
