@@ -229,6 +229,7 @@ private class SettingsSections(
         DestinationsSection(state, viewModel, isBoard = false)
         RouteSearchSection(state, viewModel, onOpenRouteModes, showsAlternatives = true)
         if (state.journeyAlertsSupported) JourneyAlertsSection(state, onOpenJourneyAlerts)
+        OnBoardSection(state, viewModel)
         ThemeSection(state, viewModel)
         TransportSection(state, viewModel)
         FilteredLinesSection(state, viewModel)
@@ -636,6 +637,22 @@ private fun RouteSearchSection(
                 onSelect = viewModel::updateTripOptionsCount,
             )
         }
+    }
+}
+
+/** On-spot: whether moving like a bus or train brings up "Which line are you on?". */
+@Composable
+private fun OnBoardSection(
+    state: SettingsViewModel.UiState,
+    viewModel: SettingsViewModel,
+) {
+    SettingsSection(title = stringResource(Res.string.settings_on_board)) {
+        SettingSwitch(
+            title = stringResource(Res.string.settings_ride_question),
+            hint = stringResource(Res.string.settings_ride_question_sub),
+            checked = state.rideQuestionEnabled,
+            onCheckedChange = viewModel::updateRideQuestionEnabled,
+        )
     }
 }
 

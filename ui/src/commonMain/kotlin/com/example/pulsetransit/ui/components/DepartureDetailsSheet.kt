@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,6 +61,7 @@ import com.example.pulsetransit.data.departureCountdown
 import com.example.pulsetransit.data.minutesBetween
 import com.example.pulsetransit.data.minutesUntil
 import com.example.pulsetransit.data.nextRunningDeparture
+import com.example.pulsetransit.data.onboard.Ride
 import com.example.pulsetransit.data.typicalHeadwayMinutes
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
@@ -98,6 +100,8 @@ fun DepartureDetailsSheet(
     onFilterOut: (String) -> Unit,
     loadJourney: suspend (Departure) -> List<JourneyStop>,
     onDismiss: () -> Unit,
+    /** On-spot: starts a ride on the selected departure ("I'm on this one"); null hides the button. */
+    onBoard: ((Departure) -> Unit)? = null,
 ) {
     val first = departures.firstOrNull() ?: return
     // Kept by trip rather than position, so a refresh that drops the departures already gone
@@ -161,6 +165,24 @@ fun DepartureDetailsSheet(
                 }
             }
             Spacer(modifier = Modifier.height(FjordDimens.space4))
+            if (onBoard != null && Ride.canBoardByHand(selected, nowMillis)) {
+                FilledTonalButton(
+                    onClick = {
+                        onBoard(selected)
+                        onDismiss()
+                    },
+                ) {
+                    Icon(transportIcon(selected.transportMode), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(FjordDimens.space2))
+                    Text(stringResource(Res.string.ride_im_on_this))
+                }
+                Text(
+                    stringResource(Res.string.ride_im_on_this_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = FjordDimens.space1, bottom = FjordDimens.space3),
+                )
+            }
             // Hiding acts at once: the sheet closes and the board offers Undo.
             OutlinedButton(
                 onClick = {

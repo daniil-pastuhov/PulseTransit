@@ -40,6 +40,15 @@ import com.example.pulsetransit.data.isArriveBy
 import com.example.pulsetransit.data.isArrivedFrom
 import com.example.pulsetransit.data.isInNorway
 import com.example.pulsetransit.data.legStops
+import com.example.pulsetransit.data.onboard.OnBoardRoute
+import com.example.pulsetransit.data.onboard.PassingCall
+import com.example.pulsetransit.data.onboard.Ride
+import com.example.pulsetransit.data.onboard.RideCandidate
+import com.example.pulsetransit.data.onboard.RideDetector
+import com.example.pulsetransit.data.onboard.RideEndWatch
+import com.example.pulsetransit.data.onboard.RideMatcher
+import com.example.pulsetransit.data.onboard.RideQuestion
+import com.example.pulsetransit.data.pace.PaceFix
 import com.example.pulsetransit.data.pace.WalkingPaceRecorder
 import com.example.pulsetransit.data.pace.WalkingSpeedProposal
 import com.example.pulsetransit.data.review.ReviewPrompter
@@ -55,6 +64,9 @@ import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.sensors.StopDirectionTracker
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -96,6 +108,20 @@ class StopBoardViewModel(
     private val compassSensor: CompassSensor = NoCompassSensor,
 ) : ViewModel() {
     private companion object {
+        // On board (see docs/design/on-board.md).
+        const val RIDE_FIXES = 6
+        const val RIDE_FIX_WINDOW_MILLIS = 3 * 60_000L
+
+        /** How far a stop may be for the user to have been at it: a platform lies off the stop's point. */
+        const val STOP_VISIT_METERS = 150
+        const val STOP_VISIT_WINDOW_MILLIS = 10 * 60_000L
+        const val STOP_VISIT_SLACK_MILLIS = 2 * 60_000L
+        const val PASSING_RADIUS_METERS = 600
+        const val RIDE_LOOKBACK_MILLIS = 10 * 60_000L
+        const val RIDE_LOOKAHEAD_MILLIS = 2 * 60_000L
+
+        /** Trips whose stops are fetched to match them: each is one request. */
+        const val MAX_MATCHED_TRIPS = 12
         // Auto theme hysteresis thresholds (lux). At/below DARK -> dark, at/above LIGHT -> light,
         // and the gap in between is a dead zone that holds the current theme to avoid flapping.
 
@@ -316,7 +342,32 @@ class StopBoardViewModel(
          * when there is none, and always in board mode.
          */
         val walkingSpeedProposal: WalkingSpeedProposal? = null,
+        /**
+         * On-spot: the trip the user said they are on. Routes are then planned from its next stop,
+         * and its stops take the nearest stop's place on the board. See docs/design/on-board.md.
+         */
+        val ride: Ride? = null,
+        /** Index in [ride]'s stops of the one it has not yet left; kept up with the clock. */
+        val rideNextStopIndex: Int? = null,
+        /** "Which line are you on?", while it is open. */
+        val rideQuestion: RideQuestion? = null,
+        /** Settings › On board › "Ask which line I'm on". */
+        val rideQuestionEnabled: Boolean = true,
     ) {
+        /** [trip] read as a route from on board (where to get off, then what), or null when not riding. */
+        fun onBoardRoute(trip: TripInfo): OnBoardRoute? {
+            val ride = ride ?: return null
+            return OnBoardRoute.of(trip, ride, rideNextStopIndex ?: return null)
+        }
+
+        /** While riding: which destinations' best route gets off at each stop, index to names. */
+        val rideGetOffs: Map<Int, List<String>>
+            get() {
+                val ride = ride ?: return emptyMap()
+                val routes = routeDestinations.map { it.name to fastestTrips[it.id]?.firstOrNull()?.let(::onBoardRoute) }
+                return ride.getOffStops(rideNextStopIndex, routes)
+            }
+
         /**
          * Every destination routes are shown for: the temporary one first, then the saved ones
          * inside their schedule. A temporary destination has no schedule.
@@ -504,10 +555,28 @@ class StopBoardViewModel(
             onMoved = ::onDeviceMoved,
             // A sample place is not where the device is; its fixes carry no accuracy anyway.
             onFix = { fix -> if (_uiState.value.samplePlace == null) walkingPace.onFix(WalkingPaceRecorder.Source.ON_SPOT, fix) },
-            onEveryFix = ::onDirectionFix,
+            onEveryFix = { fix ->
+                onDirectionFix(fix)
+                onRideFix(fix)
+            },
             onStopped = { walkingPace.endBout(WalkingPaceRecorder.Source.ON_SPOT) },
         )
     private var isTrackingRequested = false
+
+    /** On-spot: decides when to ask "Which line are you on?"; see [RideDetector]. */
+    private val rideDetector = RideDetector()
+    private val rideEndWatch = RideEndWatch()
+
+    /** The last good fixes, for [RideMatcher]: within [RIDE_FIX_WINDOW_MILLIS], at most [RIDE_FIXES]. */
+    private val recentFixes = ArrayDeque<PaceFix>()
+
+    /** The stop the user was last at, and when: trips that left it are the likeliest rides. */
+    private var stopVisit: StopVisit? = null
+    private var rideQuestionJob: Job? = null
+    private var rideStopsJob: Job? = null
+
+    /** The candidates question, to go back to from "Other line…". */
+    private var candidatesQuestion: RideQuestion? = null
 
     /** On-spot: what the board may say about the direction to each nearby stop; see [stopDirections]. */
     private val directionTracker = StopDirectionTracker()
@@ -674,6 +743,9 @@ class StopBoardViewModel(
                 onSpotSplit = settingsRepository.getOnSpotSplit(),
                 mapAction = settingsRepository.getMapAction(),
                 routeAlternativesShownIds = settingsRepository.getRouteAlternativesShownIds(),
+                rideQuestionEnabled = settingsRepository.isRideQuestionEnabled(),
+                // Turned off while asking: the question goes too.
+                rideQuestion = it.rideQuestion.takeIf { settingsRepository.isRideQuestionEnabled() || it is RideQuestion.OtherLines },
             )
         }
 
@@ -747,6 +819,12 @@ class StopBoardViewModel(
         departuresJob?.cancel()
         tripsJob?.cancel()
         routeSearchJob?.cancel()
+        rideQuestionJob?.cancel()
+        rideStopsJob?.cancel()
+        rideDetector.resetFixes()
+        rideEndWatch.reset()
+        recentFixes.clear()
+        stopVisit = null
         rawDepartures = emptyMap()
         stopFetchedAt = emptyMap()
         lastWeatherFix = null
@@ -777,6 +855,9 @@ class StopBoardViewModel(
                 routeSearchQuery = "",
                 routeSearchResults = emptyList(),
                 isSearchingRoutePlaces = false,
+                ride = null,
+                rideNextStopIndex = null,
+                rideQuestion = null,
             )
         }
         if (mode == AppMode.ON_SPOT) {
@@ -897,6 +978,7 @@ class StopBoardViewModel(
                     )
                 }
                 updateActiveDestinations()
+                updateRideProgress(now)
                 delay(1000.milliseconds)
             }
         }
@@ -993,6 +1075,7 @@ class StopBoardViewModel(
     }
 
     fun refreshData() {
+        refreshRideStops()
         refreshDepartures()
         refreshFastestTrip()
 
@@ -1261,7 +1344,8 @@ class StopBoardViewModel(
                 .map { it.id }
                 .toSet() - destinationIds
         // On-spot mode has nowhere to route from until the device is found.
-        if (destinations.isEmpty() || (onSpot && fix == null)) {
+        val noOrigin = onSpot && fix == null && _uiState.value.ride == null
+        if (destinations.isEmpty() || noOrigin) {
             _uiState.update {
                 it.copy(
                     // Drops the routes of destinations just arrived at. Without a fix none counts
@@ -1415,7 +1499,7 @@ class StopBoardViewModel(
         onSpot: Boolean,
         lat: Double?,
         lon: Double?,
-    ) = (lat != null && lon != null) || (!onSpot && _uiState.value.favorites.isNotEmpty())
+    ) = (lat != null && lon != null) || (!onSpot && _uiState.value.favorites.isNotEmpty()) || (onSpot && _uiState.value.ride != null)
 
     /** A searched-for time that has come goes back to now; see [UiState.temporaryTripTime]. */
     private fun expirePassedTripTime() {
@@ -1514,12 +1598,21 @@ class StopBoardViewModel(
         count: Int,
         options: RouteOptions,
     ): Sourced<List<TripInfo>> {
-        if (lat != null && lon != null) {
-            return enturRepository.getTripOptions(lat = lat, lon = lon, to = destination, count = count, options = options)
-        }
+        val onBoard = ridePlanning()
         val fromIds = _uiState.value.favorites.map { it.id }
-        if (fromIds.isEmpty()) return Sourced(emptyList())
-        return enturRepository.getTripOptionsFromStops(fromIds = fromIds, to = destination, count = count, options = options)
+        return when {
+            onBoard != null -> {
+                // On board: from the next stop, just before the vehicle gets there. A later page
+                // asks from its own time; the routes then still leave from that stop.
+                val (quayId, atMillis) = onBoard
+                val at = (options.time as? TripTime.DepartAt)?.atMillis?.coerceAtLeast(atMillis) ?: atMillis
+                enturRepository.getTripOptionsOnBoard(quayId, at, destination, count, options.copy(time = TripTime.Now))
+            }
+            lat != null && lon != null ->
+                enturRepository.getTripOptions(lat = lat, lon = lon, to = destination, count = count, options = options)
+            fromIds.isEmpty() -> Sourced(emptyList())
+            else -> enturRepository.getTripOptionsFromStops(fromIds = fromIds, to = destination, count = count, options = options)
+        }
     }
 
     /**
@@ -1571,6 +1664,7 @@ class StopBoardViewModel(
         when (val pending = _uiState.value.pendingUndo) {
             is BoardUndo.LineHidden -> settingsRepository.removeFilteredLine(pending.line)
             is BoardUndo.DestinationSaved -> unsaveDestination(pending)
+            is BoardUndo.RideEnded -> resumeRide(pending.ride)
             null -> return
         }
         _uiState.update { it.copy(pendingUndo = null) }
@@ -1926,6 +2020,236 @@ class StopBoardViewModel(
         if (onSpot && isTrackingRequested) follower.start()
     }
 
+    /** Feeds a fix to the ride question and, while riding, to the end rules. */
+    private fun onRideFix(fix: LocationResult.Fix) {
+        val state = _uiState.value
+        if (state.mode != AppMode.ON_SPOT || state.samplePlace != null) return
+        val now = clock.now().toEpochMilliseconds()
+        val pace = PaceFix(fix.timeMillis ?: now, fix.latitude, fix.longitude, fix.accuracyMeters, fix.speedMetersPerSecond)
+        rideDetector.onFix(pace)
+        if ((pace.accuracyMeters ?: Double.MAX_VALUE) <= RideDetector.MAX_ACCURACY_METERS) {
+            recentFixes.addLast(pace)
+            while (recentFixes.size > RIDE_FIXES || now - recentFixes.first().atMillis > RIDE_FIX_WINDOW_MILLIS) recentFixes.removeFirst()
+        }
+        val ride = state.ride
+        if (ride != null) {
+            if (rideEndWatch.onFix(ride, pace, walking = rideDetector.isWalking)) endRide()
+            return
+        }
+        if (state.rideQuestion == null && state.rideQuestionEnabled && rideDetector.shouldAsk(now)) askWhichLine()
+    }
+
+    /** Opens "Which line are you on?", searching for the trips that fit. */
+    private fun askWhichLine() {
+        rideDetector.asked()
+        _uiState.update { it.copy(rideQuestion = RideQuestion.Searching) }
+        rideQuestionJob?.cancel()
+        rideQuestionJob =
+            viewModelScope.launch {
+                val calls = passingCalls()
+                val visit = recentStopVisit()
+                val candidates =
+                    coroutineScope {
+                        calls
+                            .filter { call -> isLeavingOrLeft(call) }
+                            .take(MAX_MATCHED_TRIPS)
+                            .map { call ->
+                                async {
+                                    val departure = call.departure
+                                    val stops = enturRepository.getJourneyStops(departure.serviceJourneyId!!, departure.serviceDate!!)
+                                    RideCandidate(departure, call.stopName, call.stopPlaceId, stops)
+                                }
+                            }.awaitAll()
+                    }
+                ensureActive()
+                val ranked = RideMatcher.rank(candidates, recentFixes.toList(), visit?.stopId)
+                val question =
+                    if (ranked.isEmpty()) RideQuestion.NoneFits else RideQuestion.Candidates(ranked, RideMatcher.isClearFit(ranked))
+                candidatesQuestion = question
+                _uiState.update { if (it.rideQuestion == RideQuestion.Searching) it.copy(rideQuestion = question) else it }
+            }
+    }
+
+    /**
+     * Trips that called near the user, or at the stop they were at, lately: one call per trip, the
+     * one at the stop they were at first, then by distance. Only trips Entur names, so their stops
+     * can be asked for.
+     */
+    private suspend fun passingCalls(): List<PassingCall> {
+        val now = clock.now().toEpochMilliseconds()
+        val fix = recentFixes.lastOrNull() ?: follower.latestFix?.let { PaceFix(now, it.latitude, it.longitude, it.accuracyMeters) }
+        val visit = recentStopVisit()
+        return coroutineScope {
+            val atStop =
+                visit?.let { stop ->
+                    val start = stop.atMillis - STOP_VISIT_SLACK_MILLIS
+                    async { enturRepository.getStopCalls(stop.stopId, start, ((now + STOP_VISIT_SLACK_MILLIS - start) / MILLIS_PER_SECOND).toInt()) }
+                }
+            val near =
+                fix?.let {
+                    async {
+                        enturRepository.getPassingCalls(
+                            it.latitude,
+                            it.longitude,
+                            PASSING_RADIUS_METERS,
+                            now - RIDE_LOOKBACK_MILLIS,
+                            ((RIDE_LOOKBACK_MILLIS + RIDE_LOOKAHEAD_MILLIS) / MILLIS_PER_SECOND).toInt(),
+                        )
+                    }
+                }
+            val stopCalls = atStop?.await().orEmpty()
+            val nearCalls = near?.await().orEmpty().sortedBy { it.distanceMeters ?: Double.MAX_VALUE }
+            (stopCalls + nearCalls)
+                .filter { it.departure.serviceJourneyId != null && it.departure.serviceDate != null && !it.departure.isCancelled }
+                .distinctBy { it.departure.serviceJourneyId }
+        }
+    }
+
+    /** Whether [call]'s trip has left that stop, or leaves within [RIDE_LOOKAHEAD_MILLIS]. */
+    private fun isLeavingOrLeft(call: PassingCall): Boolean {
+        val at = parseMillis(call.departure.expectedTime) ?: return false
+        return at <= clock.now().toEpochMilliseconds() + RIDE_LOOKAHEAD_MILLIS
+    }
+
+    private fun recentStopVisit(): StopVisit? = stopVisit?.takeIf { clock.now().toEpochMilliseconds() - it.atMillis <= STOP_VISIT_WINDOW_MILLIS }
+
+    /** "Other line…": every trip that left the stops passed lately, newest first. */
+    fun openOtherLines() {
+        _uiState.update { it.copy(rideQuestion = RideQuestion.OtherLines(emptyList(), isLoading = true)) }
+        rideQuestionJob?.cancel()
+        rideQuestionJob =
+            viewModelScope.launch {
+                val now = clock.now().toEpochMilliseconds()
+                val calls =
+                    passingCalls()
+                        .filter { (parseMillis(it.departure.expectedTime) ?: Long.MAX_VALUE) <= now + RIDE_LOOKAHEAD_MILLIS }
+                        .sortedByDescending { parseMillis(it.departure.expectedTime) }
+                        .map { RideCandidate(it.departure, it.stopName, it.stopPlaceId) }
+                ensureActive()
+                _uiState.update {
+                    if (it.rideQuestion is RideQuestion.OtherLines) it.copy(rideQuestion = RideQuestion.OtherLines(calls, isLoading = false)) else it
+                }
+            }
+    }
+
+    /** Back from "Other line…" to the lines that fit, or closes it when there were none. */
+    fun closeOtherLines() {
+        rideQuestionJob?.cancel()
+        _uiState.update { it.copy(rideQuestion = candidatesQuestion) }
+    }
+
+    /** "Not on transport", or the sheet dismissed: not asked again until the user has walked. */
+    fun declineRide() {
+        if (_uiState.value.rideQuestion == null) return
+        rideQuestionJob?.cancel()
+        rideDetector.declined(clock.now().toEpochMilliseconds())
+        candidatesQuestion = null
+        _uiState.update { it.copy(rideQuestion = null) }
+    }
+
+    /** The user is on [candidate]'s trip: plans routes from it and shows its stops. */
+    fun confirmRide(candidate: RideCandidate) {
+        rideQuestionJob?.cancel()
+        rideDetector.asked()
+        candidatesQuestion = null
+        _uiState.update { it.copy(rideQuestion = null) }
+        val departure = candidate.departure
+        val id = departure.serviceJourneyId ?: return
+        val date = departure.serviceDate ?: return
+        rideQuestionJob =
+            viewModelScope.launch {
+                val stops = candidate.stops.ifEmpty { enturRepository.getJourneyStops(id, date) }
+                val now = clock.now().toEpochMilliseconds()
+                val boardedAt = candidate.stopPlaceId?.takeIf { it == recentStopVisit()?.stopId }
+                val ride = Ride.of(departure, stops, now, boardedAt) ?: return@launch
+                ensureActive()
+                startRide(ride)
+            }
+    }
+
+    /** "I'm on this one" in a departure's details: [departure] from the stop shown. */
+    fun startRideFrom(departure: Departure) {
+        val stop = _uiState.value.favorites.firstOrNull()
+        confirmRide(RideCandidate(departure, stop?.name.orEmpty(), stop?.id))
+    }
+
+    private fun startRide(ride: Ride) {
+        rideEndWatch.reset()
+        val now = clock.now().toEpochMilliseconds()
+        if (ride.hasEnded(now)) return
+        _uiState.update {
+            it.copy(
+                ride = ride,
+                rideNextStopIndex = ride.nextStopIndex(now),
+                rideQuestion = null,
+                fastestTrips = emptyMap(),
+                pendingUndo = it.pendingUndo.takeUnless { undo -> undo is BoardUndo.RideEnded },
+            )
+        }
+        refreshFastestTrip()
+    }
+
+    /** "I got off", or the app saw the user leave the vehicle; the snackbar offers Undo. */
+    fun endRide() {
+        val ride = _uiState.value.ride ?: return
+        rideStopsJob?.cancel()
+        rideEndWatch.reset()
+        _uiState.update {
+            it.copy(ride = null, rideNextStopIndex = null, fastestTrips = emptyMap(), pendingUndo = BoardUndo.RideEnded(nextUndoSerial(), ride))
+        }
+        refreshFastestTrip()
+    }
+
+    private fun resumeRide(ride: Ride) {
+        startRide(ride)
+        refreshRideStops()
+    }
+
+    /** Moves the next stop on with the clock, ending the ride after its last stop. */
+    private fun updateRideProgress(nowMillis: Long) {
+        val state = _uiState.value
+        val ride = state.ride ?: return
+        val next = ride.nextStopIndex(nowMillis)
+        if (next == null || rideEndWatch.hasLeftBy(nowMillis)) {
+            endRide()
+            return
+        }
+        if (next == state.rideNextStopIndex) return
+        _uiState.update { it.copy(rideNextStopIndex = next) }
+        // Getting off at the stop just passed is no longer possible.
+        refreshFastestTrip()
+    }
+
+    /** Fetches the ride's stops again for their live times. */
+    private fun refreshRideStops() {
+        val ride = _uiState.value.ride ?: return
+        rideStopsJob?.cancel()
+        rideStopsJob =
+            viewModelScope.launch {
+                val stops = enturRepository.getJourneyStops(ride.serviceJourneyId, ride.serviceDate)
+                ensureActive()
+                _uiState.update { state ->
+                    val current = state.ride?.takeIf { it.serviceJourneyId == ride.serviceJourneyId } ?: return@update state
+                    val fresh = current.withStops(stops)
+                    state.copy(ride = fresh, rideNextStopIndex = fresh.nextStopIndex(clock.now().toEpochMilliseconds()))
+                }
+            }
+    }
+
+    /** Where and when routes leave while riding: the next stop's quay, just before the vehicle gets there. */
+    private fun ridePlanning(): Pair<String, Long>? {
+        val ride = _uiState.value.ride?.takeIf { isOnSpot } ?: return null
+        val now = clock.now().toEpochMilliseconds()
+        val quayId = ride.nextStopIndex(now)?.let { ride.stops[it].quayId }
+        val at = ride.planningMillis(now)
+        return if (quayId != null && at != null) quayId to at else null
+    }
+
+    private fun parseMillis(iso: String): Long? =
+        kotlin.time.Instant
+            .parseOrNull(iso)
+            ?.toEpochMilliseconds()
+
     /** Looks for the device again after it could not be found or access was refused. */
     fun retryLocation() {
         if (isOnSpot) follower.start()
@@ -2008,6 +2332,9 @@ class StopBoardViewModel(
         if (nearby.isEmpty() && _uiState.value.nearbyStops.isNotEmpty()) {
             _uiState.update { it.copy(isSearchingNearby = false) }
             return
+        }
+        nearby.firstOrNull()?.takeIf { (it.distanceMeters ?: Int.MAX_VALUE) <= STOP_VISIT_METERS }?.let { closest ->
+            stopVisit = StopVisit(closest.stop.id, closest.stop.name, clock.now().toEpochMilliseconds())
         }
         val state = _uiState.value
         val keepPinned = state.isStopPinned && nearby.any { it.stop.id == state.selectedStopId }
@@ -2092,6 +2419,12 @@ private fun groupDepartures(
 sealed interface BoardUndo {
     val serial: Long
 
+    /** A ride ended, by "I got off" or by the app; Undo takes it up again. */
+    data class RideEnded(
+        override val serial: Long,
+        val ride: Ride,
+    ) : BoardUndo
+
     /** [line] was filtered out of the departures. */
     data class LineHidden(
         val line: String,
@@ -2105,3 +2438,10 @@ sealed interface BoardUndo {
         override val serial: Long,
     ) : BoardUndo
 }
+
+/** The stop the user was last at, and when; see [StopBoardViewModel]'s ride question. */
+private data class StopVisit(
+    val stopId: String,
+    val name: String,
+    val atMillis: Long,
+)

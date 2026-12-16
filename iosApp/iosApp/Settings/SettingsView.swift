@@ -106,6 +106,7 @@ struct SettingsView: View {
         DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering)
         RouteSearchSection(model: model, showsAlternatives: true)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
+        OnBoardSection(state: state, viewModel: viewModel)
         ThemeSection(state: state, viewModel: viewModel)
         TransportSection(state: state, viewModel: viewModel)
         FilteredLinesSection(state: state, viewModel: viewModel)
@@ -553,6 +554,20 @@ private struct FilteredLinesSection: View {
 }
 
 /// What departures show besides their times.
+/// On-spot: whether moving like a bus or train brings up "Which line are you on?".
+private struct OnBoardSection: View {
+    let state: SettingsViewModel.UiState
+    let viewModel: SettingsViewModel
+
+    var body: some View {
+        Section(header: SectionHeader(title: L("settings_on_board"))) {
+            SettingToggle(title: L("settings_ride_question"), hint: L("settings_ride_question_sub"), isOn: state.rideQuestionEnabled) {
+                viewModel.updateRideQuestionEnabled(enabled: $0)
+            }
+        }
+    }
+}
+
 private struct TransportSection: View {
     let state: SettingsViewModel.UiState
     let viewModel: SettingsViewModel

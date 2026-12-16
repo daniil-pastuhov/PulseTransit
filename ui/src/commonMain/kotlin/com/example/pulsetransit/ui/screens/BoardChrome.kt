@@ -41,6 +41,7 @@ import com.example.pulsetransit.ui.resources.dismiss_update
 import com.example.pulsetransit.ui.resources.footer_updated
 import com.example.pulsetransit.ui.resources.line_hidden
 import com.example.pulsetransit.ui.resources.retry
+import com.example.pulsetransit.ui.resources.ride_ended
 import com.example.pulsetransit.ui.resources.stale_entur_body
 import com.example.pulsetransit.ui.resources.stale_entur_title
 import com.example.pulsetransit.ui.resources.stale_no_internet_body
@@ -212,6 +213,7 @@ internal fun BoardUndoSnackbar(
             when (undo) {
                 is BoardUndo.LineHidden -> getString(Res.string.line_hidden, undo.line)
                 is BoardUndo.DestinationSaved -> getString(Res.string.destination_saved, undo.place.name)
+                is BoardUndo.RideEnded -> getString(Res.string.ride_ended, undo.ride.line)
             }
         val result =
             hostState.showSnackbar(

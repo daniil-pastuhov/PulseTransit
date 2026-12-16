@@ -33,6 +33,12 @@ struct OnSpotView: View {
         }
     }
 
+    /// "Which line are you on?" is open; swiping it away declines, as "Not on transport" does (a
+    /// no-op once the question has been answered).
+    private var rideQuestionShown: Binding<Bool> {
+        Binding(get: { state.rideQuestion != nil }, set: { if !$0 { viewModel.declineRide() } })
+    }
+
     @ViewBuilder private var status: some View {
         switch onEnum(of: state.location) {
         case .located:
@@ -53,6 +59,19 @@ struct OnSpotView: View {
                 SplitSections(state: state, viewModel: viewModel, onOpenSettings: onOpenSettings, onSearchRoute: onSearchRoute)
                     .padding(6)
             }
+            // Its own anchor: two sheets on one view do not both present on iOS 15.
+            .background(Color.clear.sheet(isPresented: rideQuestionShown) {
+                if let question = state.rideQuestion {
+                    RideQuestionSheet(
+                        question: question,
+                        onPick: { viewModel.confirmRide(candidate: $0) },
+                        onOtherLines: { viewModel.openOtherLines() },
+                        onBack: { viewModel.closeOtherLines() },
+                        onDecline: { viewModel.declineRide() }
+                    )
+                    .rideQuestionDetents()
+                }
+            })
         case let .locating(locating):
             Locating(approximate: locating.accuracy == .approximate, destinations: state.routeDestinations)
         case .idle:
@@ -161,8 +180,8 @@ private struct SplitSections: View {
             let stop = Group {
                 if stopFolded {
                     FoldedSection(
-                        // Says what it hides: "Show departures · Oslo S · 83 m".
-                        label: [
+                        // Says what it hides: "Show departures · Oslo S · 83 m", or the ride.
+                        label: state.ride.map { [L("ride_on_board"), $0.line, $0.destination].joined(separator: " · ") } ?? [
                             L("on_spot_show_departures"),
                             state.favorites.first?.name,
                             state.nearbyStops.first { $0.stop.id == state.favorites.first?.id }?.shownDistanceMeters.map { distanceText(Int($0.intValue)) },
@@ -174,8 +193,19 @@ private struct SplitSections: View {
                     )
                     .transition(.opacity)
                 } else {
-                    NearbyStopSection(state: state, viewModel: viewModel, directions: directions)
+                    if let ride = state.ride {
+                        RidePanel(
+                            ride: ride,
+                            nextIndex: state.rideNextStopIndex.map { Int($0.int32Value) },
+                            getOffFor: Dictionary(uniqueKeysWithValues: state.rideGetOffs.map { (Int($0.key.int32Value), $0.value) }),
+                            isLive: state.isOnline,
+                            onGotOff: { withAnimation { viewModel.endRide() } }
+                        )
                         .transition(.opacity)
+                    } else {
+                        NearbyStopSection(state: state, viewModel: viewModel, directions: directions)
+                            .transition(.opacity)
+                    }
                 }
             }
             .gesture(drag, including: stopFolded || dragSize != nil ? .all : .subviews)
@@ -507,7 +537,9 @@ private struct RoutesSection: View {
                 let count = Int(TripOptionLayoutKt.visibleTripOptionCount(setting: state.tripOptionsCount, autoCount: autoCount))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if case let .located(located) = onEnum(of: state.location), located.accuracy == .approximate {
+                        if let ride = state.ride {
+                            RideRoutesLabel(ride: ride)
+                        } else if case let .located(located) = onEnum(of: state.location), located.accuracy == .approximate {
                             // Distances and walks come from a rough fix until a precise one replaces it (T4).
                             Label(L("on_spot_approximate"), systemImage: "location")
                                 .font(.pulse(.caption, weight: .semibold))
@@ -527,6 +559,7 @@ private struct RoutesSection: View {
                                 noRouteTime: state.noRouteTime(destinationId: destination.id),
                                 isOnline: state.isOnline,
                                 onTripTap: { detailsTrip = TripSelection(destinationId: destination.id, trip: $0) },
+                                onBoardRoute: state.ride == nil ? nil : { state.onBoardRoute(trip: $0) },
                                 actions: destination.id == state.temporaryDestination?.id
                                     ? TemporaryRouteActions(
                                         time: state.temporaryTripTime,
@@ -814,6 +847,8 @@ private struct DestinationRoutesCard: View {
     let noRouteTime: TripTime?
     let isOnline: Bool
     let onTripTap: (TripInfo) -> Void
+    /// While riding: each route read from on board, shown as "Off at …" instead.
+    var onBoardRoute: ((TripInfo) -> OnBoardRoute?)?
     var actions: TemporaryRouteActions?
 
     var body: some View {
@@ -831,7 +866,13 @@ private struct DestinationRoutesCard: View {
                     }
                     ForEach(Array(trips.prefix(count).enumerated()), id: \.offset) { index, trip in
                         if index > 0 { Divider().padding(.horizontal, 16) }
-                        TripOptionRow(trip: trip, isFirst: index == 0)
+                        Group {
+                            if let route = onBoardRoute?(trip) {
+                                OnBoardTripRow(trip: trip, route: route, isFirst: index == 0)
+                            } else {
+                                TripOptionRow(trip: trip, isFirst: index == 0)
+                            }
+                        }
                             .contentShape(Rectangle())
                             .onTapGesture { onTripTap(trip) }
                             .transition(.opacity.combined(with: .move(edge: .top)))
@@ -931,6 +972,8 @@ private struct NearbyStopSection: View {
                 loadJourney: { departure in
                     (try? await viewModel.journeyStopsAhead(departure: departure, stopPlaceId: stop.id)) ?? []
                 },
+                // "I'm on this one" in a departure's details; not at a sample place.
+                onBoard: state.samplePlace == nil ? { viewModel.startRideFrom(departure: $0) } : nil,
                 header: AnyView(
                     StopPicker(
                         selected: stop,
@@ -1140,3 +1183,14 @@ func distanceText(_ meters: Int) -> String {
     return L("distance_kilometers", String(format: "%.1f", locale: Locale.current, Double(meters) / 1000))
 }
 
+
+private extension View {
+    /// Half the screen, pulled up for more, where iOS can (16 and later); a full sheet before.
+    @ViewBuilder func rideQuestionDetents() -> some View {
+        if #available(iOS 16, *) {
+            presentationDetents([.medium, .large])
+        } else {
+            self
+        }
+    }
+}

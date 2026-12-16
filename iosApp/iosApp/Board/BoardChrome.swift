@@ -113,6 +113,7 @@ struct UndoToast: View {
         switch onEnum(of: undo) {
         case let .lineHidden(hidden): return L("line_hidden", hidden.line)
         case let .destinationSaved(saved): return L("destination_saved", saved.place.name)
+        case let .rideEnded(ended): return L("ride_ended", ended.ride.line)
         }
     }
 }
