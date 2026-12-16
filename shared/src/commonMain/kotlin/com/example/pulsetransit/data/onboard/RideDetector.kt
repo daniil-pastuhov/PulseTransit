@@ -19,7 +19,7 @@ import com.example.pulsetransit.data.pace.WalkingBoutDetector
 class RideDetector {
     companion object {
         const val MIN_VEHICLE_MPS = 4.0
-        const val MIN_FAST_SPAN_MILLIS = 20_000L
+        const val MIN_FAST_SPAN_MILLIS = 10_000L
         const val MAX_FAST_GAP_MILLIS = 60_000L
 
         /** A fix less sure than this can fake a vehicle's speed between two fixes. */

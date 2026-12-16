@@ -37,7 +37,7 @@ All in `commonMain` (`data/onboard/RideDetector.kt`, tested like `WalkingBoutDet
 `DeviceFollower.onEveryFix`.
 
 1. **Moving like a vehicle:** `Fix.speedMetersPerSecond` (or distance/time between fixes when the
-   platform gives no speed) above **4 m/s for 2 fixes at least 20 s apart**, accuracy ≤ 50 m.
+   platform gives no speed) above **4 m/s for 2 fixes at least 10 s apart**, accuracy ≤ 50 m.
    Walking stays below. The app is not meant for running or cycling, so those are not designed
    around; "Not on transport" covers a false alarm.
 2. **Candidates**, merged and ranked by fit (`RideMatcher`):

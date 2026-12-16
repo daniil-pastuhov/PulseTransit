@@ -230,7 +230,7 @@ SUB = "You’re moving fast. Pick your line to see routes from on board."
 
 ask = []
 hid = uid("ob-q")
-ask.append(state("candidates", "Several lines fit", "Moving faster than 4 m/s for 20 s after leaving Jernbanetorget; three journeys fit",
+ask.append(state("candidates", "Several lines fit", "Moving faster than 4 m/s for 10 s after leaving Jernbanetorget; three journeys fit",
     os_board(sheet(hid, "Which line are you on?", SUB,
         '<ul class="os-opts ob-cands" aria-label="Lines that fit">'
         + cand("2", "metro", "Ellingsrudåsen", "Left Jernbanetorget 19:41")

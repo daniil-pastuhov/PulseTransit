@@ -89,13 +89,13 @@ class RideDetectorTest {
     }
 
     @Test
-    fun `moving fast for twenty seconds asks`() {
+    fun `moving fast for ten seconds asks`() {
         val detector = RideDetector()
-        detector.move(T0, 0.0, count = 3, mps = 10.0)
-        assertFalse(detector.shouldAsk(T0 + 20_000))
-        detector.move(T0 + 30_000, 300.0, count = 1, mps = 10.0)
+        detector.move(T0, 0.0, count = 2, mps = 10.0)
+        assertFalse(detector.shouldAsk(T0 + 10_000))
+        detector.move(T0 + 20_000, 200.0, count = 1, mps = 10.0)
         assertTrue(detector.isMovingLikeVehicle)
-        assertTrue(detector.shouldAsk(T0 + 30_000))
+        assertTrue(detector.shouldAsk(T0 + 20_000))
     }
 
     @Test
