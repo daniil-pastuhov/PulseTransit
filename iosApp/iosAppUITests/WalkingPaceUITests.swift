@@ -22,7 +22,7 @@ final class WalkingPaceUITests: XCTestCase {
     func testNotNowDeclinesTheProposal() {
         launch(reset: true)
         XCTAssertTrue(element("walkingPace.proposal").waitForExistence(timeout: 20), "the measured pace proposes Fast")
-        XCTAssertTrue(element("walkingPace.proposal").label.contains("5.6 km/h"))
+        XCTAssertTrue(element("walkingPace.proposal").label.contains("5.6 km/h"), element("walkingPace.proposal").label)
         element("walkingPace.dismiss").tap()
         XCTAssertTrue(waitForAbsence(element("walkingPace.proposal")), "declined")
 
@@ -43,7 +43,7 @@ final class WalkingPaceUITests: XCTestCase {
         let measured = element("settings.walkingPace.measured")
         for _ in 0 ..< 6 where !measured.exists { app.swipeUp() }
         XCTAssertTrue(measured.waitForExistence(timeout: 5))
-        XCTAssertTrue(measured.label.contains("5.6 km/h"))
+        XCTAssertTrue(measured.label.contains("5.6 km/h"), measured.label)
         XCTAssertTrue(app.segmentedControls.buttons["Fast"].isSelected, "Settings shows the accepted speed")
         XCTAssertFalse(element("settings.walkingPace.accept").exists, "nothing left to propose")
         XCTAssertTrue(element("settings.walkingPace.forget").exists)
@@ -66,10 +66,12 @@ final class WalkingPaceUITests: XCTestCase {
     // MARK: Helpers
 
     private func launch(reset: Bool, settings: Bool = false) {
-        app.launchArguments = ["-PTUITest", "YES", "-PTUITestScenario", "onspotpace"]
+        // The pace is written with the region's decimal separator; pin one so "5.6 km/h" holds anywhere.
+        app.launchArguments = ["-PTUITest", "YES", "-PTUITestScenario", "onspotpace", "-AppleLocale", "en_US"]
         if reset { app.launchArguments += ["-PTUITestReset", "YES"] }
         if settings { app.launchArguments += ["-PTOpenSettings", "YES"] }
         app.launch()
+        allowLocationIfAsked(until: settings ? element("settings.walkingPace.forget") : app.staticTexts["Oslo S"].firstMatch)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
