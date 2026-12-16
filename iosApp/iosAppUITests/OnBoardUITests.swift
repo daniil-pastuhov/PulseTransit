@@ -84,6 +84,7 @@ final class OnBoardUITests: XCTestCase {
     private func launch() {
         app.launchArguments = ["-PTUITest", "YES", "-PTUITestReset", "YES", "-PTUITestScenario", "onboard"]
         app.launch()
+        allowLocationIfAsked(until: app.staticTexts["Destination 1"].firstMatch)
     }
 
     private func element(_ identifier: String) -> XCUIElement {
