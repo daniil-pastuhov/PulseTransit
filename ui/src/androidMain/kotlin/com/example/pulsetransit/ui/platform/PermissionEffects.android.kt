@@ -3,6 +3,7 @@ package com.example.pulsetransit.ui.platform
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -22,10 +23,12 @@ private fun AppPermission.manifestNames(): Array<String> =
     when (this) {
         AppPermission.LOCATION -> LOCATION_PERMISSIONS
         AppPermission.CAMERA -> arrayOf(Manifest.permission.CAMERA)
+        // A runtime permission from Android 10; Play services' own before, granted at install.
+        AppPermission.ACTIVITY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) arrayOf(Manifest.permission.ACTIVITY_RECOGNITION) else emptyArray()
     }
 
 /** Location counts as granted with either precise or approximate access. */
-private fun Context.isGranted(permission: AppPermission): Boolean = permission.manifestNames().any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+private fun Context.isGranted(permission: AppPermission): Boolean = permission.manifestNames().let { names -> names.isEmpty() || names.any { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED } }
 
 @Composable
 actual fun rememberPermissionGranted(permission: AppPermission): Boolean {

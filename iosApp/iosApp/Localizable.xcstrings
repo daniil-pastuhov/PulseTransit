@@ -5449,6 +5449,23 @@
         }
       }
     },
+    "ride_best_fit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best fit"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passer best"
+          }
+        }
+      }
+    },
     "ride_ended": {
       "extractionState": "manual",
       "localizations": {
@@ -5564,6 +5581,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gikk fra %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "ride_line_filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line number"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linjenummer"
+          }
+        }
+      }
+    },
+    "ride_motion_allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tillat"
+          }
+        }
+      }
+    },
+    "ride_motion_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let the app read your motion activity, and it can tell within seconds that you’re on a bus, tram or train, even underground, then ask which line straight away. The motion data stays on this phone."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La appen lese bevegelsesaktiviteten din, så ser den i løpet av sekunder at du er på en buss, trikk eller et tog, også under bakken, og spør med en gang hvilken linje. Bevegelsesdataene blir på denne telefonen."
+          }
+        }
+      }
+    },
+    "ride_motion_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notice rides sooner"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oppdag turen raskere"
           }
         }
       }
@@ -5704,6 +5789,40 @@
         }
       }
     },
+    "ride_on_board_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On board?"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Om bord?"
+          }
+        }
+      }
+    },
+    "ride_on_board_button_description": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On board? Pick the line you’re on"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Om bord? Velg linjen du er på"
+          }
+        }
+      }
+    },
     "ride_on_board_live": {
       "extractionState": "manual",
       "localizations": {
@@ -5802,6 +5921,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annen linje"
+          }
+        }
+      }
+    },
+    "ride_picker_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick it to see routes from on board."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velg den for å se ruter fra der du er om bord."
+          }
+        }
+      }
+    },
+    "ride_picker_left_stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left %1$@, last 10 min"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gikk fra %1$@, siste 10 min"
+          }
+        }
+      }
+    },
+    "ride_picker_nearby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Near you"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I nærheten"
+          }
+        }
+      }
+    },
+    "ride_picker_none_for_line": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No line %1$@ left near you in the last 10 minutes."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen linje %1$@ har gått i nærheten de siste 10 minuttene."
           }
         }
       }

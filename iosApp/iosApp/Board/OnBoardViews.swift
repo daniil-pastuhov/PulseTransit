@@ -4,14 +4,20 @@ import SwiftUI
 // The on-board views, the counterpart of Android's OnBoardViews.kt (docs/design/on-board.md): the
 // "Which line are you on?" sheet, the ride in place of the nearest stop, and routes read from on board.
 
-/// "Which line are you on?": the lines that fit, best first, or one asked about alone; "Other
-/// line…" lists what left nearby. Dismissing it declines.
+/// "Which line are you on?": up to three lines that fit, a tap each, the best marked when it fits
+/// clearly; "Other line…" and the picker "On board?" opens list what left nearby, filtered by a
+/// typed line number. Before that picker, once, why the app would read the motion activity.
+/// Dismissing the question declines it; dismissing what the user opened declines nothing.
 struct RideQuestionSheet: View {
     let question: RideQuestion
     let onPick: (RideCandidate) -> Void
     let onOtherLines: () -> Void
     let onBack: () -> Void
     let onDecline: () -> Void
+    let onAllowMotion: () -> Void
+    let onSkipMotion: () -> Void
+
+    @State private var lineQuery = ""
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { timeline in
@@ -19,11 +25,6 @@ struct RideQuestionSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     content(nowMillis: nowMillis)
-                    Button(L("ride_not_on_transport"), action: onDecline)
-                        .accessibilityIdentifier("ride.decline")
-                        .font(.pulse(.body, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, FjordTokens.space3)
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 20)
@@ -38,35 +39,16 @@ struct RideQuestionSheet: View {
         case .searching:
             header(L("ride_question_title"), L("ride_question_searching"))
             ProgressView().frame(maxWidth: .infinity).padding(.vertical, FjordTokens.space5)
-            OtherLineRow(action: onOtherLines)
+            links
         case let .candidates(candidates):
-            if candidates.single, let first = candidates.candidates.first {
-                header(L("ride_question_single_title"), L("ride_question_single_body"))
-                CandidateRow(candidate: first, nowMillis: nowMillis, showsChevron: false) { onPick(first) }
-                HStack(spacing: FjordTokens.space2) {
-                    Button { onPick(first) } label: {
-                        Label(L("ride_yes"), systemImage: "checkmark").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("ride.yes")
-                    Button(action: onOtherLines) {
-                        Text(L("ride_another_line")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("ride.anotherLine")
-                }
-                .font(.pulse(.body, weight: .semibold))
-                .controlSize(.large)
-                .padding(.top, FjordTokens.space3)
-            } else {
-                header(L("ride_question_title"), L("ride_question_body"))
-                ForEach(Array(candidates.candidates.enumerated()), id: \.offset) { index, candidate in
-                    if index > 0 { Divider() }
-                    CandidateRow(candidate: candidate, nowMillis: nowMillis) { onPick(candidate) }
-                }
-                Divider()
-                OtherLineRow(action: onOtherLines)
+            header(L("ride_question_title"), L("ride_question_body"))
+            ForEach(Array(candidates.candidates.prefix(3).enumerated()), id: \.offset) { index, candidate in
+                let best = index == 0 && candidates.single
+                if index > 0 { Divider() }
+                if best { BestFitTag() }
+                CandidateRow(candidate: candidate, nowMillis: nowMillis, highlighted: best) { onPick(candidate) }
             }
+            links
         case .noneFits:
             header(L("ride_question_title"), L("ride_question_body"))
             VStack(spacing: 4) {
@@ -76,27 +58,122 @@ struct RideQuestionSheet: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, FjordTokens.space4)
-            OtherLineRow(action: onOtherLines)
-        case let .otherLines(other):
+            links
+        case let .otherLines(picker):
+            linePicker(picker, nowMillis: nowMillis)
+        case .askMotionAccess:
+            motionQuestion
+        }
+    }
+
+    /// "Other line…" and "Not on transport", under the question.
+    private var links: some View {
+        HStack {
+            Button(L("ride_other_line"), action: onOtherLines)
+                .accessibilityIdentifier("ride.otherLine")
+            Spacer()
+            declineButton
+        }
+        .font(.pulse(.body, weight: .semibold))
+        .padding(.top, FjordTokens.space3)
+    }
+
+    private var declineButton: some View {
+        Button(action: onDecline) {
+            Text(L("ride_not_on_transport")).foregroundColor(Palette.textSecondary)
+        }
+        .accessibilityIdentifier("ride.decline")
+    }
+
+    @ViewBuilder
+    private func linePicker(_ picker: RideQuestionOtherLines, nowMillis: Int64) -> some View {
+        if picker.byHand {
+            header(L("ride_question_title"), L("ride_picker_body"))
+        } else {
             header(L("ride_other_title"), L("ride_other_body"))
-            if other.isLoading {
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, FjordTokens.space5)
-            } else if other.calls.isEmpty {
-                Text(L("ride_other_empty"))
-                    .font(.pulse(.subheadline))
-                    .foregroundColor(Palette.textSecondary)
-                    .padding(.vertical, FjordTokens.space4)
-            } else {
-                ForEach(Array(other.calls.enumerated()), id: \.offset) { index, call in
-                    if index > 0 { Divider() }
-                    CandidateRow(candidate: call, nowMillis: nowMillis, leadingTime: true) { onPick(call) }
+        }
+        HStack(spacing: FjordTokens.space2) {
+            Image(systemName: "magnifyingglass").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
+            TextField(L("ride_line_filter"), text: $lineQuery)
+                .font(.pulse(.body))
+                .textInputAutocapitalization(.characters)
+                .disableAutocorrection(true)
+                .submitLabel(.done)
+                .accessibilityIdentifier("ride.lineFilter")
+                .onChange(of: lineQuery) { if $0.count > 6 { lineQuery = String($0.prefix(6)) } }
+        }
+        .padding(FjordTokens.space3)
+        .background(RoundedRectangle(cornerRadius: FjordTokens.radiusMd).stroke(Palette.outline))
+        .padding(.bottom, FjordTokens.space2)
+        let atStop = picker.leftAtStop(query: lineQuery)
+        let nearby = picker.nearby(query: lineQuery)
+        if picker.isLoading {
+            ProgressView().frame(maxWidth: .infinity).padding(.vertical, FjordTokens.space5)
+        } else if atStop.isEmpty && nearby.isEmpty {
+            let query = lineQuery.trimmingCharacters(in: .whitespaces)
+            Text(query.isEmpty ? L("ride_other_empty") : L("ride_picker_none_for_line", query))
+                .font(.pulse(.subheadline))
+                .foregroundColor(Palette.textSecondary)
+                .padding(.vertical, FjordTokens.space4)
+        } else {
+            if !atStop.isEmpty, let stopName = picker.atStopName {
+                sectionLabel(L("ride_picker_left_stop", stopName))
+                rows(atStop, nowMillis: nowMillis)
+            }
+            if !nearby.isEmpty {
+                if !atStop.isEmpty { sectionLabel(L("ride_picker_nearby")) }
+                rows(nearby, nowMillis: nowMillis)
+            }
+        }
+        if !picker.byHand {
+            HStack {
+                Button(action: onBack) {
+                    Label(L("ride_back"), systemImage: "chevron.backward")
                 }
+                .accessibilityIdentifier("ride.back")
+                Spacer()
+                declineButton
             }
-            Button(action: onBack) {
-                Label(L("ride_back"), systemImage: "chevron.backward")
-            }
-            .accessibilityIdentifier("ride.back")
             .font(.pulse(.body, weight: .semibold))
+            .padding(.top, FjordTokens.space2)
+        }
+    }
+
+    private func rows(_ calls: [RideCandidate], nowMillis: Int64) -> some View {
+        ForEach(Array(calls.enumerated()), id: \.offset) { index, call in
+            if index > 0 { Divider() }
+            CandidateRow(candidate: call, nowMillis: nowMillis, leadingTime: true) { onPick(call) }
+        }
+    }
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.pulse(.footnote, weight: .semibold))
+            .foregroundColor(Palette.textSecondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, FjordTokens.space3)
+            .padding(.bottom, FjordTokens.space1)
+    }
+
+    /// Why the app would read the motion activity, before the system asks.
+    private var motionQuestion: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Image(systemName: "figure.seated.side.automobile")
+                .font(.system(size: 28))
+                .foregroundColor(Palette.primary)
+                .padding(.bottom, FjordTokens.space2)
+                .accessibilityHidden(true)
+            header(L("ride_motion_title"), L("ride_motion_body"))
+            HStack(spacing: FjordTokens.space2) {
+                Button(action: onSkipMotion) { Text(L("not_now")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("ride.motionNotNow")
+                Button(action: onAllowMotion) { Text(L("ride_motion_allow")).frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("ride.motionAllow")
+            }
+            .font(.pulse(.body, weight: .semibold))
+            .controlSize(.large)
             .padding(.top, FjordTokens.space2)
         }
     }
@@ -109,8 +186,39 @@ struct RideQuestionSheet: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("ride.question")
             Text(body).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.bottom, FjordTokens.space3)
+    }
+}
+
+private struct BestFitTag: View {
+    var body: some View {
+        Text(L("ride_best_fit"))
+            .font(.pulse(.caption, weight: .semibold))
+            .foregroundColor(Palette.primary)
+            .padding(.horizontal, FjordTokens.space2)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Palette.primary.opacity(0.14)))
+            .padding(.top, FjordTokens.space1)
+    }
+}
+
+/// "On board?" beside the nearest stop's name: the line picker, without waiting to be asked.
+struct OnBoardButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(L("ride_on_board_button"), systemImage: "tram.fill")
+                .font(.pulse(.subheadline, weight: .semibold))
+                .lineLimit(1)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize()
+        .accessibilityLabel(L("ride_on_board_button_description"))
+        .accessibilityIdentifier("ride.onBoard")
     }
 }
 
@@ -118,8 +226,8 @@ struct RideQuestionSheet: View {
 private struct CandidateRow: View {
     let candidate: RideCandidate
     let nowMillis: Int64
-    var showsChevron = true
     var leadingTime = false
+    var highlighted = false
     let action: () -> Void
 
     var body: some View {
@@ -146,11 +254,11 @@ private struct CandidateRow: View {
                     Text(detail).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if showsChevron {
-                    Image(systemName: "chevron.forward").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
-                }
+                Image(systemName: "chevron.forward").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
             }
             .frame(minHeight: 56)
+            .padding(.horizontal, highlighted ? FjordTokens.space2 : 0)
+            .background(RoundedRectangle(cornerRadius: FjordTokens.radiusMd).fill(highlighted ? Palette.primary.opacity(0.10) : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -158,30 +266,6 @@ private struct CandidateRow: View {
         .accessibilityLabel("\(departure.line) \(departure.destination), \(detail)")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("ride.candidate")
-    }
-}
-
-private struct OtherLineRow: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: FjordTokens.space3) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(Palette.primary)
-                    .frame(width: FjordTokens.pillW)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("ride_other_line")).font(.pulse(.body, weight: .semibold)).foregroundColor(Palette.textPrimary)
-                    Text(L("ride_other_line_sub")).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
-            }
-            .frame(minHeight: 56)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("ride.otherLine")
     }
 }
 

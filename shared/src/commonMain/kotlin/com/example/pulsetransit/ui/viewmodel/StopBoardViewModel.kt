@@ -59,10 +59,13 @@ import com.example.pulsetransit.platform.LocationProvider
 import com.example.pulsetransit.platform.LocationResult
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
 import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.MotionAccess
 import com.example.pulsetransit.ui.sensors.NoCompassSensor
+import com.example.pulsetransit.ui.sensors.NoVehicleMotionSensor
 import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.sensors.StopDirectionTracker
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensor
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -106,6 +109,8 @@ class StopBoardViewModel(
     private val reviewPrompter: ReviewPrompter = ReviewPrompter(settingsRepository, clock),
     // On-spot mode's direction to each nearby stop; none on the desktop.
     private val compassSensor: CompassSensor = NoCompassSensor,
+    // On-spot mode: the platform's word that the device is in a vehicle; none on the desktop.
+    private val vehicleMotion: VehicleMotionSensor = NoVehicleMotionSensor,
 ) : ViewModel() {
     private companion object {
         // On board (see docs/design/on-board.md).
@@ -122,6 +127,9 @@ class StopBoardViewModel(
 
         /** Trips whose stops are fetched to match them: each is one request. */
         const val MAX_MATCHED_TRIPS = 12
+
+        /** How long lines looked up ahead of the question still answer it. */
+        const val PREFETCH_MAX_AGE_MILLIS = 30_000L
         // Auto theme hysteresis thresholds (lux). At/below DARK -> dark, at/above LIGHT -> light,
         // and the gap in between is a dead zone that holds the current theme to avoid flapping.
 
@@ -565,6 +573,11 @@ class StopBoardViewModel(
 
     /** On-spot: decides when to ask "Which line are you on?"; see [RideDetector]. */
     private val rideDetector = RideDetector()
+    private var vehicleMotionJob: Job? = null
+
+    /** Lines looked up ahead of the question, and when (see [prefetchRideCandidates]). */
+    private var prefetched: Pair<Long, RideQuestion>? = null
+    private var prefetchJob: Job? = null
     private val rideEndWatch = RideEndWatch()
 
     /** The last good fixes, for [RideMatcher]: within [RIDE_FIX_WINDOW_MILLIS], at most [RIDE_FIXES]. */
@@ -745,7 +758,7 @@ class StopBoardViewModel(
                 routeAlternativesShownIds = settingsRepository.getRouteAlternativesShownIds(),
                 rideQuestionEnabled = settingsRepository.isRideQuestionEnabled(),
                 // Turned off while asking: the question goes too.
-                rideQuestion = it.rideQuestion.takeIf { settingsRepository.isRideQuestionEnabled() || it is RideQuestion.OtherLines },
+                rideQuestion = it.rideQuestion?.takeIf(::keepsRideQuestion),
             )
         }
 
@@ -822,6 +835,7 @@ class StopBoardViewModel(
         rideQuestionJob?.cancel()
         rideStopsJob?.cancel()
         rideDetector.resetFixes()
+        prefetched = null
         rideEndWatch.reset()
         recentFixes.clear()
         stopVisit = null
@@ -1870,11 +1884,14 @@ class StopBoardViewModel(
     fun startLocationTracking() {
         isTrackingRequested = true
         if (isOnSpot) follower.start()
+        // Also where the user just came back from the system settings with motion access.
+        updateVehicleMotion()
     }
 
     fun stopLocationTracking() {
         isTrackingRequested = false
         follower.stop()
+        updateVehicleMotion()
         // The device may move before the board shows again: no direction until a new fix.
         resetDirections()
     }
@@ -1896,6 +1913,7 @@ class StopBoardViewModel(
     }
 
     private fun updateCompass() {
+        updateVehicleMotion() // follows the same mode and sample place
         // Fine-grained fixes cost battery: only while the direction is on screen.
         follower.setDetailedFixes(isCompassRequested && isOnSpot && _uiState.value.samplePlace == null)
         val wanted = isCompassRequested && isTrackingRequested && isOnSpot && _uiState.value.samplePlace == null
@@ -2036,38 +2054,113 @@ class StopBoardViewModel(
             if (rideEndWatch.onFix(ride, pace, walking = rideDetector.isWalking)) endRide()
             return
         }
-        if (state.rideQuestion == null && state.rideQuestionEnabled && rideDetector.shouldAsk(now)) askWhichLine()
+        prefetchRideCandidates(now)
+        maybeAskWhichLine(now)
     }
 
-    /** Opens "Which line are you on?", searching for the trips that fit. */
+    /**
+     * Listens to the platform's motion activity while the device is followed in on-spot mode, where
+     * the user allowed it: it tells a vehicle sooner than fixes do, and also underground.
+     */
+    private fun updateVehicleMotion() {
+        val followsDevice = isTrackingRequested && isOnSpot && _uiState.value.samplePlace == null
+        if (!followsDevice || vehicleMotion.access() != MotionAccess.GRANTED) {
+            vehicleMotionJob?.cancel()
+            vehicleMotionJob = null
+            rideDetector.onVehicleMotion(false)
+            return
+        }
+        if (vehicleMotionJob?.isActive == true) return
+        vehicleMotionJob = vehicleMotion.inVehicle().onEach(::onVehicleMotion).launchIn(viewModelScope)
+    }
+
+    /** With the question turned off, only what the user opened stays. */
+    private fun keepsRideQuestion(question: RideQuestion): Boolean = settingsRepository.isRideQuestionEnabled() || question is RideQuestion.OtherLines || question == RideQuestion.AskMotionAccess
+
+    private fun onVehicleMotion(inVehicle: Boolean) {
+        rideDetector.onVehicleMotion(inVehicle)
+        if (!inVehicle || _uiState.value.ride != null) return
+        val now = clock.now().toEpochMilliseconds()
+        prefetchRideCandidates(now)
+        maybeAskWhichLine(now)
+    }
+
+    private fun maybeAskWhichLine(now: Long) {
+        val state = _uiState.value
+        val free = state.ride == null && state.rideQuestion == null
+        if (free && state.rideQuestionEnabled && rideDetector.shouldAsk(now)) askWhichLine()
+    }
+
+    /**
+     * Looks up the lines that fit at the first sign of a vehicle ([RideDetector.mayBeInVehicle]), so
+     * the question opens with them rather than "Searching…". At most one lookup per
+     * [PREFETCH_MAX_AGE_MILLIS], and none once asked on this ride.
+     */
+    private fun prefetchRideCandidates(now: Long) {
+        val state = _uiState.value
+        if (state.ride != null || state.rideQuestion != null || !state.rideQuestionEnabled) return
+        if (!rideDetector.mayBeInVehicle || rideDetector.hasAsked || prefetchJob?.isActive == true) return
+        if (prefetched?.let { now - it.first <= PREFETCH_MAX_AGE_MILLIS } == true) return
+        prefetchJob =
+            viewModelScope.launch {
+                val question = findRideCandidates()
+                ensureActive()
+                if (_uiState.value.rideQuestion == RideQuestion.Searching) {
+                    prefetched = null
+                    showFoundLines(question)
+                } else {
+                    prefetched = clock.now().toEpochMilliseconds() to question
+                }
+            }
+    }
+
+    private fun showFoundLines(question: RideQuestion) {
+        candidatesQuestion = question
+        _uiState.update { if (it.rideQuestion == RideQuestion.Searching) it.copy(rideQuestion = question) else it }
+    }
+
+    /** Opens "Which line are you on?", with the lines looked up ahead when they are fresh. */
     private fun askWhichLine() {
         rideDetector.asked()
+        val now = clock.now().toEpochMilliseconds()
+        val ready = prefetched?.takeIf { now - it.first <= PREFETCH_MAX_AGE_MILLIS }?.second
+        prefetched = null
+        if (ready != null) {
+            candidatesQuestion = ready
+            _uiState.update { it.copy(rideQuestion = ready) }
+            return
+        }
         _uiState.update { it.copy(rideQuestion = RideQuestion.Searching) }
+        // A lookup under way answers the question when it is back.
+        if (prefetchJob?.isActive == true) return
         rideQuestionJob?.cancel()
         rideQuestionJob =
             viewModelScope.launch {
-                val calls = passingCalls()
-                val visit = recentStopVisit()
-                val candidates =
-                    coroutineScope {
-                        calls
-                            .filter { call -> isLeavingOrLeft(call) }
-                            .take(MAX_MATCHED_TRIPS)
-                            .map { call ->
-                                async {
-                                    val departure = call.departure
-                                    val stops = enturRepository.getJourneyStops(departure.serviceJourneyId!!, departure.serviceDate!!)
-                                    RideCandidate(departure, call.stopName, call.stopPlaceId, stops)
-                                }
-                            }.awaitAll()
-                    }
+                val question = findRideCandidates()
                 ensureActive()
-                val ranked = RideMatcher.rank(candidates, recentFixes.toList(), visit?.stopId)
-                val question =
-                    if (ranked.isEmpty()) RideQuestion.NoneFits else RideQuestion.Candidates(ranked, RideMatcher.isClearFit(ranked))
-                candidatesQuestion = question
-                _uiState.update { if (it.rideQuestion == RideQuestion.Searching) it.copy(rideQuestion = question) else it }
+                showFoundLines(question)
             }
+    }
+
+    /** The trips that fit the recent fixes and the stop the user was at, ranked. */
+    private suspend fun findRideCandidates(): RideQuestion {
+        val calls = passingCalls()
+        val visit = recentStopVisit()
+        val candidates =
+            coroutineScope {
+                calls
+                    .filter { call -> isLeavingOrLeft(call) }
+                    .take(MAX_MATCHED_TRIPS)
+                    .map { call ->
+                        async {
+                            val departure = call.departure
+                            val stops = enturRepository.getJourneyStops(departure.serviceJourneyId!!, departure.serviceDate!!)
+                            RideCandidate(departure, call.stopName, call.stopPlaceId, stops)
+                        }
+                    }.awaitAll()
+            }
+        val ranked = RideMatcher.rank(candidates, recentFixes.toList(), visit?.stopId)
+        return if (ranked.isEmpty()) RideQuestion.NoneFits else RideQuestion.Candidates(ranked, RideMatcher.isClearFit(ranked))
     }
 
     /**
@@ -2114,8 +2207,44 @@ class StopBoardViewModel(
     private fun recentStopVisit(): StopVisit? = stopVisit?.takeIf { clock.now().toEpochMilliseconds() - it.atMillis <= STOP_VISIT_WINDOW_MILLIS }
 
     /** "Other line…": every trip that left the stops passed lately, newest first. */
-    fun openOtherLines() {
-        _uiState.update { it.copy(rideQuestion = RideQuestion.OtherLines(emptyList(), isLoading = true)) }
+    fun openOtherLines() = showLinePicker(byHand = false)
+
+    /**
+     * "On board?": the line picker at once, without waiting for a ride to be noticed. The first
+     * time, where the platform could still grant it, it first explains why the app would read the
+     * motion activity ([RideQuestion.AskMotionAccess]).
+     */
+    fun openLinePicker() {
+        if (_uiState.value.samplePlace != null) return
+        if (vehicleMotion.access() == MotionAccess.NOT_ASKED && !settingsRepository.isMotionAccessAsked()) {
+            rideQuestionJob?.cancel()
+            _uiState.update { it.copy(rideQuestion = RideQuestion.AskMotionAccess) }
+        } else {
+            showLinePicker(byHand = true)
+        }
+    }
+
+    /** The system prompt for the motion activity was answered, either way: on to the picker. */
+    fun onMotionAccessAnswered() {
+        settingsRepository.setMotionAccessAsked()
+        updateVehicleMotion()
+        showLinePicker(byHand = true)
+    }
+
+    /** "Not now": the picker without the motion activity, which is not explained again here. */
+    fun skipMotionAccess() {
+        settingsRepository.setMotionAccessAsked()
+        showLinePicker(byHand = true)
+    }
+
+    private fun showLinePicker(byHand: Boolean) {
+        val visit = recentStopVisit()
+
+        fun picker(
+            calls: List<RideCandidate>,
+            loading: Boolean,
+        ) = RideQuestion.OtherLines(calls, loading, visit?.stopId, visit?.name, byHand)
+        _uiState.update { it.copy(rideQuestion = picker(emptyList(), loading = true)) }
         rideQuestionJob?.cancel()
         rideQuestionJob =
             viewModelScope.launch {
@@ -2127,7 +2256,7 @@ class StopBoardViewModel(
                         .map { RideCandidate(it.departure, it.stopName, it.stopPlaceId) }
                 ensureActive()
                 _uiState.update {
-                    if (it.rideQuestion is RideQuestion.OtherLines) it.copy(rideQuestion = RideQuestion.OtherLines(calls, isLoading = false)) else it
+                    if (it.rideQuestion is RideQuestion.OtherLines) it.copy(rideQuestion = picker(calls, loading = false)) else it
                 }
             }
     }
@@ -2138,11 +2267,19 @@ class StopBoardViewModel(
         _uiState.update { it.copy(rideQuestion = candidatesQuestion) }
     }
 
-    /** "Not on transport", or the sheet dismissed: not asked again until the user has walked. */
+    /**
+     * "Not on transport", or the sheet dismissed: not asked again until the user has walked. Closing
+     * what the user opened ("On board?") declines nothing; dismissing the motion explanation counts
+     * as "Not now", without the picker.
+     */
     fun declineRide() {
-        if (_uiState.value.rideQuestion == null) return
+        val question = _uiState.value.rideQuestion ?: return
         rideQuestionJob?.cancel()
-        rideDetector.declined(clock.now().toEpochMilliseconds())
+        when {
+            question == RideQuestion.AskMotionAccess -> settingsRepository.setMotionAccessAsked()
+            question is RideQuestion.OtherLines && question.byHand -> Unit
+            else -> rideDetector.declined(clock.now().toEpochMilliseconds())
+        }
         candidatesQuestion = null
         _uiState.update { it.copy(rideQuestion = null) }
     }
@@ -2175,6 +2312,7 @@ class StopBoardViewModel(
 
     private fun startRide(ride: Ride) {
         rideEndWatch.reset()
+        prefetched = null
         val now = clock.now().toEpochMilliseconds()
         if (ride.hasEnded(now)) return
         _uiState.update {

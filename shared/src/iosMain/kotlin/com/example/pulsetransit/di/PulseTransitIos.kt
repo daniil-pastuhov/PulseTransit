@@ -25,6 +25,8 @@ import com.example.pulsetransit.platform.LightSourceSensorManager
 import com.example.pulsetransit.platform.LocationProvider
 import com.example.pulsetransit.platform.LocationSource
 import com.example.pulsetransit.platform.LocationSourceProvider
+import com.example.pulsetransit.platform.MotionActivitySensor
+import com.example.pulsetransit.platform.MotionActivitySource
 import com.example.pulsetransit.platform.WatchLink
 import com.example.pulsetransit.platform.WatchMirror
 import com.example.pulsetransit.platform.WatchMirrorSource
@@ -36,7 +38,9 @@ import com.example.pulsetransit.platform.WatchWording
 import com.example.pulsetransit.platform.WatchWordingSource
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
 import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.NoVehicleMotionSensor
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensor
 import com.example.pulsetransit.ui.viewmodel.AppUpdateViewModel
 import com.example.pulsetransit.ui.viewmodel.DataSourcesViewModel
 import com.example.pulsetransit.ui.viewmodel.JourneyAlertsViewModel
@@ -58,7 +62,8 @@ object PulseTransitIos : KoinComponent {
      * launch. [crashReporting] is true when the app has configured Firebase; unhandled Kotlin
      * exceptions then reach Crashlytics with Kotlin stack traces rather than as a bare abort.
      *
-     * [compassSource] is only started while on-spot mode shows a stop's direction.
+     * [compassSource] is only started while on-spot mode shows a stop's direction, and
+     * [motionSource] only while on-spot mode follows the device and Motion & Fitness is allowed.
      *
      * [journeyLocationSource] is a second location source of its own for journey alerts, which may
      * run in the background alongside the board's. A journey saved before the app was closed is
@@ -77,6 +82,7 @@ object PulseTransitIos : KoinComponent {
         lightSource: LightSource,
         cameraFrameSource: CameraFrameSource,
         compassSource: CompassSource,
+        motionSource: MotionActivitySource,
         journeyLocationSource: LocationSource,
         journeyNotifier: JourneyNotifier,
         journeyPermissions: JourneyPermissions,
@@ -100,6 +106,7 @@ object PulseTransitIos : KoinComponent {
                     single<SystemSensorManager> { LightSourceSensorManager(lightSource) }
                     single<CameraMotionDetector> { CameraFrameMotionDetector(cameraFrameSource, settingsRepository = get()) }
                     single<CompassSensor> { CompassSourceSensor(compassSource) }
+                    single<VehicleMotionSensor> { MotionActivitySensor(motionSource) }
                     single<LocationProvider>(named(JOURNEY_LOCATION)) { LocationSourceProvider(journeyLocationSource) }
                     single<JourneyNotifier> { journeyNotifier }
                     single<JourneyPermissions> { journeyPermissions }
@@ -115,6 +122,8 @@ object PulseTransitIos : KoinComponent {
                     module {
                         single<Settings> { uiTestSettings(reset = uiTestReset) }
                         single<Settings>(named(DEVICE_STATE)) { uiTestDeviceState(reset = uiTestReset) }
+                        // No Motion & Fitness prompt in the UI tests.
+                        single<VehicleMotionSensor> { NoVehicleMotionSensor }
                     },
                 )
             }

@@ -723,6 +723,17 @@
     <string name="ride_im_on_this">Jeg er på denne</string>
     <string name="ride_im_on_this_hint">Viser ruter fra der du sitter, som om du hadde valgt den da du ble spurt.</string>
     <string name="ride_route_description">Gå av på %1$s %2$s, fremme %3$s</string>
+    <string name="ride_on_board_button">Om bord?</string>
+    <string name="ride_on_board_button_description">Om bord? Velg linjen du er på</string>
+    <string name="ride_picker_body">Velg den for å se ruter fra der du er om bord.</string>
+    <string name="ride_line_filter">Linjenummer</string>
+    <string name="ride_picker_left_stop">Gikk fra %1$s, siste 10 min</string>
+    <string name="ride_picker_nearby">I nærheten</string>
+    <string name="ride_picker_none_for_line">Ingen linje %1$s har gått i nærheten de siste 10 minuttene.</string>
+    <string name="ride_best_fit">Passer best</string>
+    <string name="ride_motion_title">Oppdag turen raskere</string>
+    <string name="ride_motion_body">La appen lese bevegelsesaktiviteten din, så ser den i løpet av sekunder at du er på en buss, trikk eller et tog, også under bakken, og spør med en gang hvilken linje. Bevegelsesdataene blir på denne telefonen.</string>
+    <string name="ride_motion_allow">Tillat</string>
     <string name="settings_on_board">Om bord</string>
     <string name="settings_ride_question">Spør hvilken linje jeg er på</string>
     <string name="settings_ride_question_sub">Når du beveger deg som en buss eller et tog, spør appen, for å vise rutene dine fra der du sitter</string>

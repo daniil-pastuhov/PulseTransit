@@ -104,7 +104,9 @@ import com.example.pulsetransit.ui.components.TripLegs
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.platform.AppPermission
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
+import com.example.pulsetransit.ui.platform.rememberPermissionRequest
 import com.example.pulsetransit.ui.resources.*
 import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.NearbyStop
@@ -153,6 +155,8 @@ fun OnSpotContent(
     modifier: Modifier = Modifier,
 ) {
     val onRetryLocation = rememberLocationAccess(onGranted = viewModel::retryLocation)
+    // Either answer goes on to the line picker; the ViewModel reads the access back itself.
+    val requestMotion = rememberPermissionRequest(AppPermission.ACTIVITY) { viewModel.onMotionAccessAnswered() }
     uiState.rideQuestion?.let { question ->
         RideQuestionSheet(
             question = question,
@@ -160,6 +164,8 @@ fun OnSpotContent(
             onOtherLines = viewModel::openOtherLines,
             onBack = viewModel::closeOtherLines,
             onDecline = viewModel::declineRide,
+            onAllowMotion = requestMotion,
+            onSkipMotion = viewModel::skipMotionAccess,
         )
     }
 
@@ -1173,6 +1179,7 @@ private fun NearbyStopSection(
                 onSelect = viewModel::selectStop,
                 onFollowNearest = viewModel::followNearest,
             )
+            if (uiState.samplePlace == null) OnBoardButton(onClick = viewModel::openLinePicker)
         },
     )
 }

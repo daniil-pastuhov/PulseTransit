@@ -11,6 +11,9 @@ import com.example.pulsetransit.data.pace.WalkingBoutDetector
  * faster than [MIN_VEHICLE_MPS], with nothing slower for [MAX_FAST_GAP_MILLIS] between. The app is
  * not meant for running or cycling, so those are not told apart; "Not on transport" covers them.
  *
+ * The platform's motion activity, where the user allowed it ([onVehicleMotion]), says so sooner and
+ * also underground, where there are no fixes.
+ *
  * It asks once per ride. A ride, for asking, lasts until the user has walked (a bout by
  * [WalkingBoutDetector], which a vehicle crawling in traffic right after moving fast never is).
  * After a decline it asks again only once the user has walked and [ASK_AGAIN_AFTER_DECLINE_MILLIS]
@@ -38,18 +41,36 @@ class RideDetector {
     private var askedThisRide = false
     private var declinedAt: Long? = null
     private var walkedSinceDecline = false
+    private var inVehicle = false
 
     /** Whether a walk is under way that already counts as one ([WalkingBoutDetector.ongoing]). */
     var isWalking: Boolean = false
         private set
 
-    /** Whether the last fixes move like a vehicle. */
+    /** Whether the last fixes move like a vehicle, or the platform says the device is in one. */
     val isMovingLikeVehicle: Boolean
         get() {
+            if (inVehicle) return true
             val since = fastSince ?: return false
             val last = lastFastAt ?: return false
             return last - since >= MIN_FAST_SPAN_MILLIS
         }
+
+    /**
+     * A first sign of a vehicle: one fast fix, or the platform's word. Enough to look up the lines
+     * that fit before asking, so the question opens with them; not enough to ask.
+     */
+    val mayBeInVehicle: Boolean
+        get() = inVehicle || fastSince != null
+
+    /** Whether the question was shown on this ride, or declined. */
+    val hasAsked: Boolean
+        get() = askedThisRide
+
+    /** The platform's motion activity: whether the device is in a vehicle now. */
+    fun onVehicleMotion(inVehicle: Boolean) {
+        this.inVehicle = inVehicle
+    }
 
     fun onFix(fix: PaceFix) {
         val accuracy = fix.accuracyMeters

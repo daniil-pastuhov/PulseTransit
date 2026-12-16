@@ -525,6 +525,7 @@
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth shows a journey you follow on the Garmin watch you chose.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "The front camera wakes the screen when someone walks by. No images are stored or sent anywhere.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to find nearby stops, to show the weather where you are and to follow a journey you asked to be alerted about. A followed journey's location never leaves this device.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Your motion activity lets the board notice within seconds that you're on a bus, tram or train, even underground, and ask which line. It stays on this device.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -570,6 +571,7 @@
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth shows a journey you follow on the Garmin watch you chose.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "The front camera wakes the screen when someone walks by. No images are stored or sent anywhere.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to find nearby stops, to show the weather where you are and to follow a journey you asked to be alerted about. A followed journey's location never leaves this device.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "Your motion activity lets the board notice within seconds that you're on a bus, tram or train, even underground, and ask which line. It stays on this device.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
