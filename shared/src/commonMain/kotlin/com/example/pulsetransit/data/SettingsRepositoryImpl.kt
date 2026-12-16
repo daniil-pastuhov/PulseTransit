@@ -132,6 +132,12 @@ class SettingsRepositoryImpl(
         prefs.putFloat("on_spot_split", OnSpotSplit.sanitize(split))
     }
 
+    override fun isRideQuestionEnabled(): Boolean = prefs.getBoolean("ride_question_enabled", true)
+
+    override fun setRideQuestionEnabled(enabled: Boolean) {
+        prefs.putBoolean("ride_question_enabled", enabled)
+    }
+
     override fun getRoutePreference(): RoutePreference {
         val stored = prefs.getString("route_preference", RoutePreference.FASTEST.name)
         return RoutePreference.entries.firstOrNull { it.name == stored } ?: RoutePreference.FASTEST

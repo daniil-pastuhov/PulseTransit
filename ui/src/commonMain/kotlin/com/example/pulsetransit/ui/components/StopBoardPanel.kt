@@ -152,6 +152,8 @@ fun StopBoardPanel(
     loadJourney: suspend (Departure) -> List<JourneyStop> = { emptyList() },
     onRowCapacity: (Int) -> Unit = {},
     onOpenDetails: ((DepartureGroup) -> Unit)? = null,
+    /** On-spot: "I'm on this one" in a departure's details starts a ride on it. */
+    onBoard: ((Departure) -> Unit)? = null,
     dragHandle: Modifier? = null,
     header: (@Composable RowScope.() -> Unit)? = null,
 ) {
@@ -171,6 +173,7 @@ fun StopBoardPanel(
             onFilterOut = onFilterOut,
             loadJourney = loadJourney,
             onDismiss = { detailsGroup = null },
+            onBoard = onBoard,
         )
     }
     val isDark = MaterialTheme.colorScheme.background.luminance() < DARK_LUMINANCE

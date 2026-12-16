@@ -15,6 +15,7 @@ import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
 import com.example.pulsetransit.data.WeatherInfo
 import com.example.pulsetransit.data.WeatherRepository
+import com.example.pulsetransit.data.onboard.PassingCall
 import com.example.pulsetransit.data.pace.WalkingPaceRecord
 import com.example.pulsetransit.data.pace.WalkingPaceSample
 import com.example.pulsetransit.platform.AppUpdate
@@ -43,6 +44,9 @@ private const val MINUTE = 60_000L
 private const val DEPARTURE_COUNT = 4
 private const val DEPARTURE_GAP_MINUTES = 3
 
+/** "2026-12-16" at the start of an ISO time. */
+private const val ISO_DATE_LENGTH = 10
+
 /** The metro lines of the board's alternatives to Majorstuen, [ALTERNATIVE_GAP_MINUTES] apart after the first route. */
 private val ALTERNATIVE_LINES = listOf("3", "2", "5")
 private const val ALTERNATIVE_GAP_MINUTES = 3
@@ -62,9 +66,12 @@ private val gardermoen = StopPlace(id = "NSR:StopPlace:58211", name = "Oslo luft
  * mode with no destination, for looking at the route prompt; ONSPOTRECENT the same with recent places
  * to suggest; ONSPOTPACE the same with a measured walking pace (about 5.6 km/h, on three days) that
  * proposes Fast walking speed over the Normal one set, for looking at the proposal on the board and
- * in Settings. On-spot mode needs a location: set one on the simulator (Oslo S finds the fixtures' stop).
+ * in Settings. ONBOARD is on-spot mode routing to Majorstuen, for riding a line: its departures can be
+ * boarded by hand, metro L1 left Oslo S a minute ago for the ride question, and routes from on board
+ * stay on to Majorstuen. On-spot mode needs a location: set one on the simulator (Oslo S finds the
+ * fixtures' stop).
  */
-private enum class UiTestScenario { ONE, THREE, ONSPOT, ONSPOTRECENT, ONSPOTPACE }
+private enum class UiTestScenario { ONE, THREE, ONSPOT, ONSPOTRECENT, ONSPOTPACE, ONBOARD }
 
 private fun uiTestScenario(): UiTestScenario {
     val name = NSUserDefaults.standardUserDefaults.stringForKey("PTUITestScenario")
@@ -110,6 +117,12 @@ private const val DEVICE_SUITE = "$SUITE.device"
 internal fun seedUiTestSettings(settings: SettingsRepository) {
     if (settings.getAppMode() != null) return
     val scenario = uiTestScenario()
+    if (scenario == UiTestScenario.ONBOARD) {
+        settings.setAppMode(AppMode.ON_SPOT)
+        settings.addDestinationStation(majorstuen)
+        settings.setShowWeather(false)
+        return
+    }
     if (scenario == UiTestScenario.ONSPOT || scenario == UiTestScenario.ONSPOTRECENT || scenario == UiTestScenario.ONSPOTPACE) {
         settings.setAppMode(AppMode.ON_SPOT)
         if (scenario == UiTestScenario.ONSPOTRECENT) {
@@ -368,6 +381,9 @@ private class FixtureEnturRepository(
                     aimedTime = at,
                     isRealtime = true,
                     transportMode = "rail",
+                    // A trip of its own, so it can be boarded by hand ("I'm on this one").
+                    serviceJourneyId = "RUT:ServiceJourney:L$n",
+                    serviceDate = at.take(ISO_DATE_LENGTH),
                 )
             },
         )
@@ -375,10 +391,16 @@ private class FixtureEnturRepository(
 
     override suspend fun getStopPlaceWithQuays(stopId: String) = osloS
 
+    /** The trip whose stops were asked for last: the one being ridden, for [getTripOptionsOnBoard]. */
+    private var lastJourneyId: String? = null
+
     override suspend fun getJourneyStops(
         serviceJourneyId: String,
         serviceDate: String,
-    ) = metroStops
+    ): List<JourneyStop> {
+        lastJourneyId = serviceJourneyId
+        return metroStops
+    }
 
     override suspend fun getFastestTrip(
         fromIds: List<String>,
@@ -400,6 +422,50 @@ private class FixtureEnturRepository(
         count: Int,
         options: RouteOptions,
     ): Sourced<List<TripInfo>> = Sourced.live(listOf(trip))
+
+    /** Metro L1 left Oslo S a minute ago: what the ride question offers. */
+    private fun leftOsloS(): PassingCall {
+        val left = iso(Clock.System.now().toEpochMilliseconds() - MINUTE)
+        val departure =
+            Departure(
+                line = "L1",
+                destination = "Vestli",
+                expectedTime = left,
+                aimedTime = left,
+                isRealtime = true,
+                transportMode = "metro",
+                quayId = "NSR:Quay:1",
+                serviceJourneyId = "RUT:ServiceJourney:L1",
+                serviceDate = left.take(ISO_DATE_LENGTH),
+            )
+        return PassingCall(departure, osloS.id, osloS.name)
+    }
+
+    override suspend fun getPassingCalls(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Int,
+        startMillis: Long,
+        rangeSeconds: Int,
+    ) = listOf(leftOsloS())
+
+    override suspend fun getStopCalls(
+        stopId: String,
+        startMillis: Long,
+        rangeSeconds: Int,
+    ) = if (stopId == osloS.id) listOf(leftOsloS()) else emptyList()
+
+    /** From on board: stay on the ride (whichever trip it is) to Majorstuen, then walk. */
+    override suspend fun getTripOptionsOnBoard(
+        fromQuayId: String,
+        atMillis: Long,
+        to: StopPlace,
+        count: Int,
+        options: RouteOptions,
+    ): Sourced<List<TripInfo>> {
+        val ridden = trip.legs[1].copy(serviceJourneyId = lastJourneyId)
+        return Sourced.live(listOf(trip.copy(legs = listOf(ridden, trip.legs[2]))))
+    }
 }
 
 private class FixtureWeatherRepository : WeatherRepository {

@@ -1,0 +1,37 @@
+/* On board: routes from the vehicle the user is riding, and the ride in place of the stop panel. */
+
+/* routes: the get-off time leads */
+.ob-trip .tt small { display: block; font: var(--type-caption); color: var(--color-on-surface-variant); font-weight: 400; }
+.ob-trip.is-next .tt small { color: var(--color-primary); font-weight: 600; }
+.os-label .pill { flex: none; }
+.ob-off-at b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.ob-trip .os-legs { gap: 3px; }
+
+/* the ride panel head: line pill, destination, "I got off" */
+.ob-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: nowrap; }
+.ob-title { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ob-title h3 { margin: 0; font: var(--type-title); letter-spacing: var(--type-title-tracking); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-stop .ob-head .s-sub { order: 0; flex-basis: auto; margin-top: 0; }
+.ob-gotoff { flex: none; padding: 0 var(--space-2); }
+.ob-gotoff [class*="material-symbols"] { font-size: 18px; }
+
+/* the ride's stops */
+.ob-stops { margin-top: var(--space-2); }
+.ob-off { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: 2px; padding: 2px var(--space-2); border-radius: var(--radius-sm); background: var(--color-primary-container); color: var(--color-on-primary-container); font: var(--type-caption); font-weight: 600; width: fit-content; }
+.tl.current .ob-off { background: var(--color-surface); color: var(--color-on-surface); }
+.ob-stops .late-time { color: var(--color-late); font-weight: 600; }
+.ob-stops .tm s.planned { display: block; font-size: 12px; color: var(--color-on-surface-variant); }
+
+/* the question sheet */
+.ob-cands { margin-top: var(--space-1); }
+.ob-cand .pill { flex: none; min-width: 44px; justify-content: center; }
+.ob-lead { width: 44px; text-align: center; color: var(--color-primary); flex: none; }
+.ob-chev { color: var(--color-on-surface-variant); flex: none; }
+.ob-time { flex: none; min-width: 48px; font: var(--type-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ob-foot { display: flex; justify-content: center; padding-top: var(--space-2); }
+.ob-one { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
+.ob-one > span { display: grid; gap: 2px; font: var(--type-body); }
+.ob-yes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ob-yes .btn { flex: 1 1 auto; }
+.ob-sheet .sheet { overflow: auto; }
+.ob-sheet .section-label { margin-top: var(--space-3); }

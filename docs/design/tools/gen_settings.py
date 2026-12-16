@@ -253,8 +253,12 @@ def onspot_dialog():
                f'<h2 id="{i}t">Switch to on the spot?</h2><p id="{i}d">Your 3 board stops stay saved. The app follows where you are instead, and the wall-board features (dimming, pixel shift, camera wake) turn off.</p>'
                f'<div class="actions"><button class="btn text" data-close>Keep the wall board</button><button class="btn" data-goto="settings/main/onspot">Switch to on the spot</button></div></div></div>')
 
+def onboard_group():
+    card = switch_row("Ask which line I’m on", "When you move like a bus or train does, the app asks, to plan your routes from on board")
+    return group("On board", card)
+
 def onspot_main(after=""):
-    body = (mode_group("onspot") + dest_group(True) + route_group() + alerts_group() + theme_group()
+    body = (mode_group("onspot") + dest_group(True) + route_group() + onboard_group() + alerts_group() + theme_group()
             + transport_group() + filtered_group() + refresh_group() + about_group())
     return app("Settings", body, back="onspot/main/loaded", after=after)
 

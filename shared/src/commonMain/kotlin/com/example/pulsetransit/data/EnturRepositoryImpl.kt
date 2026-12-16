@@ -2,6 +2,7 @@ package com.example.pulsetransit.data
 
 import com.example.pulsetransit.data.cache.DepartureCacheDao
 import com.example.pulsetransit.data.cache.TripCacheDao
+import com.example.pulsetransit.data.onboard.PassingCall
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -23,6 +24,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Clock
 
+@Suppress("LargeClass", "TooManyFunctions") // every Entur call and its cache; the queries are in their own files
 class EnturRepositoryImpl(
     private val client: HttpClient,
     private val departureCache: DepartureCacheDao,
@@ -764,6 +766,86 @@ class EnturRepositoryImpl(
             } else {
                 Sourced.cached(cached.take(wanted).map { it.toTripInfo() }, cached.minOf { it.fetchedAt })
             }
+        }
+    }
+
+    override suspend fun getPassingCalls(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Int,
+        startMillis: Long,
+        rangeSeconds: Int,
+    ): List<PassingCall> = client.fetchPassingCalls(lat, lon, radiusMeters, startMillis, rangeSeconds, clientNameHeader, clientNameValue)
+
+    override suspend fun getStopCalls(
+        stopId: String,
+        startMillis: Long,
+        rangeSeconds: Int,
+    ): List<PassingCall> = client.fetchStopCalls(stopId, startMillis, rangeSeconds, clientNameHeader, clientNameValue)
+
+    override suspend fun getTripOptionsOnBoard(
+        fromQuayId: String,
+        atMillis: Long,
+        to: StopPlace,
+        count: Int,
+        options: RouteOptions,
+    ): Sourced<List<TripInfo>> {
+        val now = clock.now().toEpochMilliseconds()
+        // Planned for a moving time, so the key leaves the time out: offline, the last answer for
+        // this stop still serves, minus routes already under way.
+        val routeKey = "ride:$fromQuayId>${to.id}" + options.copy(time = TripTime.Now).cacheKeySuffix
+        val wanted = count.coerceAtLeast(1)
+        val fetched = cachedRouteCount(wanted)
+        val timed = options.copy(time = TripTime.DepartAt(atMillis))
+        val queryStr =
+            """
+            query GetTrip(${'$'}from: String!, ${'$'}to: Location!, $TRIP_OPTION_VARIABLES) {
+              trip(
+                from: { place: ${'$'}from }
+                to: ${'$'}to
+                $TRIP_OPTION_ARGUMENTS
+              ) {
+                tripPatterns {
+                  ...TripPatternFields
+                }
+              }
+            }
+            """.trimIndent() + "\n" + TRIP_PATTERN_FRAGMENT
+        return try {
+            val variables =
+                buildJsonObject {
+                    put("from", fromQuayId)
+                    put("to", to.toTripLocation())
+                    putRouteOptions(timed, fetched, lineIdLookup.lineIds(options.bannedLines))
+                }
+            val response: GraphQLResponse<TripData> =
+                client
+                    .post("https://api.entur.io/journey-planner/v3/graphql") {
+                        header(clientNameHeader, clientNameValue)
+                        contentType(ContentType.Application.Json)
+                        setBody(GraphQLRequest(queryStr, variables))
+                    }.body()
+            // Every route starts at the same stop at about the same time, so the one that
+            // arrives first is the fastest; the preset then re-ranks as anywhere else.
+            val trips =
+                response.data
+                    ?.trip
+                    ?.tripPatterns
+                    .orEmpty()
+                    .map(::parseTripPattern)
+                    .withoutBeatenWalks()
+                    .sortedWith(compareBy(nullsLast()) { it.expectedEndTime })
+                    .rankedBy(options.preference)
+                    .take(fetched)
+            if (trips.isEmpty()) return Sourced(emptyList())
+            tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
+            tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
+            Sourced.live(trips.take(wanted))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.printStackTrace()
+            tripsFromCache(routeKey, now, wanted)
         }
     }
 

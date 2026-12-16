@@ -36,7 +36,7 @@ ICONS = {
     "arrow_forward": False, "arrow_upward": False, "arrow_downward": False, "chevron_left": False,
     "chevron_right": False, "expand_more": False, "expand_less": False, "arrow_drop_down": False,
     "unfold_more": False, "more_vert": False, "add": False, "delete": False, "drag_indicator": False,
-    "check": False, "tune": False, "filter_alt": False, "open_in_new": False, "history": False,
+    "check": False, "logout": False, "tune": False, "filter_alt": False, "open_in_new": False, "history": False,
     "keyboard_arrow_up": False, "keyboard_arrow_down": False, "bookmark_add": False,
     "bookmark_added": True, "edit_location_alt": False, "add_location_alt": False,
     # Places and location

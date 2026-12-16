@@ -7,7 +7,8 @@
 #
 # xcodebuild can stay alive after the tests have finished (seen with some Xcode builds), so the
 # outcome is read from its log rather than its exit code, and it is stopped a minute after the
-# tests are done. The result bundle, with failure screenshots and a recording, is in
+# tests are done: after the run's own summary ("Test Suite 'All tests' passed"), since each test
+# class prints an "Executed N tests" line of its own. The result bundle, with failure screenshots and a recording, is in
 # iosApp/build/UITests.xcresult.
 set -uo pipefail
 
@@ -25,7 +26,7 @@ pid=$!
 
 finished_at=""
 while kill -0 "$pid" 2>/dev/null; do
-    if [ -z "$finished_at" ] && grep -qE "Executed [0-9]+ tests?," "$log"; then
+    if [ -z "$finished_at" ] && grep -qE "Test Suite 'All tests' (passed|failed)" "$log"; then
         finished_at=$SECONDS
     fi
     if [ -n "$finished_at" ] && ((SECONDS - finished_at > 60)); then
@@ -38,9 +39,11 @@ done
 wait "$pid" 2>/dev/null
 
 grep -E "error:|Test Case .*(passed|failed)" "$log"
-summary=$(grep -E "Executed [0-9]+ tests?," "$log" | tail -1)
+# The run's summary is the "Executed" line right after "Test Suite 'All tests'"; without it the
+# tests did not run, or not all of them did.
+summary=$(grep -A1 -E "Test Suite 'All tests' (passed|failed)" "$log" | grep -E "Executed [0-9]+ tests?," | tail -1)
 if [ -z "$summary" ]; then
-    echo "The UI tests did not run. The end of the log:"
+    echo "The UI tests did not run to the end. The end of the log:"
     tail -40 "$log"
     exit 1
 fi
