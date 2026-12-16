@@ -6,8 +6,10 @@ import com.example.pulsetransit.data.journey.JourneyProgress
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
 import com.example.pulsetransit.ui.sensors.CompassReading
 import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.MotionAccess
 import com.example.pulsetransit.ui.sensors.MotionFrameDiff
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensor
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -70,6 +72,19 @@ interface CompassSource {
         longitude: Double,
         onHeading: (trueHeadingDegrees: Double, accuracyDegrees: Double) -> Unit,
     )
+
+    fun stop()
+}
+
+/**
+ * Core Motion's activity in Swift: [start] reports through [onVehicle] whether the device is in a
+ * vehicle ("automotive", not low confidence), first from the last few minutes' history, then on
+ * every change, until [stop]. [access] is the Motion & Fitness authorization.
+ */
+interface MotionActivitySource {
+    fun access(): MotionAccess
+
+    fun start(onVehicle: (Boolean) -> Unit)
 
     fun stop()
 }
@@ -262,6 +277,22 @@ internal class CameraFrameMotionDetector(
             source.start { frame ->
                 if (motion.isMotion(frame, threshold)) trySend(Unit)
             }
+            awaitClose { source.stop() }
+        }
+}
+
+internal class MotionActivitySensor(
+    private val source: MotionActivitySource,
+) : VehicleMotionSensor {
+    override fun access(): MotionAccess = source.access()
+
+    override fun inVehicle(): Flow<Boolean> =
+        callbackFlow {
+            if (source.access() != MotionAccess.GRANTED) {
+                close()
+                return@callbackFlow
+            }
+            source.start { trySend(it) }
             awaitClose { source.stop() }
         }
 }

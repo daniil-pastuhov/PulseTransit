@@ -169,11 +169,38 @@ sealed interface RideQuestion {
     /** Nothing fits; "Other line…" still offers what passed. */
     data object NoneFits : RideQuestion
 
-    /** "Other line…": every trip that left the stops passed lately, newest first. */
+    /**
+     * "Other line…", or the line picker that "On board?" opens ([byHand]): every trip that left the
+     * stops passed lately, newest first. [atStopId] and [atStopName] are the stop the user was last
+     * at, whose trips come first ("Left Oslo S, last 10 min").
+     */
     data class OtherLines(
         val calls: List<RideCandidate>,
         val isLoading: Boolean,
-    ) : RideQuestion
+        val atStopId: String? = null,
+        val atStopName: String? = null,
+        val byHand: Boolean = false,
+    ) : RideQuestion {
+        /** The trips that left the stop the user was at, of the lines matching [query]. */
+        fun leftAtStop(query: String): List<RideCandidate> = if (atStopId == null) emptyList() else calls.filter { it.stopPlaceId == atStopId && matchesLine(it, query) }
+
+        /** The other trips that passed near the user, of the lines matching [query]. */
+        fun nearby(query: String): List<RideCandidate> = calls.filter { (atStopId == null || it.stopPlaceId != atStopId) && matchesLine(it, query) }
+
+        private fun matchesLine(
+            candidate: RideCandidate,
+            query: String,
+        ): Boolean {
+            val wanted = query.trim()
+            return wanted.isEmpty() || candidate.departure.line.startsWith(wanted, ignoreCase = true)
+        }
+    }
+
+    /**
+     * Before the line picker, once: may the app read the platform's motion activity, to notice a
+     * ride sooner (see [com.example.pulsetransit.ui.sensors.VehicleMotionSensor])?
+     */
+    data object AskMotionAccess : RideQuestion
 }
 
 /**

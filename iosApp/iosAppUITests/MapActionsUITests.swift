@@ -51,9 +51,11 @@ final class MapActionsUITests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 15), "the fixture route is on the board")
         banner.tap()
 
-        let map = element("tripDetails.walkMap")
-        XCTAssertTrue(map.waitForExistence(timeout: 30), "the fixture's first walk has a way, shown once its tiles have loaded")
-        XCTAssertEqual(map.label, "Map of the walk to Jernbanetorget")
+        // By its label: on a slow network the next walk's map may load first.
+        let map = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND label == %@", "tripDetails.walkMap", "Map of the walk to Jernbanetorget"))
+            .firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 45), "the fixture's first walk has a way, shown once its tiles have loaded")
         attachScreenshot("map")
 
         let top = map.frame.minY
@@ -62,7 +64,8 @@ final class MapActionsUITests: XCTestCase {
 
         app.swipeDown()
         map.tap()
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the maps app takes over")
+        // Slow on CI's simulators.
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 30), "the maps app takes over")
         app.activate()
     }
 

@@ -278,6 +278,75 @@ class RideTest {
     }
 }
 
+class RideDetectorMotionTest {
+    @Test
+    fun `the platform's word that the device is in a vehicle asks without fixes`() {
+        val detector = RideDetector()
+        assertFalse(detector.shouldAsk(T0))
+        detector.onVehicleMotion(true)
+        assertTrue(detector.isMovingLikeVehicle)
+        assertTrue(detector.shouldAsk(T0))
+        detector.asked()
+        assertFalse(detector.shouldAsk(T0), "once per ride")
+        detector.onVehicleMotion(false)
+        assertFalse(detector.isMovingLikeVehicle)
+    }
+
+    @Test
+    fun `one fast fix is a first sign but not enough to ask`() {
+        val detector = RideDetector()
+        detector.onFix(fix(T0, 0.0).copy(speedMetersPerSecond = 12.0))
+        assertTrue(detector.mayBeInVehicle)
+        assertFalse(detector.shouldAsk(T0))
+    }
+
+    @Test
+    fun `a decline holds with the platform saying vehicle too`() {
+        val detector = RideDetector()
+        detector.onVehicleMotion(true)
+        detector.declined(T0)
+        assertTrue(detector.hasAsked)
+        assertFalse(detector.shouldAsk(T0 + 30 * 60_000L), "not without a walk in between")
+    }
+}
+
+class LinePickerTest {
+    private fun candidate(
+        line: String,
+        stopId: String,
+    ) = RideCandidate(departure(id = "SJ:$line:$stopId", line = line), stopName = stopId, stopPlaceId = stopId)
+
+    private val picker =
+        RideQuestion.OtherLines(
+            calls = listOf(candidate("5", "OsloS"), candidate("L1", "OsloS"), candidate("5", "Toyen"), candidate("54", "Toyen"), candidate("31", "Toyen")),
+            isLoading = false,
+            atStopId = "OsloS",
+            atStopName = "Oslo S",
+            byHand = true,
+        )
+
+    @Test
+    fun `the stop the user was at comes first and the rest is near`() {
+        assertEquals(listOf("5", "L1"), picker.leftAtStop("").map { it.departure.line })
+        assertEquals(listOf("5", "54", "31"), picker.nearby("").map { it.departure.line })
+    }
+
+    @Test
+    fun `a typed line number keeps the lines it starts`() {
+        assertEquals(listOf("5"), picker.leftAtStop("5").map { it.departure.line })
+        assertEquals(listOf("5", "54"), picker.nearby(" 5 ").map { it.departure.line })
+        assertEquals(listOf("L1"), picker.leftAtStop("l").map { it.departure.line })
+        assertEquals(emptyList(), picker.nearby("17"))
+    }
+
+    @Test
+    fun `without a stop everything is near`() {
+        val noStop = picker.copy(atStopId = null, atStopName = null)
+        assertEquals(emptyList(), noStop.leftAtStop(""))
+        assertEquals(5, noStop.nearby("").size)
+    }
+}
+
 class RideByHandTest {
     @Test
     fun `a departure around now can be boarded by hand`() {

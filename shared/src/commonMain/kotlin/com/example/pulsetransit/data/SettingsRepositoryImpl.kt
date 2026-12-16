@@ -38,6 +38,7 @@ class SettingsRepositoryImpl(
         const val SAMPLE_PLACE = "sample_place"
         const val WALKING_PACE = "walking_pace_json"
         const val MAP_ACTION = "map_action"
+        const val MOTION_ACCESS_ASKED = "motion_access_asked"
 
         fun selectedQuays(stopId: String) = "quays_json_$stopId"
     }
@@ -177,6 +178,17 @@ class SettingsRepositoryImpl(
         } catch (_: Exception) {
             WalkingPaceRecord()
         }
+    }
+
+    /** Without a [deviceState]: asked this run only. */
+    private var motionAccessAskedInMemory = false
+
+    // In deviceState: the permission belongs to this device, so a restored phone asks again.
+    override fun isMotionAccessAsked(): Boolean = deviceState?.getBoolean(Keys.MOTION_ACCESS_ASKED, false) ?: motionAccessAskedInMemory
+
+    override fun setMotionAccessAsked() {
+        val store = deviceState
+        if (store == null) motionAccessAskedInMemory = true else store.putBoolean(Keys.MOTION_ACCESS_ASKED, true)
     }
 
     override fun setWalkingPace(record: WalkingPaceRecord) {

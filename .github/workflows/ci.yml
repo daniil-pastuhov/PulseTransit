@@ -316,7 +316,8 @@ jobs:
     # Xcode 27.1 at least: only an app built with the iOS 27.1 SDK fills iPhone Duo's inner display
     # (older SDKs get black borders), and from April 2027 such an app must ship Duo screenshots.
     runs-on: xcode-27
-    timeout-minutes: 30
+    # The UI tests alone take about 25 min on these runners, after the shared simulator tests.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

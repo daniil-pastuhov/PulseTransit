@@ -67,7 +67,12 @@ struct OnSpotView: View {
                         onPick: { viewModel.confirmRide(candidate: $0) },
                         onOtherLines: { viewModel.openOtherLines() },
                         onBack: { viewModel.closeOtherLines() },
-                        onDecline: { viewModel.declineRide() }
+                        onDecline: { viewModel.declineRide() },
+                        onAllowMotion: {
+                            // Either answer goes on to the line picker.
+                            DeviceMotion.shared.requestAccess { viewModel.onMotionAccessAnswered() }
+                        },
+                        onSkipMotion: { viewModel.skipMotionAccess() }
                     )
                     .rideQuestionDetents()
                 }
@@ -975,6 +980,7 @@ private struct NearbyStopSection: View {
                 // "I'm on this one" in a departure's details; not at a sample place.
                 onBoard: state.samplePlace == nil ? { viewModel.startRideFrom(departure: $0) } : nil,
                 header: AnyView(
+                    HStack(spacing: FjordTokens.space2) {
                     StopPicker(
                         selected: stop,
                         approximate: {
@@ -991,6 +997,10 @@ private struct NearbyStopSection: View {
                     // The compass runs only while a stop's distance, and so its direction, is on
                     // screen, and the app is in front.
                     .runningCompass(viewModel)
+                    if state.samplePlace == nil {
+                        OnBoardButton { viewModel.openLinePicker() }
+                    }
+                    }
                 ),
                 // Asks for enough departures to fill the panel, as on the wall board.
                 onRowCapacity: { viewModel.setPanelRowCapacity(stopId: stop.id, rows: Int32($0)) }

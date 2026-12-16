@@ -726,6 +726,17 @@
     <string name="ride_im_on_this">I’m on this one</string>
     <string name="ride_im_on_this_hint">Shows routes from on board, as if you’d picked it when asked.</string>
     <string name="ride_route_description">Get off at %1$s %2$s, arrive %3$s</string>
+    <string name="ride_on_board_button">On board?</string>
+    <string name="ride_on_board_button_description">On board? Pick the line you’re on</string>
+    <string name="ride_picker_body">Pick it to see routes from on board.</string>
+    <string name="ride_line_filter">Line number</string>
+    <string name="ride_picker_left_stop">Left %1$s, last 10 min</string>
+    <string name="ride_picker_nearby">Near you</string>
+    <string name="ride_picker_none_for_line">No line %1$s left near you in the last 10 minutes.</string>
+    <string name="ride_best_fit">Best fit</string>
+    <string name="ride_motion_title">Notice rides sooner</string>
+    <string name="ride_motion_body">Let the app read your motion activity, and it can tell within seconds that you’re on a bus, tram or train, even underground, then ask which line straight away. The motion data stays on this phone.</string>
+    <string name="ride_motion_allow">Allow</string>
     <string name="settings_on_board">On board</string>
     <string name="settings_ride_question">Ask which line I’m on</string>
     <string name="settings_ride_question_sub">When you move like a bus or train does, the app asks, to plan your routes from on board</string>

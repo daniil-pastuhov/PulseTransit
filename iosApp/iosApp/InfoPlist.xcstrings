@@ -75,6 +75,23 @@
           }
         }
       }
+    },
+    "NSMotionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your motion activity lets the board notice within seconds that you're on a bus, tram or train, even underground, and ask which line. It stays on this device."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevegelsesaktiviteten din lar tavlen se i løpet av sekunder at du er på en buss, trikk eller et tog, også under bakken, og spørre hvilken linje. Den blir på denne enheten."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

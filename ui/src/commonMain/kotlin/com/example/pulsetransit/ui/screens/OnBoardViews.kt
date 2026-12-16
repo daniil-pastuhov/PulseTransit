@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,19 +23,25 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,6 +51,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.TripInfo
@@ -91,8 +100,11 @@ private fun rememberNowMillis(): Long {
 }
 
 /**
- * "Which line are you on?" (on-spot mode, see docs/design/on-board.md): the lines that fit, best
- * first, or one asked about alone; "Other line…" lists what left nearby. Dismissing it declines.
+ * "Which line are you on?" (on-spot mode, see docs/design/on-board.md): the lines that fit as rows a
+ * tap rides, the best one marked when it fits clearly; "Other line…" and the line picker that
+ * "On board?" opens list what left nearby, filtered by a typed line number. Before that picker, once,
+ * why the app would read the motion activity ([onAllowMotion] shows the system prompt). Dismissing
+ * the question declines it; dismissing what the user opened declines nothing.
  */
 @Composable
 internal fun RideQuestionSheet(
@@ -101,6 +113,8 @@ internal fun RideQuestionSheet(
     onOtherLines: () -> Unit,
     onBack: () -> Unit,
     onDecline: () -> Unit,
+    onAllowMotion: () -> Unit,
+    onSkipMotion: () -> Unit,
 ) {
     val nowMillis = rememberNowMillis()
     AdaptiveSheet(onDismiss = onDecline) {
@@ -118,35 +132,16 @@ internal fun RideQuestionSheet(
                         modifier = Modifier.fillMaxWidth().padding(vertical = FjordDimens.space5),
                         horizontalArrangement = Arrangement.Center,
                     ) { CircularProgressIndicator(modifier = Modifier.size(32.dp)) }
-                    OtherLineRow(onOtherLines)
+                    QuestionLinks(onOtherLines, onDecline)
                 }
                 is RideQuestion.Candidates -> {
-                    val first = question.candidates.first()
-                    if (question.single) {
-                        QuestionHeader(stringResource(Res.string.ride_question_single_title), stringResource(Res.string.ride_question_single_body))
-                        CandidateRow(first, nowMillis, onClick = { onPick(first) }, showChevron = false)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = FjordDimens.space3),
-                            horizontalArrangement = Arrangement.spacedBy(FjordDimens.space2),
-                        ) {
-                            Button(onClick = { onPick(first) }, modifier = Modifier.weight(1f)) {
-                                Icon(PulseIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(FjordDimens.space2))
-                                Text(stringResource(Res.string.ride_yes))
-                            }
-                            OutlinedButton(onClick = onOtherLines, modifier = Modifier.weight(1f)) {
-                                Text(stringResource(Res.string.ride_another_line))
-                            }
-                        }
-                    } else {
-                        QuestionHeader(stringResource(Res.string.ride_question_title), stringResource(Res.string.ride_question_body))
-                        question.candidates.forEachIndexed { index, candidate ->
-                            if (index > 0) HorizontalDivider()
-                            CandidateRow(candidate, nowMillis, onClick = { onPick(candidate) })
-                        }
-                        HorizontalDivider()
-                        OtherLineRow(onOtherLines)
+                    QuestionHeader(stringResource(Res.string.ride_question_title), stringResource(Res.string.ride_question_body))
+                    question.candidates.take(MAX_CANDIDATE_ROWS).forEachIndexed { index, candidate ->
+                        val best = index == 0 && question.single
+                        if (best) BestFitTag()
+                        CandidateRow(candidate, nowMillis, onClick = { onPick(candidate) }, highlighted = best)
                     }
+                    QuestionLinks(onOtherLines, onDecline)
                 }
                 RideQuestion.NoneFits -> {
                     QuestionHeader(stringResource(Res.string.ride_question_title), stringResource(Res.string.ride_question_body))
@@ -161,42 +156,16 @@ internal fun RideQuestionSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    OtherLineRow(onOtherLines)
+                    QuestionLinks(onOtherLines, onDecline)
                 }
-                is RideQuestion.OtherLines -> {
-                    QuestionHeader(stringResource(Res.string.ride_other_title), stringResource(Res.string.ride_other_body))
-                    when {
-                        question.isLoading ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = FjordDimens.space5),
-                                horizontalArrangement = Arrangement.Center,
-                            ) { CircularProgressIndicator(modifier = Modifier.size(32.dp)) }
-                        question.calls.isEmpty() ->
-                            Text(
-                                stringResource(Res.string.ride_other_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = FjordDimens.space4),
-                            )
-                        else ->
-                            question.calls.forEachIndexed { index, call ->
-                                if (index > 0) HorizontalDivider()
-                                CandidateRow(call, nowMillis, onClick = { onPick(call) }, leadingTime = true)
-                            }
-                    }
-                    TextButton(onClick = onBack, modifier = Modifier.padding(top = FjordDimens.space2)) {
-                        Icon(PulseIcons.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(FjordDimens.space2))
-                        Text(stringResource(Res.string.ride_back))
-                    }
-                }
-            }
-            Box(modifier = Modifier.fillMaxWidth().padding(top = FjordDimens.space2), contentAlignment = Alignment.Center) {
-                TextButton(onClick = onDecline) { Text(stringResource(Res.string.ride_not_on_transport)) }
+                is RideQuestion.OtherLines -> LinePicker(question, nowMillis, onPick, onBack, onDecline)
+                RideQuestion.AskMotionAccess -> MotionAccessQuestion(onAllowMotion, onSkipMotion)
             }
         }
     }
 }
+
+private const val MAX_CANDIDATE_ROWS = 3
 
 @Composable
 private fun QuestionHeader(
@@ -212,14 +181,155 @@ private fun QuestionHeader(
     )
 }
 
+/** "Other line…" and "Not on transport", under the question. */
+@Composable
+private fun QuestionLinks(
+    onOtherLines: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = FjordDimens.space2),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onOtherLines) { Text(stringResource(Res.string.ride_other_line)) }
+        TextButton(onClick = onDecline) {
+            Text(stringResource(Res.string.ride_not_on_transport), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun BestFitTag() {
+    Text(
+        stringResource(Res.string.ride_best_fit),
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier =
+            Modifier
+                .padding(bottom = FjordDimens.space1)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(horizontal = FjordDimens.space2, vertical = 2.dp),
+    )
+}
+
+/**
+ * The lines that left nearby, filtered by a typed line number: first those from the stop the user
+ * was at, then the rest. [RideQuestion.OtherLines.byHand] is the picker "On board?" opens, which has
+ * no question to go back to or decline.
+ */
+@Composable
+private fun LinePicker(
+    picker: RideQuestion.OtherLines,
+    nowMillis: Long,
+    onPick: (RideCandidate) -> Unit,
+    onBack: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    if (picker.byHand) {
+        QuestionHeader(stringResource(Res.string.ride_question_title), stringResource(Res.string.ride_picker_body))
+    } else {
+        QuestionHeader(stringResource(Res.string.ride_other_title), stringResource(Res.string.ride_other_body))
+    }
+    OutlinedTextField(
+        value = query,
+        onValueChange = { query = it.take(MAX_LINE_LENGTH) },
+        label = { Text(stringResource(Res.string.ride_line_filter)) },
+        leadingIcon = { Icon(PulseIcons.Search, contentDescription = null) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth().padding(bottom = FjordDimens.space2),
+    )
+    val atStop = picker.leftAtStop(query)
+    val nearby = picker.nearby(query)
+    when {
+        picker.isLoading ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = FjordDimens.space5),
+                horizontalArrangement = Arrangement.Center,
+            ) { CircularProgressIndicator(modifier = Modifier.size(32.dp)) }
+        atStop.isEmpty() && nearby.isEmpty() ->
+            Text(
+                if (query.isBlank()) stringResource(Res.string.ride_other_empty) else stringResource(Res.string.ride_picker_none_for_line, query.trim()),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = FjordDimens.space4),
+            )
+        else -> {
+            val stopName = picker.atStopName
+            if (atStop.isNotEmpty() && stopName != null) {
+                SectionLabel(stringResource(Res.string.ride_picker_left_stop, stopName))
+                atStop.forEach { CandidateRow(it, nowMillis, onClick = { onPick(it) }, leadingTime = true) }
+            }
+            if (nearby.isNotEmpty()) {
+                if (atStop.isNotEmpty()) SectionLabel(stringResource(Res.string.ride_picker_nearby))
+                nearby.forEach { CandidateRow(it, nowMillis, onClick = { onPick(it) }, leadingTime = true) }
+            }
+        }
+    }
+    if (!picker.byHand) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = FjordDimens.space2),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onBack) {
+                Icon(PulseIcons.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(FjordDimens.space2))
+                Text(stringResource(Res.string.ride_back))
+            }
+            TextButton(onClick = onDecline) {
+                Text(stringResource(Res.string.ride_not_on_transport), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A line number is short ("L1", "FB2", "110"); longer text cannot match one. */
+private const val MAX_LINE_LENGTH = 6
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = FjordDimens.space3, bottom = FjordDimens.space1).semantics { heading() },
+    )
+}
+
+/** Why the app would read the motion activity, before the system asks. */
+@Composable
+private fun MotionAccessQuestion(
+    onAllow: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    Icon(
+        PulseIcons.Sensors,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(bottom = FjordDimens.space2).size(32.dp),
+    )
+    QuestionHeader(stringResource(Res.string.ride_motion_title), stringResource(Res.string.ride_motion_body))
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = FjordDimens.space2),
+        horizontalArrangement = Arrangement.spacedBy(FjordDimens.space2),
+    ) {
+        OutlinedButton(onClick = onSkip, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.not_now)) }
+        Button(onClick = onAllow, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.ride_motion_allow)) }
+    }
+}
+
 /** A line the user may be on: pill, destination, and where and when it left ("Left Jernbanetorget 19:41"). */
 @Composable
 private fun CandidateRow(
     candidate: RideCandidate,
     nowMillis: Long,
     onClick: () -> Unit,
-    showChevron: Boolean = true,
     leadingTime: Boolean = false,
+    highlighted: Boolean = false,
 ) {
     val departure = candidate.departure
     val time = hhmm(departure.expectedTime)
@@ -236,8 +346,9 @@ private fun CandidateRow(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
                 .clip(RoundedCornerShape(FjordDimens.radiusMd))
+                .then(if (highlighted) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier)
                 .clickable(onClick = onClick)
-                .padding(vertical = FjordDimens.space2),
+                .padding(horizontal = if (highlighted) FjordDimens.space2 else 0.dp, vertical = FjordDimens.space2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(FjordDimens.space3),
     ) {
@@ -254,35 +365,22 @@ private fun CandidateRow(
             )
             Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (showChevron) Icon(PulseIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(PulseIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** "On board?" beside the nearest stop's name: the line picker, without waiting to be asked. */
 @Composable
-private fun OtherLineRow(onClick: () -> Unit) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .clip(RoundedCornerShape(FjordDimens.radiusMd))
-                .clickable(onClick = onClick)
-                .padding(vertical = FjordDimens.space2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(FjordDimens.space3),
+internal fun OnBoardButton(onClick: () -> Unit) {
+    val description = stringResource(Res.string.ride_on_board_button_description)
+    FilledTonalButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = FjordDimens.space3),
+        modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = description },
     ) {
-        Box(modifier = Modifier.width(FjordDimens.pillW), contentAlignment = Alignment.Center) {
-            Icon(PulseIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(Res.string.ride_other_line), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-            Text(
-                stringResource(Res.string.ride_other_line_sub),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(PulseIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(PulseIcons.Train, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(FjordDimens.space1))
+        Text(stringResource(Res.string.ride_on_board_button), maxLines = 1)
     }
 }
 

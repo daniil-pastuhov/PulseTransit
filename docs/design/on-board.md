@@ -141,3 +141,22 @@ nearest stop, as now.
 1. The question is a **bottom sheet** (a side sheet on wide screens, as the stop chooser).
 2. Confirming a line does **not** follow the journey; the user taps Follow on a route, as today.
 3. The speed threshold is **4 m/s**; running and cycling are not use cases.
+
+## Sooner and by hand (follow-up)
+
+Testing showed the question came late (first fix, 10 s of fast fixes, then the Entur lookups) and
+that starting a ride by hand was hard to find. So:
+
+- **"On board?"** sits beside the nearest stop's name in on-spot mode and opens the line picker at
+  once: the trips that left the stop the user was at in the last 10 minutes, then those that passed
+  nearby, with a line-number field that keeps the lines starting with what was typed. Closing it
+  declines nothing.
+- **One tap.** The question lists up to three lines, each a tap that rides it; the first is marked
+  "Best fit" when `RideMatcher.isClearFit` holds. "Other line…" and "Not on transport" are links.
+- **Looked up ahead.** One fast fix, or the platform's word, starts the candidate lookup; the
+  question reuses it for 30 s, so it opens with the lines.
+- **Motion activity.** Activity Recognition (Android) and Core Motion (iOS) tell "in a vehicle" from
+  the accelerometer within seconds, also underground, where there are no fixes. The first "On board?"
+  where the platform could still grant it explains why first ("Notice rides sooner", Allow / Not
+  now) and then shows the system prompt; either way the picker follows, and it is never explained
+  again on that device. The question is still asked once per ride and the decline rule is unchanged.

@@ -47,8 +47,31 @@ final class OnBoardUITests: XCTestCase {
         XCTAssertTrue(element("ride.gotOff").waitForExistence(timeout: 5), "the ride is back")
     }
 
+    /// "On board?" opens the line picker at once (no motion explanation: the UI tests have no motion
+    /// activity); a typed line number finds the metro that just left, and a tap rides it.
+    func testOnBoardButtonPicksALine() {
+        launch()
+        XCTAssertTrue(app.staticTexts["Destination 1"].firstMatch.waitForExistence(timeout: 20), "at the fixture stop")
+        let onBoard = element("ride.onBoard")
+        XCTAssertTrue(onBoard.waitForExistence(timeout: 5), "beside the stop's name")
+        onBoard.tap()
+
+        let filter = element("ride.lineFilter")
+        XCTAssertTrue(filter.waitForExistence(timeout: 5), "the picker opens at once")
+        XCTAssertFalse(element("ride.back").exists, "nothing to go back to")
+        XCTAssertTrue(element("ride.candidate").waitForExistence(timeout: 10), "what left nearby")
+        filter.tap()
+        filter.typeText("L1")
+        let line = app.descendants(matching: .any).matching(identifier: "ride.candidate").firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertTrue(line.label.hasPrefix("L1"), "the typed line: \(line.label)")
+        attachScreenshot("picker")
+        line.tap()
+        XCTAssertTrue(element("ride.gotOff").waitForExistence(timeout: 10), "riding L1")
+    }
+
     /// Moving like a vehicle after being at Oslo S asks which line; the one that just left fits
-    /// alone, "Another line" lists what left nearby, and "Yes" rides it.
+    /// best, "Other line…" lists what left nearby, and a tap on the best fit rides it.
     @available(iOS 16.4, *)
     func testMovingFastAsksWhichLine() {
         launch()
@@ -66,17 +89,19 @@ final class OnBoardUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 2)
         }
         XCTAssertTrue(question.waitForExistence(timeout: 10), "moving like a vehicle asks")
-        XCTAssertTrue(element("ride.yes").waitForExistence(timeout: 10), "the line that left Oslo S fits alone")
+        let best = element("ride.candidate")
+        XCTAssertTrue(best.waitForExistence(timeout: 10), "the line that left Oslo S fits")
+        XCTAssertTrue(app.staticTexts["Best fit"].exists, "and fits clearly")
         attachScreenshot("question")
 
-        element("ride.anotherLine").tap()
+        element("ride.otherLine").tap()
         XCTAssertTrue(element("ride.back").waitForExistence(timeout: 10))
         XCTAssertTrue(element("ride.candidate").waitForExistence(timeout: 10), "what left nearby")
         attachScreenshot("otherLines")
         element("ride.back").tap()
 
-        XCTAssertTrue(element("ride.yes").waitForExistence(timeout: 5))
-        element("ride.yes").tap()
+        XCTAssertTrue(app.staticTexts["Best fit"].waitForExistence(timeout: 5))
+        element("ride.candidate").tap()
         XCTAssertTrue(element("ride.gotOff").waitForExistence(timeout: 10), "riding L1")
         attachScreenshot("riding")
     }

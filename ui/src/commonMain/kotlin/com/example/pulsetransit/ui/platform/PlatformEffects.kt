@@ -91,7 +91,13 @@ expect fun WalkMapView(
 expect fun rememberOpenAppSettings(): () -> Unit
 
 /** The permissions the app explains before the system prompt asks for them. */
-enum class AppPermission { LOCATION, CAMERA }
+enum class AppPermission {
+    LOCATION,
+    CAMERA,
+
+    /** The motion activity: physical activity on Android, Motion & Fitness on iOS. */
+    ACTIVITY,
+}
 
 /** Whether [permission] is granted, read again whenever the app comes back to the front. */
 @Composable

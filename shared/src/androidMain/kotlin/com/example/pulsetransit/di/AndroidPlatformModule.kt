@@ -21,6 +21,8 @@ import com.example.pulsetransit.ui.sensors.CompassSensor
 import com.example.pulsetransit.ui.sensors.CompassSensorImpl
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import com.example.pulsetransit.ui.sensors.SystemSensorManagerImpl
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensor
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensorImpl
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.russhwolf.settings.Settings
@@ -46,6 +48,7 @@ val androidPlatformModule =
             CameraMotionDetectorImpl(context = androidContext(), settingsRepository = get())
         }
         single<CompassSensor> { CompassSensorImpl(context = androidContext()) }
+        single<VehicleMotionSensor> { VehicleMotionSensorImpl(context = androidContext()) }
     }
 
 /**

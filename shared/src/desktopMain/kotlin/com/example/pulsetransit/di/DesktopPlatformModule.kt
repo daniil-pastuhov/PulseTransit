@@ -20,7 +20,9 @@ import com.example.pulsetransit.platform.NoLightSensor
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
 import com.example.pulsetransit.ui.sensors.CompassSensor
 import com.example.pulsetransit.ui.sensors.NoCompassSensor
+import com.example.pulsetransit.ui.sensors.NoVehicleMotionSensor
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensor
 import com.russhwolf.settings.PreferencesSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -45,6 +47,7 @@ val desktopPlatformModule =
         single<SystemSensorManager> { NoLightSensor() }
         single<CameraMotionDetector> { NoCameraMotion() }
         single<CompassSensor> { NoCompassSensor }
+        single<VehicleMotionSensor> { NoVehicleMotionSensor }
         single { NoJourneyAlerts() }
         single<JourneyNotifier> { get<NoJourneyAlerts>() }
         single<JourneyPermissions> { get<NoJourneyAlerts>() }

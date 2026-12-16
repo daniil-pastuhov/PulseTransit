@@ -53,6 +53,14 @@ interface SettingsRepository {
 
     fun setRideQuestionEnabled(enabled: Boolean)
 
+    /**
+     * Whether the app has explained, once, why it would read the motion activity ("On board?" in
+     * on-spot mode). Kept on this device: a new phone asks again.
+     */
+    fun isMotionAccessAsked(): Boolean
+
+    fun setMotionAccessAsked()
+
     /** How routes to the destinations are ranked. */
     fun getRoutePreference(): RoutePreference
 

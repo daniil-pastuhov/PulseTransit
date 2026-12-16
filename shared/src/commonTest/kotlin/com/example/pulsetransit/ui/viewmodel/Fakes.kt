@@ -34,7 +34,9 @@ import com.example.pulsetransit.platform.LocationResult
 import com.example.pulsetransit.ui.sensors.CameraMotionDetector
 import com.example.pulsetransit.ui.sensors.CompassReading
 import com.example.pulsetransit.ui.sensors.CompassSensor
+import com.example.pulsetransit.ui.sensors.MotionAccess
 import com.example.pulsetransit.ui.sensors.SystemSensorManager
+import com.example.pulsetransit.ui.sensors.VehicleMotionSensor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -422,6 +424,14 @@ class FakeSettingsRepository : SettingsRepository {
         pace = record
     }
 
+    var motionAsked = false
+
+    override fun isMotionAccessAsked() = motionAsked
+
+    override fun setMotionAccessAsked() {
+        motionAsked = true
+    }
+
     var rideQuestion = true
 
     override fun isRideQuestionEnabled() = rideQuestion
@@ -741,4 +751,18 @@ class FakeLocationProvider : LocationProvider {
                 updateDistances += minDistanceMeters
                 activeCollectors++
             }.onCompletion { activeCollectors-- }
+}
+
+/** The platform's motion activity: [access] as set, and [updates] emitted while collected. */
+class FakeVehicleMotionSensor : VehicleMotionSensor {
+    var access = MotionAccess.UNAVAILABLE
+    val updates = MutableSharedFlow<Boolean>(extraBufferCapacity = 8)
+
+    /** How many collectors are listening now. */
+    var listening = 0
+        private set
+
+    override fun access() = access
+
+    override fun inVehicle(): Flow<Boolean> = updates.onStart { listening++ }.onCompletion { listening-- }
 }
