@@ -278,6 +278,25 @@ class RideTest {
     }
 }
 
+class RideByHandTest {
+    @Test
+    fun `a departure around now can be boarded by hand`() {
+        assertTrue(Ride.canBoardByHand(departure(), T0 + 4 * 60_000))
+        assertFalse(Ride.canBoardByHand(departure(), T0 + 6 * 60_000))
+        assertFalse(Ride.canBoardByHand(departure().copy(isCancelled = true), T0))
+        assertFalse(Ride.canBoardByHand(departure().copy(serviceJourneyId = null), T0))
+    }
+
+    @Test
+    fun `get-off stops are tagged from the next stop on`() {
+        val ride = Ride("SJ:1", "2027-01-15", "5", "metro", "Vestli", northStops())
+        val off = { name: String -> OnBoardRoute(name, isoUtc(T0), staysOn = false, after = emptyList()) }
+        val tags = ride.getOffStops(1, listOf("Home" to off("S3"), "Work" to off("S3"), "Gym" to off("S0"), "None" to null))
+        assertEquals(mapOf(3 to listOf("Home", "Work")), tags)
+        assertEquals(emptyMap(), ride.getOffStops(null, listOf("Home" to off("S3"))))
+    }
+}
+
 class OnBoardRouteTest {
     private val ride = Ride("SJ:1", "2027-01-15", "5", "metro", "Vestli", northStops())
 

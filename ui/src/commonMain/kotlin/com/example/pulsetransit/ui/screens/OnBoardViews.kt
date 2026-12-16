@@ -560,18 +560,3 @@ internal fun OnBoardTripRow(
         }
     }
 }
-
-/** Which destinations' best route gets off at each of [ride]'s stops: index to names. */
-internal fun getOffStops(
-    ride: Ride,
-    nextIndex: Int?,
-    routes: List<Pair<String, OnBoardRoute?>>,
-): Map<Int, List<String>> {
-    val from = nextIndex ?: return emptyMap()
-    return routes
-        .mapNotNull { (name, route) ->
-            route ?: return@mapNotNull null
-            val index = (from until ride.stops.size).firstOrNull { ride.stops[it].name == route.getOffName } ?: return@mapNotNull null
-            index to name
-        }.groupBy({ it.first }, { it.second })
-}

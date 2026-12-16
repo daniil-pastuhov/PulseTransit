@@ -7,6 +7,7 @@ import com.example.pulsetransit.data.TripLeg
 import com.example.pulsetransit.data.isTransit
 import com.example.pulsetransit.data.parseIsoToMillis
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /**
  * The trip the user said they are on (on-spot mode only): the board plans routes from it and shows
@@ -60,8 +61,44 @@ data class Ride(
         return copy(stops = fresh, fromIndex = if (index >= 0) index else fromIndex.coerceAtMost(fresh.lastIndex))
     }
 
+    /**
+     * Which destinations' routes get off at each of this ride's stops from [nextIndex] on: stop
+     * index to destination names, in the order of [routes] (each a destination's name and its best
+     * route from on board, if any).
+     */
+    fun getOffStops(
+        nextIndex: Int?,
+        routes: List<Pair<String, OnBoardRoute?>>,
+    ): Map<Int, List<String>> {
+        val from = nextIndex ?: return emptyMap()
+        return routes
+            .mapNotNull { (name, route) ->
+                val index = route?.let { (from until stops.size).firstOrNull { stops[it].name == route.getOffName } }
+                index?.let { it to name }
+            }.groupBy({ it.first }, { it.second })
+    }
+
     companion object {
         const val PLAN_AHEAD_MILLIS = 60_000L
+
+        /** How far either side of now a departure can be for "I'm on this one". */
+        const val BOARD_BY_HAND_WINDOW_MILLIS = 5 * 60_000L
+
+        /**
+         * Whether the user can say they are on [departure] at [nowMillis] ("I'm on this one"): it
+         * runs, can be followed, and leaves around now, since nobody is on a bus that left an hour
+         * ago or leaves in one.
+         */
+        fun canBoardByHand(
+            departure: Departure,
+            nowMillis: Long,
+        ): Boolean {
+            val leavesAt = parseIsoToMillis(departure.expectedTime) ?: return false
+            return !departure.isCancelled &&
+                departure.serviceJourneyId != null &&
+                departure.serviceDate != null &&
+                abs(leavesAt - nowMillis) <= BOARD_BY_HAND_WINDOW_MILLIS
+        }
 
         /**
          * A ride on [departure]'s trip. [boardedStopPlaceId] is where the user got on when known; else

@@ -1104,11 +1104,10 @@ private fun NearbyStopSection(
 ) {
     val ride = uiState.ride
     if (ride != null) {
-        val routes = uiState.routeDestinations.map { it.name to uiState.fastestTrips[it.id]?.firstOrNull()?.let(uiState::onBoardRoute) }
         RidePanel(
             ride = ride,
             nextIndex = uiState.rideNextStopIndex,
-            getOffFor = getOffStops(ride, uiState.rideNextStopIndex, routes),
+            getOffFor = uiState.rideGetOffs,
             isLive = uiState.isOnline,
             onGotOff = viewModel::endRide,
             modifier = modifier,

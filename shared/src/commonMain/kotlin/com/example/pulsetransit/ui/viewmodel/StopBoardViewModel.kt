@@ -360,6 +360,14 @@ class StopBoardViewModel(
             return OnBoardRoute.of(trip, ride, rideNextStopIndex ?: return null)
         }
 
+        /** While riding: which destinations' best route gets off at each stop, index to names. */
+        val rideGetOffs: Map<Int, List<String>>
+            get() {
+                val ride = ride ?: return emptyMap()
+                val routes = routeDestinations.map { it.name to fastestTrips[it.id]?.firstOrNull()?.let(::onBoardRoute) }
+                return ride.getOffStops(rideNextStopIndex, routes)
+            }
+
         /**
          * Every destination routes are shown for: the temporary one first, then the saved ones
          * inside their schedule. A temporary destination has no schedule.
@@ -2132,6 +2140,7 @@ class StopBoardViewModel(
 
     /** "Not on transport", or the sheet dismissed: not asked again until the user has walked. */
     fun declineRide() {
+        if (_uiState.value.rideQuestion == null) return
         rideQuestionJob?.cancel()
         rideDetector.declined(clock.now().toEpochMilliseconds())
         candidatesQuestion = null
