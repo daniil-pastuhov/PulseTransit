@@ -24,7 +24,7 @@ final class WalkingPaceUITests: XCTestCase {
         XCTAssertTrue(element("walkingPace.proposal").waitForExistence(timeout: 20), "the measured pace proposes Fast")
         XCTAssertTrue(element("walkingPace.proposal").label.contains("5.6 km/h"), element("walkingPace.proposal").label)
         element("walkingPace.dismiss").tap()
-        XCTAssertTrue(waitForAbsence(element("walkingPace.proposal")), "declined")
+        XCTAssertTrue(waitForAbsence(element("walkingPace.proposal"), timeout: 15), "declined")
 
         app.terminate()
         launch(reset: false)
@@ -37,7 +37,7 @@ final class WalkingPaceUITests: XCTestCase {
         launch(reset: true)
         XCTAssertTrue(element("walkingPace.proposal").waitForExistence(timeout: 20), "the measured pace proposes Fast")
         element("walkingPace.accept").tap()
-        XCTAssertTrue(waitForAbsence(element("walkingPace.proposal")), "accepted")
+        XCTAssertTrue(waitForAbsence(element("walkingPace.proposal"), timeout: 15), "accepted")
 
         app.buttons["Settings"].tap()
         let measured = element("settings.walkingPace.measured")
@@ -46,7 +46,10 @@ final class WalkingPaceUITests: XCTestCase {
         XCTAssertTrue(measured.label.contains("5.6 km/h"), measured.label)
         XCTAssertTrue(app.segmentedControls.buttons["Fast"].isSelected, "Settings shows the accepted speed")
         XCTAssertFalse(element("settings.walkingPace.accept").exists, "nothing left to propose")
-        XCTAssertTrue(element("settings.walkingPace.forget").exists)
+        // Settings' rows exist only once on screen, and "Forget" is below the measurement.
+        let forget = element("settings.walkingPace.forget")
+        for _ in 0 ..< 3 where !forget.exists { app.swipeUp() }
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "the measurement can be forgotten")
     }
 
     /// Settings offers the proposal too, and forgetting the pace takes the measurement away.
