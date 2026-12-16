@@ -422,6 +422,14 @@ class FakeSettingsRepository : SettingsRepository {
         pace = record
     }
 
+    var rideQuestion = true
+
+    override fun isRideQuestionEnabled() = rideQuestion
+
+    override fun setRideQuestionEnabled(enabled: Boolean) {
+        rideQuestion = enabled
+    }
+
     override fun getRoutePreference() = preference
 
     override fun setRoutePreference(preference: RoutePreference) {

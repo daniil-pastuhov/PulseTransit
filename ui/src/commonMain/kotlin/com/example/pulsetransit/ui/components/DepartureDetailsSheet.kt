@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,7 +69,9 @@ import com.example.pulsetransit.theme.type
 import com.example.pulsetransit.ui.resources.*
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** How long the details stay open untouched: a wall display left showing them would never return to the board. */
 internal val AUTO_CLOSE_AFTER = 2.minutes
@@ -98,6 +101,8 @@ fun DepartureDetailsSheet(
     onFilterOut: (String) -> Unit,
     loadJourney: suspend (Departure) -> List<JourneyStop>,
     onDismiss: () -> Unit,
+    /** On-spot: starts a ride on the selected departure ("I'm on this one"); null hides the button. */
+    onBoard: ((Departure) -> Unit)? = null,
 ) {
     val first = departures.firstOrNull() ?: return
     // Kept by trip rather than position, so a refresh that drops the departures already gone
@@ -161,6 +166,24 @@ fun DepartureDetailsSheet(
                 }
             }
             Spacer(modifier = Modifier.height(FjordDimens.space4))
+            if (onBoard != null && canBeOnBoard(selected, nowMillis)) {
+                FilledTonalButton(
+                    onClick = {
+                        onBoard(selected)
+                        onDismiss()
+                    },
+                ) {
+                    Icon(transportIcon(selected.transportMode), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(FjordDimens.space2))
+                    Text(stringResource(Res.string.ride_im_on_this))
+                }
+                Text(
+                    stringResource(Res.string.ride_im_on_this_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = FjordDimens.space1, bottom = FjordDimens.space3),
+                )
+            }
             // Hiding acts at once: the sheet closes and the board offers Undo.
             OutlinedButton(
                 onClick = {
@@ -244,6 +267,21 @@ private fun DetailsHeader(
 }
 
 private val HEADER_TIME_SIZE = 32.sp
+
+/** How far either side of now a departure can be for "I'm on this one". */
+private const val ON_BOARD_WINDOW_MILLIS = 5 * 60_000L
+
+/**
+ * Whether the user can be on [departure] at [nowMillis]: it runs and leaves around now, since nobody
+ * is on a bus that left an hour ago or leaves in one.
+ */
+private fun canBeOnBoard(
+    departure: Departure,
+    nowMillis: Long,
+): Boolean {
+    val leavesAt = Instant.parseOrNull(departure.expectedTime)?.toEpochMilliseconds() ?: return false
+    return !departure.isCancelled && departure.serviceJourneyId != null && abs(leavesAt - nowMillis) <= ON_BOARD_WINDOW_MILLIS
+}
 
 /** "Live", on the success colours: the time comes from the vehicle, not the timetable. */
 @Composable

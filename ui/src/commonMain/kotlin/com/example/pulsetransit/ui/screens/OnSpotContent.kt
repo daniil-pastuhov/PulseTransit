@@ -153,6 +153,15 @@ fun OnSpotContent(
     modifier: Modifier = Modifier,
 ) {
     val onRetryLocation = rememberLocationAccess(onGranted = viewModel::retryLocation)
+    uiState.rideQuestion?.let { question ->
+        RideQuestionSheet(
+            question = question,
+            onPick = viewModel::confirmRide,
+            onOtherLines = viewModel::openOtherLines,
+            onBack = viewModel::closeOtherLines,
+            onDecline = viewModel::declineRide,
+        )
+    }
 
     val location = uiState.location
     when {
@@ -382,14 +391,19 @@ private fun OnSpotSplitBoard(
                     if (folded) {
                         val shown = uiState.favorites.firstOrNull()
                         val distance = uiState.nearbyStops.firstOrNull { it.stop.id == shown?.id }?.shownDistanceMeters
+                        val ride = uiState.ride
                         FoldedSection(
-                            // Says what it hides: "Show departures · Oslo S · 83 m".
+                            // Says what it hides: "Show departures · Oslo S · 83 m", or the ride.
                             label =
-                                listOfNotNull(
-                                    stringResource(Res.string.on_spot_show_departures),
-                                    shown?.name,
-                                    distance?.let { distanceText(it) },
-                                ).joinToString(" · "),
+                                if (ride != null) {
+                                    listOf(stringResource(Res.string.ride_on_board), ride.line, ride.destination).joinToString(" · ")
+                                } else {
+                                    listOfNotNull(
+                                        stringResource(Res.string.on_spot_show_departures),
+                                        shown?.name,
+                                        distance?.let { distanceText(it) },
+                                    ).joinToString(" · ")
+                                },
                             icon = PulseIcons.DirectionsBus,
                             expandLabel = stringResource(Res.string.on_spot_show_departures),
                             edge = if (isLandscape) FoldedEdge.END else FoldedEdge.BOTTOM,
@@ -657,7 +671,8 @@ private fun RoutesSection(
                     .wrapContentHeight(Alignment.Top)
                     .onSizeChanged { onContentHeight(with(density) { it.height.toDp().value }) },
         ) {
-            if ((uiState.location as? OnSpotLocation.Located)?.accuracy == LocationAccuracy.APPROXIMATE) {
+            uiState.ride?.let { ride -> RideRoutesLabel(ride, modifier = Modifier.padding(bottom = FjordDimens.space2)) }
+            if (uiState.ride == null && (uiState.location as? OnSpotLocation.Located)?.accuracy == LocationAccuracy.APPROXIMATE) {
                 // Distances and walks come from a rough fix until a precise one replaces it (T4).
                 ApproximateTag(modifier = Modifier.padding(bottom = FjordDimens.space2))
             }
@@ -673,6 +688,7 @@ private fun RoutesSection(
                         isOnline = uiState.isOnline,
                         onTripClick = { detailsTrip = destination.id to it },
                         onOpenAll = { viewModel.openDestinationTrips(destination.id) },
+                        onBoardRoute = if (uiState.ride != null) uiState::onBoardRoute else null,
                         actions =
                             if (destination.id == uiState.temporaryDestination?.id) {
                                 {
@@ -928,6 +944,8 @@ private fun DestinationRoutesCard(
     isOnline: Boolean,
     onTripClick: (TripInfo) -> Unit,
     onOpenAll: () -> Unit,
+    /** While riding: each route read from on board, shown as "Off at …" instead. */
+    onBoardRoute: ((TripInfo) -> com.example.pulsetransit.data.onboard.OnBoardRoute?)? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
     Box(
@@ -995,7 +1013,12 @@ private fun DestinationRoutesCard(
                                             color = PulseTheme.colors.onRoute.copy(alpha = 0.15f),
                                         )
                                     }
-                                    TripOptionRow(trip = trip, isFirst = index == 0, onClick = { onTripClick(trip) })
+                                    val fromBoard = onBoardRoute?.invoke(trip)
+                                    if (fromBoard != null) {
+                                        OnBoardTripRow(trip = trip, route = fromBoard, isFirst = index == 0, onClick = { onTripClick(trip) })
+                                    } else {
+                                        TripOptionRow(trip = trip, isFirst = index == 0, onClick = { onTripClick(trip) })
+                                    }
                                 }
                             }
                         }
@@ -1079,6 +1102,19 @@ private fun NearbyStopSection(
     viewModel: StopBoardViewModel,
     modifier: Modifier,
 ) {
+    val ride = uiState.ride
+    if (ride != null) {
+        val routes = uiState.routeDestinations.map { it.name to uiState.fastestTrips[it.id]?.firstOrNull()?.let(uiState::onBoardRoute) }
+        RidePanel(
+            ride = ride,
+            nextIndex = uiState.rideNextStopIndex,
+            getOffFor = getOffStops(ride, uiState.rideNextStopIndex, routes),
+            isLive = uiState.isOnline,
+            onGotOff = viewModel::endRide,
+            modifier = modifier,
+        )
+        return
+    }
     val stop = uiState.favorites.firstOrNull()
     if (stop == null) {
         Box(
@@ -1123,6 +1159,7 @@ private fun NearbyStopSection(
         onSearchFurtherAhead = { viewModel.searchFurtherAhead(stop.id) },
         onLoadMore = { viewModel.loadMoreDepartures(stop.id) },
         loadJourney = { departure -> viewModel.journeyStopsAhead(departure, stop.id) },
+        onBoard = if (uiState.samplePlace == null) viewModel::startRideFrom else null,
         // Asks for enough departures to fill the panel, as on the wall board.
         onRowCapacity = { rows -> viewModel.setPanelRowCapacity(stop.id, rows) },
         modifier = modifier,

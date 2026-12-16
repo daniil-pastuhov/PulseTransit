@@ -1,5 +1,8 @@
 package com.example.pulsetransit.data
 
+import com.example.pulsetransit.data.onboard.PassingCall
+
+@Suppress("TooManyFunctions") // one per Entur question the app asks
 interface EnturRepository {
     suspend fun searchStopPlaces(query: String): List<StopPlace>
 
@@ -84,6 +87,39 @@ interface EnturRepository {
         count: Int,
         options: RouteOptions = RouteOptions(),
     ): Sourced<List<TripInfo>>
+
+    /**
+     * Trips that called, or are about to call, at quays within [radiusMeters] of a point, from
+     * [startMillis] for [rangeSeconds]: the trips that may be carrying a user moving there (on-spot
+     * mode's "Which line are you on?"). Not cached; empty on any failure.
+     */
+    suspend fun getPassingCalls(
+        lat: Double,
+        lon: Double,
+        radiusMeters: Int,
+        startMillis: Long,
+        rangeSeconds: Int,
+    ): List<PassingCall> = emptyList()
+
+    /** As [getPassingCalls], for one stop place: what left the stop the user was at. */
+    suspend fun getStopCalls(
+        stopId: String,
+        startMillis: Long,
+        rangeSeconds: Int,
+    ): List<PassingCall> = emptyList()
+
+    /**
+     * Routes to [to] from on board a vehicle: planned from [fromQuayId], the ride's next stop, at
+     * [atMillis], just before the vehicle gets there, so staying on is one of them. Best first by
+     * arrival (then [options]' preference). Cached per quay and destination like [getTripOptions].
+     */
+    suspend fun getTripOptionsOnBoard(
+        fromQuayId: String,
+        atMillis: Long,
+        to: StopPlace,
+        count: Int,
+        options: RouteOptions = RouteOptions(),
+    ): Sourced<List<TripInfo>> = Sourced(emptyList())
 
     companion object {
         /** Entur's own default for `estimatedCalls`. */

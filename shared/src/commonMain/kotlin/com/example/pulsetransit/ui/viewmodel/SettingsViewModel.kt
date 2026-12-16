@@ -132,6 +132,8 @@ class SettingsViewModel(
         val showMessages: Boolean = true,
         val showCancelledLines: Boolean = false,
         val showWeather: Boolean = true,
+        /** On-spot: ask which line the user is on when they move like a vehicle. */
+        val rideQuestionEnabled: Boolean = true,
         val holidayIcon: Boolean = false,
         /** False where the platform has no app icon to swap: the switch is not shown. */
         val holidayIconOffered: Boolean = holidayIconDefault != null,
@@ -236,6 +238,7 @@ class SettingsViewModel(
                 showMessages = settingsRepository.isShowMessages(),
                 showCancelledLines = settingsRepository.isShowCancelledLines(),
                 showWeather = settingsRepository.isShowWeather(),
+                rideQuestionEnabled = settingsRepository.isRideQuestionEnabled(),
                 holidayIcon = settingsRepository.isHolidayIcon(),
                 autoThemeDarkLux = settingsRepository.getAutoThemeDarkLux(),
                 autoThemeLightLux = settingsRepository.getAutoThemeLightLux(),
@@ -431,6 +434,11 @@ class SettingsViewModel(
     fun updateCameraSensitivity(sensitivity: CameraSensitivity) {
         settingsRepository.setCameraSensitivity(sensitivity)
         _uiState.update { it.copy(cameraSensitivity = sensitivity) }
+    }
+
+    fun updateRideQuestionEnabled(enabled: Boolean) {
+        settingsRepository.setRideQuestionEnabled(enabled)
+        _uiState.update { it.copy(rideQuestionEnabled = enabled) }
     }
 
     fun updateShowWeather(show: Boolean) {
