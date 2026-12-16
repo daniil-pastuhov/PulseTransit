@@ -1,0 +1,4 @@
+• On the move? In on-spot mode the app now notices when you're riding and asks which line you're on.
+• While riding, see the stops ahead and get routes planned from your next stop, so you know whether to stay on or where to get off.
+• Tap "I'm on this one" in a departure's details to start a ride yourself, and "I got off" when you're done.
+• Turn the question off in Settings > On board.
