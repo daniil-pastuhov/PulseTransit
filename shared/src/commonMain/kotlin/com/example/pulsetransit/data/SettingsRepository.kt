@@ -48,6 +48,11 @@ interface SettingsRepository {
 
     fun setOnSpotSplit(split: Float)
 
+    /** On-spot mode: whether to ask "Which line are you on?" when the device moves like a vehicle. On by default. */
+    fun isRideQuestionEnabled(): Boolean
+
+    fun setRideQuestionEnabled(enabled: Boolean)
+
     /** How routes to the destinations are ranked. */
     fun getRoutePreference(): RoutePreference
 

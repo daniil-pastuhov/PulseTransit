@@ -26,6 +26,8 @@ struct StopPanel: View {
     let onLoadMore: () -> Void
     /// The stops a departure's trip has ahead of it, for its details; empty when unavailable.
     let loadJourney: (Departure) async -> [JourneyStop]
+    /// On-spot: "I'm on this one" in a departure's details starts a ride on it; nil hides it.
+    var onBoard: ((Departure) -> Void)?
     /// Replaces the stop's name and directions, as on-spot mode does with its stop picker.
     var header: AnyView?
     /// Told how many rows the list shows without scrolling, so the stop asks for enough to fill it.
@@ -123,7 +125,8 @@ struct StopPanel: View {
                     showDelays: showDelays,
                     showMessages: showMessages,
                     onFilterOut: onFilterOut,
-                    loadJourney: loadJourney
+                    loadJourney: loadJourney,
+                    onBoard: onBoard
                 )
             }
         }

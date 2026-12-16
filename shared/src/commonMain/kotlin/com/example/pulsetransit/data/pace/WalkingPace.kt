@@ -131,6 +131,9 @@ class WalkingBoutDetector {
         return bout
     }
 
+    /** The bout under way, if it already counts; it goes on until [add] or [finish] ends it. */
+    fun ongoing(): WalkingBout? = evaluate()
+
     /** Forgets everything, the bout under way included. */
     fun reset() {
         fixes.clear()

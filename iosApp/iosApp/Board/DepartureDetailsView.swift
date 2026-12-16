@@ -12,6 +12,8 @@ struct DepartureDetailsView: View {
     let showMessages: Bool
     let onFilterOut: (String) -> Void
     let loadJourney: (Departure) async -> [JourneyStop]
+    /// On-spot: starts a ride on the selected departure ("I'm on this one"); nil hides the button.
+    var onBoard: ((Departure) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     /// Kept by trip rather than position, so a refresh that drops the departures already gone
@@ -82,6 +84,21 @@ struct DepartureDetailsView: View {
                                 departuresColumn(selected: selected, nowMillis: nowMillis)
                                 route
                             }
+                        }
+                    }
+                    if let onBoard, Ride.companion.canBoardByHand(departure: selected, nowMillis: nowMillis) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Button {
+                                onBoard(selected)
+                                dismiss()
+                            } label: {
+                                Label(L("ride_im_on_this"), systemImage: Palette.transportSymbol(selected.transportMode))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("departureDetails.onBoard")
+                            Text(L("ride_im_on_this_hint"))
+                                .font(.pulse(.footnote))
+                                .foregroundColor(Palette.textSecondary)
                         }
                     }
                     // Hiding acts at once: the sheet closes and the board offers Undo.
