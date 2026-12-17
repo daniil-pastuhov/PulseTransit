@@ -1,0 +1,4 @@
+• På farten? I «Der du er»-modus merker appen nå når du reiser, og spør hvilken linje du er på.
+• Underveis ser du stoppene som kommer, og får ruter planlagt fra neste stopp, så du vet om du skal bli sittende eller hvor du skal gå av.
+• Trykk «Jeg er på denne» i detaljene til en avgang for å starte en tur selv, og «Jeg gikk av» når du er fremme.
+• Slå av spørsmålet i Innstillinger > Om bord.
