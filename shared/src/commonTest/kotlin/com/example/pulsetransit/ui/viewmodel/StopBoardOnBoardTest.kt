@@ -32,6 +32,22 @@ class StopBoardOnBoardTest : BoardTestBase() {
     }
 
     @Test
+    fun `an old cached first fix places the board like any other`() =
+        boardTest {
+            settings.mode = AppMode.ON_SPOT
+            val clock = virtualClock()
+            val vm = viewModel(clock)
+            vm.startLocationTracking()
+            runCurrent()
+
+            // CoreLocation starts with the last fix it has, which may be from well before the app opened.
+            val old = here.copy(timeMillis = clock.now().toEpochMilliseconds() - 10 * 60_000L)
+            check(location.updates.getValue(LocationAccuracy.PRECISE).tryEmit(old))
+            runCurrent()
+            assertIs<OnSpotLocation.Located>(vm.uiState.value.location)
+        }
+
+    @Test
     fun `on board explains the motion activity once where the platform could still grant it`() =
         boardTest {
             motion.access = MotionAccess.NOT_ASKED
