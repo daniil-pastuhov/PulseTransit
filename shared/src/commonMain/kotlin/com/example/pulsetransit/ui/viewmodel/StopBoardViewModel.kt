@@ -2047,7 +2047,9 @@ class StopBoardViewModel(
         rideDetector.onFix(pace)
         if ((pace.accuracyMeters ?: Double.MAX_VALUE) <= RideDetector.MAX_ACCURACY_METERS) {
             recentFixes.addLast(pace)
-            while (recentFixes.size > RIDE_FIXES || now - recentFixes.first().atMillis > RIDE_FIX_WINDOW_MILLIS) recentFixes.removeFirst()
+            // The new fix can be too old as well (iOS starts with a cached one), which leaves none.
+            recentFixes.removeAll { now - it.atMillis > RIDE_FIX_WINDOW_MILLIS }
+            while (recentFixes.size > RIDE_FIXES) recentFixes.removeFirst()
         }
         val ride = state.ride
         if (ride != null) {
