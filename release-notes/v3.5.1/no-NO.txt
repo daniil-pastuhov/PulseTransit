@@ -1,0 +1,1 @@
+• Rettet en feil som kunne få appen til å lukke seg rett etter åpning i modusen «Der du er», når telefonens siste kjente posisjon var noen minutter gammel.
