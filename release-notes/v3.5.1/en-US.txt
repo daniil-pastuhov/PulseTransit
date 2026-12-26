@@ -1,0 +1,1 @@
+• Fixed a crash that could close the app right after opening it in "On the spot" mode, when your phone's last known location was a few minutes old.
