@@ -9,6 +9,7 @@ struct StopBoardView: View {
     @StateObject private var updateModel = AppUpdateModel()
     @StateObject private var journeyModel = JourneyAlertsModel()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     // A launch argument (-PTOpenSettings YES) opens Settings straight away, so the screen can be
     // reached in a simulator without tapping; debug builds only.
@@ -260,7 +261,11 @@ struct StopBoardView: View {
                             state: state,
                             routes: routes,
                             width: body.size.width,
-                            maxHeight: max(0, body.size.height - gap - CGFloat(BoardLayout.shared.MIN_PANEL_HEIGHT_DP)),
+                            maxHeight: CGFloat(RouteCardLayout.shared.maxCardsHeight(
+                                bodyHeightDp: Float(body.size.height),
+                                gapDp: Float(gap),
+                                fontScale: Float(CardMeasurer(typeSize).fontScale)
+                            )),
                             nowMillis: Int64(timeline.date.timeIntervalSince1970 * 1000),
                             actions: RouteCardActions(
                                 onOpenTrip: { destinationId, trip in detailsTrip = TripSelection(destinationId: destinationId, trip: trip) },
@@ -423,7 +428,7 @@ private struct PagedStopPanels: View {
                 paused: isPaused,
                 onTogglePause: { heldByUser.toggle() }
             )
-            .frame(height: CGFloat(BoardLayout.shared.PAGE_INDICATOR_HEIGHT_DP))
+            .frame(minHeight: CGFloat(BoardLayout.shared.PAGE_INDICATOR_HEIGHT_DP))
         }
         .onChange(of: pageSizes.count) { count in page = min(page, count - 1) }
         .task(id: Turn(page: current, pageCount: pageSizes.count, paused: isPaused, restarts: restarts)) {

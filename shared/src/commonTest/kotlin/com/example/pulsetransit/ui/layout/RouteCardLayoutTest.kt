@@ -42,6 +42,16 @@ class RouteCardLayoutTest {
     }
 
     @Test
+    fun `a body too short for the panels' minimum still leaves the cards a line`() {
+        assertEquals(388f, RouteCardLayout.maxCardsHeight(600f, 12f, 1f))
+        // A phone in landscape.
+        assertEquals(56f, RouteCardLayout.maxCardsHeight(212f, 12f, 1f))
+        assertEquals(84f, RouteCardLayout.maxCardsHeight(212f, 12f, 1.5f))
+        assertEquals(50f, RouteCardLayout.maxCardsHeight(112f, 12f, 1f), "never more than half")
+        assertEquals(0f, RouteCardLayout.maxCardsHeight(0f, 12f, 1f))
+    }
+
+    @Test
     fun `cards fill a grid row and the rows come out even`() {
         assertEquals(1, RouteCardLayout.columns(1, 1920f, 12f, 1f))
         // A phone: one card a row.

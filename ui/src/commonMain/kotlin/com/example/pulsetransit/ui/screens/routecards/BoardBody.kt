@@ -113,7 +113,7 @@ fun BoardBody(
                     expanded = uiState.showsRouteAlternatives(destination.id),
                 )
             }
-        val cardsMax = (maxHeight - gap - BoardLayout.MIN_PANEL_HEIGHT_DP.dp).coerceAtLeast(0.dp)
+        val cardsMax = RouteCardLayout.maxCardsHeight(maxHeight.value, gap.value, fontScale).dp
 
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             val scroll = rememberScrollState()
