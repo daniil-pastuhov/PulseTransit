@@ -98,6 +98,29 @@ class EnturDepartureDetailsTest {
         }
 
     @Test
+    fun `what left a stop asks for departures only and names a flight by its number`() =
+        runTest {
+            val at = isoOslo(nowMillis())
+            var asked = ""
+            val engine =
+                MockEngine { request ->
+                    asked = (request.body as TextContent).text
+                    respond(
+                        """{"data":{"stopPlace":{"id":"$stopId","name":"Oslo lufthavn","estimatedCalls":[
+                           {"expectedDepartureTime":"$at","destinationDisplay":{"frontText":"Bergen"},
+                            "serviceJourney":{"id":"AVI:1","publicCode":"DY620","line":{"publicCode":null,"name":"Oslo-Bergen","transportMode":"air"}}}]}}}""",
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+
+            val calls = repo(engine).getStopCalls(stopId, nowMillis(), rangeSeconds = 600)
+
+            assertEquals(listOf("DY620"), calls.map { it.departure.line })
+            assertTrue("arrivalDeparture: departures" in asked, "a trip that ends at the stop has not left it")
+        }
+
+    @Test
     fun `a blank platform code is no platform`() =
         runTest {
             val at = isoOslo(nowMillis() + 10 * minute)

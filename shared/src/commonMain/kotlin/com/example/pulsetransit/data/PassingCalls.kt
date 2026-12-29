@@ -14,6 +14,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/**
+ * What a line is shown as: its code, or else its name. Flights' lines have no code and are named
+ * for both ways at once ("Oslo-Bergen" for the flight to Oslo), so a flight has its own number.
+ */
+internal fun lineLabel(
+    lineCode: String?,
+    journeyCode: String?,
+    lineName: String?,
+    mode: String?,
+): String? = lineCode ?: journeyCode?.takeIf { mode == "air" && it.isNotBlank() } ?: lineName
+
 private const val CALL_FIELDS =
     """
     fragment PassingCallFields on EstimatedCall {
@@ -25,7 +36,7 @@ private const val CALL_FIELDS =
       realtime
       destinationDisplay { frontText }
       quay { id publicCode }
-      serviceJourney { id line { publicCode name transportMode } }
+      serviceJourney { id publicCode line { publicCode name transportMode } }
     }
     """
 
@@ -89,7 +100,7 @@ internal suspend fun HttpClient.fetchPassingCalls(
     }
 }
 
-/** See [EnturRepository.getStopCalls]. */
+/** See [EnturRepository.getStopCalls]. Departures only: what ends at the stop has not left it. */
 internal suspend fun HttpClient.fetchStopCalls(
     stopId: String,
     startMillis: Long,
@@ -103,7 +114,7 @@ internal suspend fun HttpClient.fetchStopCalls(
           stopPlace(id: ${'$'}id) {
             id
             name
-            estimatedCalls(startTime: ${'$'}start, timeRange: ${'$'}range, numberOfDepartures: $CALLS_PER_STOP, arrivalDeparture: both) {
+            estimatedCalls(startTime: ${'$'}start, timeRange: ${'$'}range, numberOfDepartures: $CALLS_PER_STOP, arrivalDeparture: departures) {
               ...PassingCallFields
             }
           }
@@ -146,7 +157,7 @@ private suspend fun HttpClient.request(
 private fun PassingCallGraphQL.toDeparture(): Departure? {
     val journey = serviceJourney ?: return null
     val time = expectedDepartureTime ?: expectedArrivalTime ?: aimedDepartureTime ?: return null
-    val line = journey.line?.publicCode ?: journey.line?.name ?: return null
+    val line = lineLabel(journey.line?.publicCode, journey.publicCode, journey.line?.name, journey.line?.transportMode) ?: return null
     return Departure(
         line = line,
         destination = destinationDisplay?.frontText ?: "",
@@ -243,6 +254,7 @@ private data class PassingQuayRefGraphQL(
 @Serializable
 private data class PassingJourneyGraphQL(
     val id: String,
+    val publicCode: String? = null,
     val line: PassingLineGraphQL? = null,
 )
 

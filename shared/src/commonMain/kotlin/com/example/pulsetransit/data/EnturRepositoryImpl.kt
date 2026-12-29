@@ -982,15 +982,11 @@ class EnturRepositoryImpl(
         )
     }
 
-    /**
-     * What a line is shown as: its code, or else its name. Flights' lines have no code and are named
-     * for both ways at once ("Oslo-Bergen" for the flight to Oslo), so a flight has its own number.
-     */
     private fun lineLabel(
         line: LineGraphQL?,
         journey: ServiceJourneyGraphQL?,
         mode: String?,
-    ): String? = line?.publicCode ?: journey?.publicCode?.takeIf { mode == "air" && it.isNotBlank() } ?: line?.name
+    ): String? = lineLabel(line?.publicCode, journey?.publicCode, line?.name, mode)
 
     /** How long a trip or ride takes, to match its times as shown; from [seconds] when one is missing. */
     private fun shownMinutes(
