@@ -96,10 +96,12 @@ class ModeSelectionViewModel(
      * location access first, unless [locationGranted].
      */
     fun finishIntro(locationGranted: Boolean) {
+        val asks = settingsRepository.getAppMode() == AppMode.ON_SPOT && !locationGranted
+        // Asked for before the intro ends, so the board, which looks for the device at once and on
+        // iOS brings up the system prompt, never shows for a moment in between.
+        session.value = session.value.copy(asksLocation = asks)
         settingsRepository.setIntroPending(false)
         introPending.value = false
-        val asks = settingsRepository.getAppMode() == AppMode.ON_SPOT && !locationGranted
-        session.value = session.value.copy(asksLocation = asks)
     }
 
     /** Leaves the location ask for the board, granted or not; the board says what is missing. */

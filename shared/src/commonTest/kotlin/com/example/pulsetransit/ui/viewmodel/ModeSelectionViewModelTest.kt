@@ -7,8 +7,10 @@ import com.example.pulsetransit.data.introPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -141,6 +143,24 @@ class ModeSelectionViewModelTest {
             vm.finishLocation()
             runCurrent()
             assertEquals(OnboardingScreen.NONE, vm.uiState.value.screen)
+        }
+    }
+
+    @Test
+    fun `the board never shows between the intro and the location ask`() {
+        freshInstall()
+        // Runs at once, as the main thread does in the apps, so a state in between is not missed.
+        val immediate = UnconfinedTestDispatcher(dispatcher.scheduler)
+        Dispatchers.setMain(immediate)
+        runTest(immediate, timeout = 10.seconds) {
+            val vm = ModeSelectionViewModel(settings)
+            vm.choose(AppMode.ON_SPOT)
+            val screens = mutableListOf<OnboardingScreen>()
+            val watching = launch { vm.uiState.collect { screens += it.screen } }
+            vm.finishIntro(locationGranted = false)
+            assertEquals(listOf(OnboardingScreen.INTRO, OnboardingScreen.LOCATION), screens.distinct())
+            watching.cancel()
+            vm.viewModelScope.cancel()
         }
     }
 
