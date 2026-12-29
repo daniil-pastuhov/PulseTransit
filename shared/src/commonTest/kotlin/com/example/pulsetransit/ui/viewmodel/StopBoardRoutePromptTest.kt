@@ -106,6 +106,18 @@ class StopBoardRoutePromptTest : BoardTestBase() {
 
             assertEquals(setOf(atHere.id), vm.uiState.value.arrivedDestinationIds)
             assertEquals(OnSpotRoutePrompt.NONE_FOUND, vm.uiState.value.onSpotRoutePrompt)
+            assertEquals(atHere, vm.uiState.value.arrivedDestination, "what the prompt says instead of no route")
+        }
+
+    @Test
+    fun `being at one destination does not explain another without a route`() =
+        boardTest {
+            settings.destinations = listOf(atHere, work)
+            noRoutes()
+            val vm = located()
+
+            assertEquals(OnSpotRoutePrompt.NONE_FOUND, vm.uiState.value.onSpotRoutePrompt)
+            assertEquals(null, vm.uiState.value.arrivedDestination)
         }
 
     @Test

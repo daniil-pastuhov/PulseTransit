@@ -644,6 +644,7 @@ private fun RoutesSection(
     if (prompt.isShown) {
         RoutePrompt(
             prompt = prompt,
+            arrivedAt = uiState.arrivedDestination?.name,
             suggestions = uiState.onSpotRouteSuggestions,
             recentIds = remember(uiState.recentDestinations) { uiState.recentDestinations.map { it.id }.toSet() },
             availableHeight = countHeight,
@@ -717,7 +718,8 @@ private fun RoutesSection(
 }
 
 /**
- * What the routes section shows when it has no route card ([prompt] says why): a row like a search
+ * What the routes section shows when it has no route card ([prompt] says why, or
+ * [arrivedAt], the destination the user is already at): a row like a search
  * field that opens the route search ([onSearch]), "Add destination" when none is saved, and below
  * them as many [suggestions] as fit [availableHeight] (null: the section's own height), each routed
  * to with one tap ([onPick]). Its height goes to [onContentHeight], so the stop gets the rest.
@@ -730,6 +732,7 @@ private fun RoutesSection(
 @Composable
 private fun RoutePrompt(
     prompt: OnSpotRoutePrompt,
+    arrivedAt: String?,
     suggestions: List<StopPlace>,
     recentIds: Set<String>,
     availableHeight: Dp?,
@@ -754,7 +757,7 @@ private fun RoutePrompt(
                     listOf(
                         {
                             Text(
-                                stringResource(title),
+                                arrivedAt?.let { stringResource(Res.string.widget_at_destination, it) } ?: stringResource(title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -899,6 +902,7 @@ internal fun GalleryOnSpotContent(
             routes = { countHeight, onContentHeight, sectionModifier ->
                 RoutePrompt(
                     prompt = uiState.onSpotRoutePrompt,
+                    arrivedAt = uiState.arrivedDestination?.name,
                     suggestions = uiState.onSpotRouteSuggestions,
                     recentIds = uiState.recentDestinations.map { it.id }.toSet(),
                     availableHeight = countHeight,

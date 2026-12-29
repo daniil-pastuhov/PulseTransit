@@ -483,6 +483,16 @@ class StopBoardViewModel(
                 }
 
         /**
+         * The destination the user is already at, when that is why [onSpotRoutePrompt] has no route
+         * to show: the prompt then says so rather than that none was found.
+         */
+        val arrivedDestination: StopPlace?
+            get() =
+                routeDestinations.firstOrNull()?.takeIf {
+                    onSpotRoutePrompt == OnSpotRoutePrompt.NONE_FOUND && routeDestinations.all { it.id in arrivedDestinationIds }
+                }
+
+        /**
          * The places the route prompt offers, in order: [recentDestinations] (newest first), then
          * the saved destinations, each once. Left out are those already shown or tried now, i.e.
          * the [activeDestinationIds] and the temporary destination, since a tap on one would change

@@ -521,6 +521,7 @@ private struct RoutesSection: View {
             // No card to show: search, or route to a recent or saved place with one tap.
             RoutePrompt(
                 prompt: state.onSpotRoutePrompt,
+                arrivedAt: state.arrivedDestination?.name,
                 suggestions: state.onSpotRouteSuggestions,
                 recentIds: Set(state.recentDestinations.map(\.id)),
                 availableHeight: availableHeight,
@@ -606,6 +607,8 @@ private struct RoutesSection: View {
 /// and its height reported like the cards', so the stop gets what it leaves over.
 private struct RoutePrompt: View {
     let prompt: OnSpotRoutePrompt
+    /// The destination the user is already at, when that is why there is no route.
+    let arrivedAt: String?
     let suggestions: [StopPlace]
     /// Which suggestions are recent places rather than saved destinations; they come first.
     let recentIds: Set<String>
@@ -660,7 +663,7 @@ private struct RoutePrompt: View {
     }
 
     private var title: some View {
-        Text(L(titleKey))
+        Text(arrivedAt.map { L("widget_at_destination", $0) } ?? L(titleKey))
             .font(.pulse(role: FjordTokens.typeTitle, relativeTo: .title3))
             .foregroundColor(Palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
