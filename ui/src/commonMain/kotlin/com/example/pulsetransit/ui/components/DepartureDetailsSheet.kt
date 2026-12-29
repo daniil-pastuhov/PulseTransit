@@ -507,6 +507,8 @@ internal fun RouteStopRow(
     label: String? = null,
 ) {
     val isEnd = isFirst || isLast
+    // In words too: struck through is silent to a screen reader, and could mean already passed.
+    val note = listOfNotNull(stringResource(Res.string.cancelled).takeIf { stop.isCancelled }, label).joinToString(" · ")
     Row(modifier = Modifier.height(IntrinsicSize.Min).heightIn(min = 36.dp)) {
         Text(
             // Where the user boards, when it leaves: it can have arrived minutes before.
@@ -545,7 +547,7 @@ internal fun RouteStopRow(
                         textDecoration = if (stop.isCancelled) TextDecoration.LineThrough else null,
                     ),
             )
-            label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

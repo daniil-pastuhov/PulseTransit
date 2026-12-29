@@ -469,6 +469,7 @@ internal fun RidePanel(
                                     stringResource(Res.string.ride_next_stop_in, minutes.toInt())
                                 }
                             }
+                            stop.isCancelled -> stringResource(Res.string.cancelled)
                             index == lastServed -> stringResource(Res.string.ride_last_stop)
                             else -> null
                         },

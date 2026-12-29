@@ -351,6 +351,12 @@ struct RouteStopRow: View {
     var railColor: Color = Palette.primary
     var label: String?
 
+    /// In words too: struck through is silent to VoiceOver, and could mean already passed.
+    private var note: String? {
+        let parts = [stop.isCancelled ? L("cancelled") : nil, label].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         let isEnd = isFirst || isLast
         HStack(spacing: 8) {
@@ -380,8 +386,8 @@ struct RouteStopRow: View {
                     .font(.pulse(.subheadline, weight: isEnd ? .semibold : .regular))
                     .strikethrough(stop.isCancelled)
                     .fixedSize(horizontal: false, vertical: true)
-                if let label {
-                    Text(label).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
+                if let note {
+                    Text(note).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
                 }
             }
             .padding(.vertical, 6)

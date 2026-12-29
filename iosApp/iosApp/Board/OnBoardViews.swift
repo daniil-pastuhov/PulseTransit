@@ -349,6 +349,8 @@ struct RidePanel: View {
         } else if isNext {
             let minutes = DepartureDetailsKt.minutesUntil(time: stop.expectedTime, nowMillis: nowMillis)?.int64Value ?? 0
             detail = minutes <= 0 ? L("ride_next_stop_now") : L("ride_next_stop_in", Int(minutes))
+        } else if stop.isCancelled {
+            detail = L("cancelled")
         } else if index == ride.stops.lastIndex(where: { !$0.isCancelled }) {
             // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
             detail = L("ride_last_stop")
