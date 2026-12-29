@@ -6,7 +6,7 @@
     <string name="wake_camera">Wake screen by front camera motion</string>
     <string name="show_delays">Show delay information</string>
     <string name="show_messages">Show informational messages</string>
-    <string name="show_cancelled">Show canceled departures</string>
+    <string name="show_cancelled">Show cancelled departures</string>
     <string name="show_weather">Show weather forecast</string>
     <string name="filter_out_line">Filter out line %1$s</string>
     <string name="not_set">Not set</string>
@@ -672,7 +672,7 @@
     <string name="schedule_at_set_times">At set times</string>
     <string name="schedule_days">Days</string>
     <string name="schedule_next_day">next day</string>
-    <string name="schedule_shows">Shows %1$s</string>
+    <string name="schedule_shows">Shows: %1$s</string>
     <string name="travel_by_group_toggle">All %1$s</string>
     <string name="widget_no_stops_body">Tap to open the app and pick one.</string>
     <string name="widget_no_destinations_body">Tap to open the app and add one.</string>

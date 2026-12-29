@@ -669,7 +669,7 @@
     <string name="schedule_at_set_times">Til faste tider</string>
     <string name="schedule_days">Dager</string>
     <string name="schedule_next_day">neste dag</string>
-    <string name="schedule_shows">Vises %1$s</string>
+    <string name="schedule_shows">Vises: %1$s</string>
     <string name="travel_by_group_toggle">Alle: %1$s</string>
     <string name="widget_no_stops_body">Trykk for å åpne appen og velge en.</string>
     <string name="widget_no_destinations_body">Trykk for å åpne appen og legge til et.</string>

@@ -7400,13 +7400,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows %1$@"
+            "value": "Shows: %1$@"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vises %1$@"
+            "value": "Vises: %1$@"
           }
         }
       }
@@ -9403,7 +9403,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show canceled departures"
+            "value": "Show cancelled departures"
           }
         },
         "nb": {
