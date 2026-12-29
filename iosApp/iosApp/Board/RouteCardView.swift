@@ -474,7 +474,7 @@ private struct CardMessage: View {
             // Nothing to route from: nothing is on its way.
             symbol = "bus"
             title = L("route_to", destination.name)
-            detail = L("board_empty_body")
+            detail = L("board_empty_title")
         } else {
             symbol = nil
             title = L("loading_fastest_route", destination.name)

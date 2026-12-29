@@ -55,7 +55,7 @@ import com.example.pulsetransit.ui.layout.RouteCardFooter
 import com.example.pulsetransit.ui.layout.RouteCardLayout
 import com.example.pulsetransit.ui.layout.RouteCardSize
 import com.example.pulsetransit.ui.resources.Res
-import com.example.pulsetransit.ui.resources.board_empty_body
+import com.example.pulsetransit.ui.resources.board_empty_title
 import com.example.pulsetransit.ui.resources.error_retrying_automatically
 import com.example.pulsetransit.ui.resources.fastest_route_unavailable
 import com.example.pulsetransit.ui.resources.loading_fastest_route
@@ -599,7 +599,7 @@ private fun CardMessage(
         uiState.lacksRouteOrigin -> {
             icon = PulseIcons.DirectionsBus
             title = stringResource(Res.string.route_to, destination.name)
-            body = stringResource(Res.string.board_empty_body)
+            body = stringResource(Res.string.board_empty_title)
         }
         else -> {
             icon = null
