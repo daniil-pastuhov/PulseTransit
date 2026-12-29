@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.pulsetransit.data.AppMode
 import com.example.pulsetransit.data.JourneyStop
 import com.example.pulsetransit.data.PlaceKind
 import com.example.pulsetransit.data.StopPlace
@@ -60,6 +61,7 @@ import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.ui.resources.*
 import com.example.pulsetransit.ui.resources.stale_entur_title
 import com.example.pulsetransit.ui.viewmodel.BoardUndo
+import com.example.pulsetransit.ui.viewmodel.OnSpotLocation
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -330,6 +332,18 @@ private fun RouteResults(
                         TripOptionRow(trip, nowMillis) { onOpenTrip(trip) }
                     }
                 }
+            // Nothing to route from: say so rather than wait for routes that will not come.
+            state.lacksRouteOrigin -> {
+                val (title, body, icon) =
+                    when {
+                        state.mode != AppMode.ON_SPOT ->
+                            Triple(Res.string.board_empty_title, Res.string.board_empty_body, PulseIcons.DirectionsBus)
+                        state.location == OnSpotLocation.PermissionDenied ->
+                            Triple(Res.string.on_spot_denied_title, Res.string.location_denied, PulseIcons.LocationOff)
+                        else -> Triple(Res.string.location_unavailable, Res.string.on_spot_unavailable_body, PulseIcons.WrongLocation)
+                    }
+                ScreenMessage(title = stringResource(title), body = stringResource(body), icon = icon)
+            }
             place.id in state.loadingTripDestinationIds -> RowSkeletons()
             place.id in state.failedTripDestinationIds ->
                 ScreenMessage(

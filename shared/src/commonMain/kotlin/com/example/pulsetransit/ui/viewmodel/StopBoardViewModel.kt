@@ -361,7 +361,22 @@ class StopBoardViewModel(
         val rideQuestion: RideQuestion? = null,
         /** Settings › On board › "Ask which line I'm on". */
         val rideQuestionEnabled: Boolean = true,
+        /** Board mode: whether a location is saved in Settings, which routes then start from. */
+        val hasSavedLocation: Boolean = false,
     ) {
+        /**
+         * There is nowhere to route from and nothing on its way, so a searched-for place gets no
+         * routes: on the spot until location is allowed or found, on the wall board until it has a
+         * stop or a saved location.
+         */
+        val lacksRouteOrigin: Boolean
+            get() =
+                if (mode == AppMode.ON_SPOT) {
+                    ride == null && (location == OnSpotLocation.PermissionDenied || location == OnSpotLocation.Unavailable)
+                } else {
+                    favorites.isEmpty() && !hasSavedLocation
+                }
+
         /** [trip] read as a route from on board (where to get off, then what), or null when not riding. */
         fun onBoardRoute(trip: TripInfo): OnBoardRoute? {
             val ride = ride ?: return null
@@ -757,6 +772,7 @@ class StopBoardViewModel(
                 mapAction = settingsRepository.getMapAction(),
                 routeAlternativesShownIds = settingsRepository.getRouteAlternativesShownIds(),
                 rideQuestionEnabled = settingsRepository.isRideQuestionEnabled(),
+                hasSavedLocation = settingsRepository.getSavedLatitude() != null && settingsRepository.getSavedLongitude() != null,
                 // Turned off while asking: the question goes too.
                 rideQuestion = it.rideQuestion?.takeIf(::keepsRideQuestion),
             )

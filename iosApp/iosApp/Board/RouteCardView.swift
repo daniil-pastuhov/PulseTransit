@@ -470,6 +470,11 @@ private struct CardMessage: View {
             symbol = arriveBy != nil ? "clock" : "magnifyingglass"
             title = arriveBy.map { L("no_route_to_arriving", destination.name, tripClockText($0.atMillis)) } ?? L("no_route_to", destination.name)
             detail = nil
+        } else if state.lacksRouteOrigin {
+            // Nothing to route from: nothing is on its way.
+            symbol = "bus"
+            title = L("route_to", destination.name)
+            detail = L("board_empty_body")
         } else {
             symbol = nil
             title = L("loading_fastest_route", destination.name)

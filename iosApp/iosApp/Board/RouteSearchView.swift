@@ -133,6 +133,13 @@ struct RouteSearchView: View {
                 ForEach(Array(trips.enumerated()), id: \.offset) { _, trip in
                     tripRow(trip, place: place, nowMillis: nowMillis)
                 }
+            } else if state.lacksRouteOrigin {
+                // Nothing to route from: say so rather than wait for routes that will not come.
+                let (title, detail) = missingOriginText
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L(title)).font(.pulse(.headline))
+                    Text(L(detail)).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
+                }
             } else if state.loadingTripDestinationIds.contains(place.id) {
                 ProgressView().frame(maxWidth: .infinity)
             } else if state.failedTripDestinationIds.contains(place.id) {
@@ -157,6 +164,13 @@ struct RouteSearchView: View {
             }
         }
         Section { saveRow(place) }
+    }
+
+    /// Why there is nothing to route from, as string resource names: title and detail.
+    private var missingOriginText: (String, String) {
+        if state.mode != .onSpot { return ("board_empty_title", "board_empty_body") }
+        if case .permissionDenied = onEnum(of: state.location) { return ("on_spot_denied_title", "location_denied") }
+        return ("location_unavailable", "on_spot_unavailable_body")
     }
 
     private func tripRow(_ trip: TripInfo, place: StopPlace, nowMillis: Int64) -> some View {
