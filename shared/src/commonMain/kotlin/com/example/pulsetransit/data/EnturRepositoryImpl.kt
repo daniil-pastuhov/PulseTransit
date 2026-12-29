@@ -99,6 +99,7 @@ class EnturRepositoryImpl(
                 }
                 serviceJourney {
                   id
+                  publicCode
                   notices {
                     text
                   }
@@ -315,6 +316,7 @@ class EnturRepositoryImpl(
     @Serializable
     private data class ServiceJourneyGraphQL(
         val id: String? = null,
+        val publicCode: String? = null,
         val line: LineGraphQL? = null,
         val notices: List<NoticeGraphQL> = emptyList(),
     )
@@ -483,6 +485,7 @@ class EnturRepositoryImpl(
               }
               serviceJourney {
                 id
+                publicCode
                 line {
                   publicCode
                   name
@@ -572,7 +575,7 @@ class EnturRepositoryImpl(
                             ).distinct()
 
                         Departure(
-                            line = call.serviceJourney?.line?.publicCode ?: call.serviceJourney?.line?.name ?: "?",
+                            line = lineLabel(call.serviceJourney?.line, call.serviceJourney, call.serviceJourney?.line?.transportMode) ?: "?",
                             destination = call.destinationDisplay?.frontText ?: "Unknown",
                             expectedTime = call.expectedDepartureTime ?: call.aimedDepartureTime ?: "",
                             aimedTime = call.aimedDepartureTime ?: "",
@@ -968,7 +971,7 @@ class EnturRepositoryImpl(
             destinationName = "", // Will be filled by ViewModel or if we query for destination separately
             expectedStartTime = pattern.expectedStartTime,
             expectedEndTime = pattern.expectedEndTime,
-            lineName = transitLeg?.line?.publicCode ?: transitLeg?.line?.name ?: "?",
+            lineName = transitLeg?.let { lineLabel(it.line, it.serviceJourney, it.mode) } ?: "?",
             durationMinutes = shownMinutes(pattern.expectedStartTime, pattern.expectedEndTime, pattern.duration),
             originName =
                 transitLeg?.fromPlace?.name ?: pattern.legs
@@ -978,6 +981,16 @@ class EnturRepositoryImpl(
             legs = pattern.legs.map(::parseLeg),
         )
     }
+
+    /**
+     * What a line is shown as: its code, or else its name. Flights' lines have no code and are named
+     * for both ways at once ("Oslo-Bergen" for the flight to Oslo), so a flight has its own number.
+     */
+    private fun lineLabel(
+        line: LineGraphQL?,
+        journey: ServiceJourneyGraphQL?,
+        mode: String?,
+    ): String? = line?.publicCode ?: journey?.publicCode?.takeIf { mode == "air" && it.isNotBlank() } ?: line?.name
 
     /** How long a trip or ride takes, to match its times as shown; from [seconds] when one is missing. */
     private fun shownMinutes(
@@ -989,7 +1002,7 @@ class EnturRepositoryImpl(
     private fun parseLeg(leg: LegGraphQL) =
         TripLeg(
             mode = leg.mode,
-            lineName = leg.line?.publicCode ?: leg.line?.name,
+            lineName = lineLabel(leg.line, leg.serviceJourney, leg.mode),
             fromName = leg.fromPlace?.name,
             // A walk keeps its own length, so a transfer of seconds stays out of sight.
             durationMinutes =
