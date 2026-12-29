@@ -143,7 +143,10 @@ fun MainScreen(
     // The followed journey's details, opened from its bar or a tap on a notification.
     var showFollowedJourney by rememberSaveable { mutableStateOf(false) }
 
-    JourneyAlertsEffects(journeyViewModel, onOpenJourney = { showFollowedJourney = true })
+    // Outside the board's theme below, so its dialog needs one of its own.
+    PulseTransitTheme(themeMode = uiState.activeTheme) {
+        JourneyAlertsEffects(journeyViewModel, onOpenJourney = { showFollowedJourney = true })
+    }
     // A journey that ends while its details are open closes them, so the next one does not open them.
     LaunchedEffect(journeyState.activeJourney == null) {
         if (journeyState.activeJourney == null) showFollowedJourney = false
