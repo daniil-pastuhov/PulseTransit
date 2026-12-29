@@ -554,6 +554,13 @@ private fun DestinationsSection(
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     }
                 }
+                if (state.destinationQuery.isNotBlank() && !state.isSearchingDestination && state.destinationResults.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.search_route_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = FjordDimens.space3),
+                    )
+                }
                 state.destinationResults
                     .filter { result -> destinations.none { it.id == result.id } }
                     .forEach { place ->

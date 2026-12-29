@@ -378,6 +378,8 @@ private struct DestinationsSection: View {
                 }
                 if state.isSearchingDestination && state.destinationResults.isEmpty {
                     ProgressView()
+                } else if !state.destinationQuery.trimmingCharacters(in: .whitespaces).isEmpty && state.destinationResults.isEmpty {
+                    Text(L("search_route_no_results")).font(.pulse(.subheadline))
                 }
                 ForEach(state.destinationResults.filter { result in !state.destinationStations.contains { $0.id == result.id } }, id: \.id) { place in
                     Button { viewModel.addDestinationStation(stopPlace: place) } label: {
