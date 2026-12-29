@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -353,7 +354,7 @@ private fun CandidateRow(
         horizontalArrangement = Arrangement.spacedBy(FjordDimens.space3),
     ) {
         if (leadingTime) {
-            Text(time, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.width(48.dp))
+            Text(time, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), softWrap = false, modifier = Modifier.widthIn(min = 48.dp))
         }
         LinePill(line = departure.line, mode = departure.transportMode)
         Column(modifier = Modifier.weight(1f)) {
