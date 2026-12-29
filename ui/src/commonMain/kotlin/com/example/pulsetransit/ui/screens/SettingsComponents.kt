@@ -5,9 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -154,11 +158,16 @@ internal fun <T> SettingSegmented(
         verticalArrangement = Arrangement.spacedBy(FjordDimens.space2),
     ) {
         if (title != null) RowText(title, hint, Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        // With large text a label takes two lines instead: shrunk, "Færre bytter" was cut to "Færre".
+        val lines = if (LocalDensity.current.fontScale >= SEGMENT_WRAP_FONT_SCALE) 2 else 1
+        // As tall as each other, though only some of the labels wrap.
+        val rowModifier = if (lines > 1) Modifier.height(IntrinsicSize.Max) else Modifier
+        SingleChoiceSegmentedButtonRow(modifier = rowModifier.fillMaxWidth()) {
             options.forEachIndexed { index, (value, label) ->
                 SegmentedButton(
                     selected = value == selected,
                     onClick = { onSelect(value) },
+                    modifier = if (lines > 1) Modifier.fillMaxHeight() else Modifier,
                     enabled = enabled,
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                     // No check mark: the fill shows the choice, and five labels need the room.
@@ -171,7 +180,7 @@ internal fun <T> SettingSegmented(
                         val style = LocalTextStyle.current
                         Text(
                             label,
-                            maxLines = 1,
+                            maxLines = lines,
                             textAlign = TextAlign.Center,
                             autoSize = TextAutoSize.StepBased(minFontSize = SEGMENT_MIN_FONT, maxFontSize = style.fontSize),
                         )
@@ -187,6 +196,7 @@ private val SEGMENT_PADDING = PaddingValues(horizontal = 8.dp)
 
 /** How far a segment's label may shrink before it is cut. */
 private val SEGMENT_MIN_FONT = 11.sp
+private const val SEGMENT_WRAP_FONT_SCALE = 1.3f
 
 /** A link to a screen of its own: icon, title, what it is, the current value and a chevron. */
 @Composable
