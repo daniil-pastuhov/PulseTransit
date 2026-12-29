@@ -139,6 +139,10 @@ class StopBoardViewModel(
         const val NIGHT_REFRESH_MULTIPLIER = 5.0
         const val DIMMED_REFRESH_MULTIPLIER = 2.0
 
+        /** How long after its time a departure or route is still shown, as "Now". */
+        private const val DEPARTED_GRACE_MILLIS = 30_000L
+        private const val DEPARTED_CHECK_MILLIS = 10_000L
+
         const val MILLIS_PER_SECOND = 1000L
 
         // While anything failed to load, try again this soon rather than waiting out the
@@ -505,6 +509,7 @@ class StopBoardViewModel(
     private var stopQuays: Map<String, List<Quay>> = emptyMap()
     private var quayLookups: Set<String> = emptySet()
 
+    private var lastDepartedCheckMillis = 0L
     private var undoSerial = 0L
 
     private var refreshJob: Job? = null
@@ -1009,9 +1014,35 @@ class StopBoardViewModel(
                 }
                 updateActiveDestinations()
                 updateRideProgress(now)
+                dropDeparted(now)
                 delay(1000.milliseconds)
             }
         }
+    }
+
+    /**
+     * Takes what has left off the board between refreshes, which can be minutes apart at night, so
+     * it is not "Now" until the next one. A list where everything has left is kept until then:
+     * emptied, it would say there is nothing to come. Routes from on board start in the past.
+     */
+    private fun dropDeparted(now: Long) {
+        if (now - lastDepartedCheckMillis < DEPARTED_CHECK_MILLIS) return
+        lastDepartedCheckMillis = now
+        val cutoff = now - DEPARTED_GRACE_MILLIS
+
+        fun hasLeft(time: String) = (parseMillis(time) ?: Long.MAX_VALUE) < cutoff
+        val ahead =
+            rawDepartures.mapValues { (_, departures) ->
+                departures.filterNot { hasLeft(it.expectedTime) }.ifEmpty { departures }
+            }
+        if (ahead.any { (stopId, departures) -> departures.size != rawDepartures[stopId]?.size }) {
+            rawDepartures = ahead
+            updateGroupedDepartures()
+        }
+        val state = _uiState.value
+        if (state.ride != null) return
+        val trips = state.fastestTrips.mapValues { (_, trips) -> trips.filterNot { hasLeft(it.expectedStartTime) }.ifEmpty { trips } }
+        if (trips != state.fastestTrips) _uiState.update { it.copy(fastestTrips = trips) }
     }
 
     /** The saved destinations inside their schedule at [clock]'s current time. */
