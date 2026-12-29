@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.TripInfo
+import com.example.pulsetransit.data.minutesUntil
 import com.example.pulsetransit.data.onboard.OnBoardRoute
 import com.example.pulsetransit.data.onboard.Ride
 import com.example.pulsetransit.data.onboard.RideCandidate
@@ -77,7 +78,6 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val CLOCK_TICK_MILLIS = 15_000L
-private const val MILLIS_PER_MINUTE = 60_000L
 private const val PAST_STOP_ALPHA = 0.55f
 
 /** Where an ISO-8601 time's "19:41" is. */
@@ -458,7 +458,7 @@ internal fun RidePanel(
                         when {
                             offset == 0 && past -> stringResource(Res.string.ride_you_got_on, hhmm(stop.leavesTime))
                             isNext -> {
-                                val minutes = ((millisOf(stop.expectedTime) ?: nowMillis) - nowMillis) / MILLIS_PER_MINUTE
+                                val minutes = minutesUntil(stop.expectedTime, nowMillis) ?: 0
                                 if (minutes <= 0) {
                                     stringResource(Res.string.ride_next_stop_now)
                                 } else {
@@ -653,8 +653,8 @@ internal fun OnBoardTripRow(
             }
         }
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.clearAndSetSemantics { }) {
-            val minutes = millisOf(trip.expectedEndTime)?.let { ((it - nowMillis) / MILLIS_PER_MINUTE).toInt().coerceAtLeast(0) }
-            minutes?.let { Text(tripDurationText(it), style = MaterialTheme.typography.labelLarge, color = onRoute) }
+            val minutes = trip.expectedEndTime?.let { minutesUntil(it, nowMillis) }
+            minutes?.let { Text(tripDurationText(it.toInt()), style = MaterialTheme.typography.labelLarge, color = onRoute) }
             Text(stringResource(Res.string.route_arrival, arrival), style = MaterialTheme.typography.labelSmall, color = onRoute)
         }
     }

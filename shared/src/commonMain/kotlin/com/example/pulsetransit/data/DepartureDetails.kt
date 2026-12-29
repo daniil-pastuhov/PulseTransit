@@ -34,13 +34,17 @@ fun minutesBetween(
     return (to - from).inWholeMinutes
 }
 
-/** Whole minutes from [nowMillis] until an ISO-8601 [time], never negative; null if it cannot be read. */
+/**
+ * Whole minutes from [nowMillis] until an ISO-8601 [time], never negative; null if it cannot be
+ * read. The last minute counts as 1, as in [departureCountdown]: "in 0 min" says nothing.
+ */
 fun minutesUntil(
     time: String,
     nowMillis: Long,
 ): Long? {
     val at = Instant.parseOrNull(time) ?: return null
-    return ((at.toEpochMilliseconds() - nowMillis) / MILLIS_PER_MINUTE).coerceAtLeast(0)
+    val left = at.toEpochMilliseconds() - nowMillis
+    return if (left <= 0) 0 else (left / MILLIS_PER_MINUTE).coerceAtLeast(1)
 }
 
 /**

@@ -57,6 +57,7 @@ class DepartureDetailsTest {
         val now = 1_784_102_400_000L // 2026-07-15T10:00:00+02:00
         assertEquals(75L, minutesUntil(at(11, 15), now))
         assertEquals(0L, minutesUntil(at(9, 50), now))
+        assertEquals(1L, minutesUntil(at(10, 0), now - 40_000), "the last minute counts as one, as on the board")
     }
 
     @Test
