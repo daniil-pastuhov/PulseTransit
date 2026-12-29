@@ -71,14 +71,19 @@ fun LocationAccessScreen(
     modifier: Modifier = Modifier,
 ) {
     var refused by rememberSaveable { mutableStateOf(false) }
+    // "Not now": the system prompt was never shown, so it is still the way on, not the settings.
+    var putOff by rememberSaveable { mutableStateOf(false) }
     val granted = rememberPermissionGranted(AppPermission.LOCATION)
     // Granted in the prompt or, coming back, in the system settings.
     LaunchedEffect(granted) { if (granted) onDone() }
     val request = rememberPermissionRequest(AppPermission.LOCATION) { ok -> if (ok) onDone() else refused = true }
     val openSettings = rememberOpenAppSettings()
-    SystemBackHandler(enabled = refused) { refused = false }
+    SystemBackHandler(enabled = refused || putOff) {
+        refused = false
+        putOff = false
+    }
     PulseTransitTheme {
-        if (!refused) {
+        if (!refused && !putOff) {
             PermissionPage(
                 art = { PermissionArt(PulseIcons.LocationOn, refused = false) },
                 title = stringResource(Res.string.location_rationale_title),
@@ -91,16 +96,20 @@ fun LocationAccessScreen(
                 modifier = modifier,
             ) {
                 PrimaryAction(PulseIcons.MyLocation, stringResource(Res.string.location_allow), request)
-                TextAction(stringResource(Res.string.not_now)) { refused = true }
+                TextAction(stringResource(Res.string.not_now)) { putOff = true }
             }
         } else {
             PermissionPage(
                 art = { PermissionArt(PulseIcons.LocationOff, refused = true) },
                 title = stringResource(Res.string.location_needed_title),
-                body = stringResource(Res.string.location_needed_body),
+                body = stringResource(if (refused) Res.string.location_needed_body else Res.string.location_needed_body_undecided),
                 modifier = modifier,
             ) {
-                PrimaryAction(PulseIcons.OpenInNew, stringResource(Res.string.open_app_settings), openSettings)
+                if (refused) {
+                    PrimaryAction(PulseIcons.OpenInNew, stringResource(Res.string.open_app_settings), openSettings)
+                } else {
+                    PrimaryAction(PulseIcons.MyLocation, stringResource(Res.string.location_allow), request)
+                }
                 OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = FjordDimens.touch)) {
                     Text(stringResource(Res.string.location_continue_without))
                 }
