@@ -571,6 +571,18 @@ internal fun inTimeText(minutes: Long): String =
         stringResource(Res.string.details_in_hours, (minutes / MINUTES_PER_HOUR).toInt(), (minutes % MINUTES_PER_HOUR).toInt())
     }
 
+private val CLOCK_WITH_DAY = Regex("""\d{2}:\d{2}(\+\d+)""")
+
+/** [text] with the "+1" after a clock time raised, as [clockText] has it: level, it reads as a minute's delay. */
+internal fun withRaisedDays(text: String): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        CLOCK_WITH_DAY.findAll(text).forEach { match ->
+            val days = match.groups[1]?.range ?: return@forEach
+            addStyle(SpanStyle(fontSize = DAY_OFFSET_FONT_SCALE.em, baselineShift = BaselineShift.Superscript), days.first, days.last + 1)
+        }
+    }
+
 /** "HH:mm", with the board's small raised "+1" when it falls on a later day. */
 internal fun clockText(
     time: String,

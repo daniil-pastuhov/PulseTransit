@@ -354,7 +354,7 @@ private fun TripHeader(
                 append(tripDurationText(trip.durationMinutes))
                 trip.expectedEndTime?.let {
                     append(" · ")
-                    append(stringResource(Res.string.route_arrival, clockText(it, nowMillis).text))
+                    append(withRaisedDays(stringResource(Res.string.route_arrival, clockText(it, nowMillis).text)))
                 }
             },
         style = MaterialTheme.typography.bodyLarge,

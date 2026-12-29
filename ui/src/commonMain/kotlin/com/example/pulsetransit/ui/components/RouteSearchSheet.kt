@@ -440,7 +440,7 @@ private fun TripOptionRow(
             Text(tripDurationText(trip.durationMinutes), style = MaterialTheme.typography.labelLarge)
             trip.expectedEndTime?.let {
                 Text(
-                    stringResource(Res.string.route_arrival, clockText(it, nowMillis).text),
+                    withRaisedDays(stringResource(Res.string.route_arrival, clockText(it, nowMillis).text)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

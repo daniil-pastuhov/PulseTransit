@@ -104,6 +104,7 @@ import com.example.pulsetransit.ui.components.TripLegs
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.platform.AppPermission
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
 import com.example.pulsetransit.ui.platform.rememberPermissionRequest
@@ -1082,8 +1083,8 @@ private fun TripOptionRow(
         Column(horizontalAlignment = Alignment.End) {
             Text(tripDurationText(trip.durationMinutes), style = MaterialTheme.typography.labelLarge, color = onRoute)
             tripArrival(trip)?.let { arrival ->
-                val time = if (arrival.dayOffset > 0) "${arrival.time} +${arrival.dayOffset}" else arrival.time
-                Text(stringResource(Res.string.route_arrival, time), style = MaterialTheme.typography.labelSmall, color = onRoute)
+                val time = if (arrival.dayOffset > 0) "${arrival.time}+${arrival.dayOffset}" else arrival.time
+                Text(withRaisedDays(stringResource(Res.string.route_arrival, time)), style = MaterialTheme.typography.labelSmall, color = onRoute)
             }
         }
     }

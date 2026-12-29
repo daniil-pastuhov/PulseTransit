@@ -48,6 +48,7 @@ import com.example.pulsetransit.ui.components.rememberPlaceholderPulse
 import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripClockText
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.layout.RouteCardBands
 import com.example.pulsetransit.ui.layout.RouteCardDensity
 import com.example.pulsetransit.ui.layout.RouteCardFitting
@@ -398,7 +399,7 @@ private fun CardHead(
                 arrive = {
                     Column(modifier = Modifier.clearAndSetSemantics {}.padding(vertical = metrics.padV), horizontalAlignment = Alignment.End) {
                         if (labelled) Text(stringResource(Res.string.route_arrive), style = metrics.caption, color = onRoute, maxLines = 1)
-                        Text(arrival ?: "--:--", style = metrics.secondClock, color = onRoute, maxLines = 1, softWrap = false)
+                        Text(withRaisedDays(arrival ?: "--:--"), style = metrics.secondClock, color = onRoute, maxLines = 1, softWrap = false)
                         Text(duration, style = metrics.body, color = onRoute, maxLines = 1, softWrap = false)
                     }
                 },
@@ -424,8 +425,8 @@ private fun MetaLine(
         content = {
             parts.forEachIndexed { index, part ->
                 // Each part with the separator after it, and without for when it ends a line or the row.
-                Text("$part ·", style = metrics.body, color = color, maxLines = 1, softWrap = false)
-                Text(part, style = metrics.body, color = color, maxLines = 1, softWrap = false)
+                Text(withRaisedDays("$part ·"), style = metrics.body, color = color, maxLines = 1, softWrap = false)
+                Text(withRaisedDays(part), style = metrics.body, color = color, maxLines = 1, softWrap = false)
             }
         },
     ) { measurables, constraints ->
@@ -688,7 +689,7 @@ internal fun AlternativeRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(duration, style = MaterialTheme.typography.labelLarge, color = onRoute, maxLines = 1)
-            arrivalText?.let { Text(it, style = metrics.caption, color = onRoute, maxLines = 1) }
+            arrivalText?.let { Text(withRaisedDays(it), style = metrics.caption, color = onRoute, maxLines = 1) }
         }
     }
 }

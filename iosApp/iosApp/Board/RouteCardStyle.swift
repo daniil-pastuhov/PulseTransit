@@ -148,9 +148,9 @@ extension TripInfo {
     /// The legs a route shows: rides, and walks that take any time (a zero-minute walk is a quay change).
     var cardLegs: [TripLeg] { legs.filter { $0.lineName != nil || $0.durationMinutes > 0 } }
 
-    /// "19:00", or "19:00+1" on a later day; nil when Entur gave no arrival.
+    /// "19:00", or "19:00⁺1" on a later day; nil when Entur gave no arrival.
     var arrivalClock: String? {
-        TripArrivalKt.tripArrival(trip: self).map { $0.dayOffset > 0 ? "\($0.time)+\($0.dayOffset)" : $0.time }
+        TripArrivalKt.tripArrival(trip: self).map { $0.dayOffset > 0 ? "\($0.time)⁺\($0.dayOffset)" : $0.time }
     }
 }
 

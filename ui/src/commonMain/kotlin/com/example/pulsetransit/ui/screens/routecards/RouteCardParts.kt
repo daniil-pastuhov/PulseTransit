@@ -44,6 +44,7 @@ import com.example.pulsetransit.theme.type
 import com.example.pulsetransit.ui.components.LinePill
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.lineColor
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.layout.CaptionChoice
 import com.example.pulsetransit.ui.layout.RouteCardFitting
 import com.example.pulsetransit.ui.layout.RouteCardSize
@@ -453,7 +454,7 @@ internal fun NextEntry(
         }
         if (detail >= NextDetail.FULL) {
             trip.arrivalClock()?.let {
-                Text(stringResource(Res.string.route_arrival, it), style = metrics.caption, color = color, maxLines = 1)
+                Text(withRaisedDays(stringResource(Res.string.route_arrival, it)), style = metrics.caption, color = color, maxLines = 1)
             }
         }
     }
