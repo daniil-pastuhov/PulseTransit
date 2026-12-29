@@ -170,6 +170,8 @@ struct RideQuestionSheet: View {
                     .accessibilityIdentifier("ride.motionNotNow")
                 Button(action: onAllowMotion) { Text(L("ride_motion_allow")).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
+                    .tint(Palette.primary)
+                    .foregroundColor(Palette.onPrimary)
                     .accessibilityIdentifier("ride.motionAllow")
             }
             .font(.pulse(.body, weight: .semibold))

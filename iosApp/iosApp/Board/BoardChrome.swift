@@ -70,6 +70,7 @@ struct EmptyBoard: View {
             Button(L("board_empty_action"), action: onAddStops)
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.primary)
+                .foregroundColor(Palette.onPrimary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, FjordTokens.space6)

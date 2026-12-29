@@ -95,6 +95,8 @@ struct DepartureDetailsView: View {
                                 Label(L("ride_im_on_this"), systemImage: Palette.transportSymbol(selected.transportMode))
                             }
                             .buttonStyle(.borderedProminent)
+                            .tint(Palette.primary)
+                            .foregroundColor(Palette.onPrimary)
                             .accessibilityIdentifier("departureDetails.onBoard")
                             Text(L("ride_im_on_this_hint"))
                                 .font(.pulse(.footnote))

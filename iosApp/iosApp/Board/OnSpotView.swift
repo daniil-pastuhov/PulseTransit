@@ -409,7 +409,7 @@ private struct LocationStatus: View {
                 .foregroundColor(Palette.textSecondary)
                 .frame(maxWidth: 360)
             if prominent {
-                Button(actionTitle, action: action).buttonStyle(.borderedProminent)
+                Button(actionTitle, action: action).buttonStyle(.borderedProminent).tint(Palette.primary).foregroundColor(Palette.onPrimary)
             } else {
                 Button(actionTitle, action: action).buttonStyle(.bordered)
             }
@@ -456,7 +456,7 @@ private struct OutsideNorway: View {
                 ForEach(samplePlaces, id: \.self) { place in
                     let title = L("sample_place_try", place.displayName)
                     if place == samplePlaces[0] {
-                        Button(title) { onTrySamplePlace(place) }.buttonStyle(.borderedProminent)
+                        Button(title) { onTrySamplePlace(place) }.buttonStyle(.borderedProminent).tint(Palette.primary).foregroundColor(Palette.onPrimary)
                     } else {
                         Button(title) { onTrySamplePlace(place) }.buttonStyle(.bordered)
                     }

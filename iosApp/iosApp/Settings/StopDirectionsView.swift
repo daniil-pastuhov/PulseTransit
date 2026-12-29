@@ -39,6 +39,8 @@ struct StopDirectionsView: View {
                 EmptyListMessage(symbol: "icloud.slash", title: L("directions_failed_title"), detail: L("directions_failed_body", name)) {
                     Button(L("try_again")) { viewModel.retryQuays(stopId: stopId) }
                         .buttonStyle(.borderedProminent)
+                        .tint(Palette.primary)
+                        .foregroundColor(Palette.onPrimary)
                         .padding(.top, 4)
                 }
             } else {

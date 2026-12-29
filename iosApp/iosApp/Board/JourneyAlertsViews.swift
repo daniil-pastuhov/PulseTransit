@@ -48,6 +48,8 @@ struct JourneyNotifyButton: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Palette.primary)
+            .foregroundColor(Palette.onPrimary)
             .accessibilityIdentifier("journey.notify")
         }
     }
