@@ -467,7 +467,7 @@ struct OnBoardTripRow: View {
     let isFirst: Bool
 
     var body: some View {
-        let arrival = trip.expectedEndTime.map(isoClockTime) ?? "--:--"
+        let arrival = trip.arrivalClock ?? "--:--"
         let after = trip.doCopy(
             destinationName: trip.destinationName,
             expectedStartTime: trip.expectedStartTime,

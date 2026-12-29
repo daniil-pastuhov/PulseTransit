@@ -73,7 +73,9 @@ import com.example.pulsetransit.ui.components.clockColumnWidth
 import com.example.pulsetransit.ui.components.lineColor
 import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.resources.*
+import com.example.pulsetransit.ui.screens.routecards.arrivalClock
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
@@ -616,7 +618,7 @@ internal fun OnBoardTripRow(
 ) {
     val onRoute = PulseTheme.colors.onRoute
     val nowMillis = rememberNowMillis()
-    val arrival = hhmm(trip.expectedEndTime)
+    val arrival = trip.arrivalClock() ?: hhmm(trip.expectedEndTime)
     val getOff = stringResource(Res.string.ride_route_description, route.getOffName, hhmm(route.getOffTime), arrival)
     val goesOn = route.after.any { it.lineName != null || it.durationMinutes > 0 }
     val description = if (goesOn) getOff + ". " + spokenLegs(trip.copy(legs = route.after)) else getOff
@@ -662,7 +664,7 @@ internal fun OnBoardTripRow(
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.clearAndSetSemantics { }) {
             val minutes = trip.expectedEndTime?.let { minutesUntil(it, nowMillis) }
             minutes?.let { Text(tripDurationText(it.toInt()), style = MaterialTheme.typography.labelLarge, color = onRoute) }
-            Text(stringResource(Res.string.route_arrival, arrival), style = MaterialTheme.typography.labelSmall, color = onRoute)
+            Text(withRaisedDays(stringResource(Res.string.route_arrival, arrival)), style = MaterialTheme.typography.labelSmall, color = onRoute)
         }
     }
 }
