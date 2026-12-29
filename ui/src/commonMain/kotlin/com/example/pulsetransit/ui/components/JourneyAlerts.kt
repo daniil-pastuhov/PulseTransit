@@ -197,7 +197,8 @@ fun FollowedJourneyBar(
             text = stringResource(Res.string.journey_following, journey.trip.destinationName),
             style = MaterialTheme.typography.bodyMedium,
             color = tint,
-            maxLines = 1,
+            // The destination comes last, so larger text needs the second line to show it.
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )

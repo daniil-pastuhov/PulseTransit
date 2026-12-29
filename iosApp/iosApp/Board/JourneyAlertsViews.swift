@@ -136,7 +136,9 @@ struct FollowedJourneyBar: View {
                     Image(systemName: "bell.badge.fill")
                         .accessibilityHidden(true)
                     Text(L("journey_following", journey.trip.destinationName))
-                        .lineLimit(1)
+                        // The destination comes last, so larger text needs the second line to show it.
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
