@@ -1635,6 +1635,12 @@ class StopBoardViewModel(
                 // On board: from the next stop, just before the vehicle gets there. A later page
                 // asks from its own time; the routes then still leave from that stop.
                 val (quayId, atMillis) = onBoard
+                if (options.time == TripTime.Now) {
+                    val now = clock.now().toEpochMilliseconds()
+                    _uiState.value.ride
+                        ?.tripToNextStop(destination, now)
+                        ?.let { return Sourced(listOf(it)) }
+                }
                 val at = (options.time as? TripTime.DepartAt)?.atMillis?.coerceAtLeast(atMillis) ?: atMillis
                 enturRepository.getTripOptionsOnBoard(quayId, at, destination, count, options.copy(time = TripTime.Now))
             }
