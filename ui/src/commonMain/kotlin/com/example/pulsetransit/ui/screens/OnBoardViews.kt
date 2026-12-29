@@ -451,11 +451,11 @@ internal fun RidePanel(
                 val past = nextIndex != null && index < nextIndex
                 val isNext = index == nextIndex
                 RideStopRow(
-                    time = hhmm(stop.expectedTime),
+                    time = hhmm(if (offset == 0) stop.leavesTime else stop.expectedTime),
                     name = stop.name,
                     sub =
                         when {
-                            offset == 0 && past -> stringResource(Res.string.ride_you_got_on, hhmm(stop.expectedDepartureTime ?: stop.expectedTime))
+                            offset == 0 && past -> stringResource(Res.string.ride_you_got_on, hhmm(stop.leavesTime))
                             isNext -> {
                                 val minutes = ((millisOf(stop.expectedTime) ?: nowMillis) - nowMillis) / MILLIS_PER_MINUTE
                                 if (minutes <= 0) {

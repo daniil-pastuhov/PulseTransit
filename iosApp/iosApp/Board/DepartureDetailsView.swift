@@ -333,7 +333,7 @@ private struct RouteColumn: View {
 
     private var ride: String? {
         guard let stops = stops, stops.count > 1, let from = stops.first, let to = stops.last,
-              let minutes = DepartureDetailsKt.minutesBetween(fromTime: from.expectedTime, toTime: to.expectedTime)
+              let minutes = DepartureDetailsKt.minutesBetween(fromTime: from.leavesTime, toTime: to.expectedTime)
         else { return nil }
         return L("details_ride", minutes.intValue, to.name)
     }
@@ -350,7 +350,8 @@ struct RouteStopRow: View {
     var body: some View {
         let isEnd = isFirst || isLast
         HStack(spacing: 8) {
-            Text(clockText(stop.expectedTime, nowMillis: nowMillis))
+            // Where the user boards, when it leaves: it can have arrived minutes before.
+            Text(clockText(isFirst ? stop.leavesTime : stop.expectedTime, nowMillis: nowMillis))
                 .font(.pulse(.subheadline, weight: isEnd ? .bold : .regular))
                 .monospacedDigit()
                 .strikethrough(stop.isCancelled)

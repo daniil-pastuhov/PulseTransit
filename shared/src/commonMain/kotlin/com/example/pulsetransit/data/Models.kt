@@ -89,7 +89,10 @@ data class JourneyStop(
     /** The quay's position, which journey alerts measure the device against. */
     val latitude: Double? = null,
     val longitude: Double? = null,
-)
+) {
+    /** When the trip leaves this stop (reaches it, at the last): what counts where the user boards. */
+    val leavesTime: String get() = expectedDepartureTime ?: expectedTime
+}
 
 data class DepartureGroup(
     val departures: List<Departure>,

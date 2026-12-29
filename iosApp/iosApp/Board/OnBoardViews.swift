@@ -343,7 +343,7 @@ struct RidePanel: View {
         let isLast = index == ride.stops.count - 1
         var detail: String?
         if index == from && isPast {
-            detail = L("ride_you_got_on", isoClockTime(stop.expectedDepartureTime ?? stop.expectedTime))
+            detail = L("ride_you_got_on", isoClockTime(stop.leavesTime))
         } else if isNext {
             let minutes = DepartureDetailsKt.minutesUntil(time: stop.expectedTime, nowMillis: nowMillis)?.int64Value ?? 0
             detail = minutes <= 0 ? L("ride_next_stop_now") : L("ride_next_stop_in", Int(minutes))
@@ -351,7 +351,7 @@ struct RidePanel: View {
             detail = L("ride_last_stop")
         }
         return RideStopRow(
-            time: isoClockTime(stop.expectedTime),
+            time: isoClockTime(index == from ? stop.leavesTime : stop.expectedTime),
             name: stop.name,
             detail: detail,
             getOffFor: getOffFor[index] ?? [],

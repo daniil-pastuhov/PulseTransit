@@ -439,7 +439,7 @@ private fun RouteColumn(
         val last = stops?.lastOrNull()
         val ride =
             stops?.firstOrNull()?.let { from ->
-                last?.let { minutesBetween(from.expectedTime, it.expectedTime) }?.takeIf { stops.size > 1 }?.let {
+                last?.let { minutesBetween(from.leavesTime, it.expectedTime) }?.takeIf { stops.size > 1 }?.let {
                     stringResource(Res.string.details_ride, it.toInt(), last.name)
                 }
             }
@@ -507,7 +507,8 @@ internal fun RouteStopRow(
     val isEnd = isFirst || isLast
     Row(modifier = Modifier.height(IntrinsicSize.Min).heightIn(min = 36.dp)) {
         Text(
-            text = clockText(stop.expectedTime, nowMillis),
+            // Where the user boards, when it leaves: it can have arrived minutes before.
+            text = clockText(if (isFirst) stop.leavesTime else stop.expectedTime, nowMillis),
             style =
                 MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = if (isEnd) FontWeight.SemiBold else FontWeight.Normal,

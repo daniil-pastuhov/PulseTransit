@@ -81,7 +81,8 @@ object JourneyAlertPlanner {
         stops: List<JourneyStop>?,
     ): LegTime? {
         val planned = plannedTime(leg)
-        val start = stops?.firstOrNull()?.let { parseIsoToMillis(it.expectedTime) } ?: planned?.startMillis ?: return null
+        // A train can stand at the boarding stop for minutes: the ride starts as it leaves, not as it arrives.
+        val start = stops?.firstOrNull()?.let { parseIsoToMillis(it.leavesTime) } ?: planned?.startMillis ?: return null
         val end = stops?.lastOrNull()?.let { parseIsoToMillis(it.expectedTime) } ?: planned?.endMillis ?: return null
         return LegTime(start, end)
     }

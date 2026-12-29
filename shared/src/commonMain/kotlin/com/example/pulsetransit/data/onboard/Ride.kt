@@ -132,7 +132,7 @@ data class Ride(
 }
 
 /** When the trip leaves [this] stop (reaches it, at the last), epoch millis. */
-internal fun JourneyStop.leavesAtMillis(): Long? = parseIsoToMillis(expectedDepartureTime ?: expectedTime)
+internal fun JourneyStop.leavesAtMillis(): Long? = parseIsoToMillis(leavesTime)
 
 /** A trip that called at a stop near the user, or at the stop they were at, recently. */
 data class PassingCall(
