@@ -24,14 +24,17 @@ fun List<JourneyStop>.stopsAhead(
     return drop(start)
 }
 
-/** Whole minutes from [fromTime] to [toTime], both ISO-8601; null if either cannot be read. */
+/**
+ * Minutes from [fromTime] to [toTime], both ISO-8601, as their clocks show them, seconds dropped:
+ * 16:30:10 to 16:39:05 is 9 min beside "16:30" and "16:39". Null if either cannot be read.
+ */
 fun minutesBetween(
     fromTime: String,
     toTime: String,
 ): Long? {
     val from = Instant.parseOrNull(fromTime) ?: return null
     val to = Instant.parseOrNull(toTime) ?: return null
-    return (to - from).inWholeMinutes
+    return to.toEpochMilliseconds().floorDiv(MILLIS_PER_MINUTE) - from.toEpochMilliseconds().floorDiv(MILLIS_PER_MINUTE)
 }
 
 /**

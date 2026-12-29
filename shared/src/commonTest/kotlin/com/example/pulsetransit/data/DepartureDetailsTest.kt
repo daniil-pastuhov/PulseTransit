@@ -50,6 +50,7 @@ class DepartureDetailsTest {
     fun `minutes between two stops`() {
         assertEquals(10L, minutesBetween(at(20, 32), at(20, 42)))
         assertNull(minutesBetween("soon", at(20, 42)))
+        assertEquals(9L, minutesBetween("2026-07-15T16:30:10+02:00", "2026-07-15T16:39:05+02:00"), "as the clocks beside it read")
     }
 
     @Test

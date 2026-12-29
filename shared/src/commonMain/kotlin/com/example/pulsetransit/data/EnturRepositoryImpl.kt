@@ -969,7 +969,7 @@ class EnturRepositoryImpl(
             expectedStartTime = pattern.expectedStartTime,
             expectedEndTime = pattern.expectedEndTime,
             lineName = transitLeg?.line?.publicCode ?: transitLeg?.line?.name ?: "?",
-            durationMinutes = (pattern.duration / 60).toInt(),
+            durationMinutes = shownMinutes(pattern.expectedStartTime, pattern.expectedEndTime, pattern.duration),
             originName =
                 transitLeg?.fromPlace?.name ?: pattern.legs
                     .firstOrNull()
@@ -979,12 +979,21 @@ class EnturRepositoryImpl(
         )
     }
 
+    /** How long a trip or ride takes, to match its times as shown; from [seconds] when one is missing. */
+    private fun shownMinutes(
+        start: String?,
+        end: String?,
+        seconds: Long,
+    ): Int = (if (start != null && end != null) minutesBetween(start, end) else null)?.toInt() ?: (seconds / 60).toInt()
+
     private fun parseLeg(leg: LegGraphQL) =
         TripLeg(
             mode = leg.mode,
             lineName = leg.line?.publicCode ?: leg.line?.name,
             fromName = leg.fromPlace?.name,
-            durationMinutes = (leg.duration / 60).toInt(),
+            // A walk keeps its own length, so a transfer of seconds stays out of sight.
+            durationMinutes =
+                if (leg.line == null) (leg.duration / 60).toInt() else shownMinutes(leg.expectedStartTime, leg.expectedEndTime, leg.duration),
             toName = leg.toPlace?.name,
             expectedStartTime = leg.expectedStartTime,
             expectedEndTime = leg.expectedEndTime,
