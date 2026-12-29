@@ -401,6 +401,23 @@ class StopBoardOnSpotTest : BoardTestBase() {
         }
 
     @Test
+    fun `an empty nearby answer far from the stops listed drops them`() =
+        boardTest {
+            onSpot()
+            entur.nearby = listOf(near, far)
+            val vm = locatedBoard()
+
+            entur.nearby = emptyList()
+            advanceTimeBy(20.seconds)
+            emit(LocationResult.Fix(60.05, 7.5, accuracyMeters = 10.0))
+            runCurrent()
+
+            assertEquals(emptyList(), vm.uiState.value.nearbyStops)
+            assertNull(vm.uiState.value.selectedStopId)
+            assertEquals(emptyList(), vm.uiState.value.favorites)
+        }
+
+    @Test
     fun `weather is refetched only after moving far`() =
         boardTest {
             onSpot()

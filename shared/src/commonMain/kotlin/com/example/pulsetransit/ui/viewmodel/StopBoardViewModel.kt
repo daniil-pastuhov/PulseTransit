@@ -169,6 +169,7 @@ class StopBoardViewModel(
         const val WEATHER_MOVE_METERS = 1_000.0
 
         const val NEARBY_RADIUS_KM = 1.0
+        private const val METERS_PER_KM = 1000
 
         // While a heading is trusted, the stop directions are worked out again this often, so an
         // arrow goes as soon as its heading is stale even if no reading comes.
@@ -2515,17 +2516,22 @@ class StopBoardViewModel(
                     stops
                         .map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
                         .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
-                applyNearbyStops(nearby)
+                applyNearbyStops(nearby.ifEmpty { listedStopsStillNear(fix) })
             }
     }
 
+    /**
+     * The geocoder fails silently to an empty list, so an empty answer while stops are already
+     * listed is more likely a failed request than an empty neighbourhood: those within the search
+     * radius of [fix] are kept, seen from there. Further away they are not nearby any more.
+     */
+    private fun listedStopsStillNear(fix: LocationResult.Fix): List<NearbyStop> =
+        _uiState.value.nearbyStops
+            .map { NearbyStop.near(it.stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
+            .filter { (it.distanceMeters ?: 0) <= NEARBY_RADIUS_KM * METERS_PER_KM }
+            .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+
     private fun applyNearbyStops(nearby: List<NearbyStop>) {
-        // The geocoder fails silently to an empty list, so an empty answer while stops are already
-        // listed is more likely a failed request than an empty neighbourhood: keep what we have.
-        if (nearby.isEmpty() && _uiState.value.nearbyStops.isNotEmpty()) {
-            _uiState.update { it.copy(isSearchingNearby = false) }
-            return
-        }
         nearby.firstOrNull()?.takeIf { (it.distanceMeters ?: Int.MAX_VALUE) <= STOP_VISIT_METERS }?.let { closest ->
             stopVisit = StopVisit(closest.stop.id, closest.stop.name, clock.now().toEpochMilliseconds())
         }
