@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -55,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -520,7 +523,20 @@ private fun DestinationsSection(
             }
         }
         if (destinations.isNotEmpty()) SettingsDivider()
-        Column(modifier = Modifier.padding(horizontal = FjordDimens.space4, vertical = FjordDimens.space3)) {
+        // The results open below the field, which the keyboard leaves just in view: scroll them up.
+        val searchInView = remember { BringIntoViewRequester() }
+        LaunchedEffect(state.destinationResults) {
+            if (state.destinationResults.isNotEmpty()) {
+                withFrameNanos {} // laid out with the results
+                searchInView.bringIntoView()
+            }
+        }
+        Column(
+            modifier =
+                Modifier
+                    .bringIntoViewRequester(searchInView)
+                    .padding(horizontal = FjordDimens.space4, vertical = FjordDimens.space3),
+        ) {
             if (destinations.size < max) {
                 OutlinedTextField(
                     value = state.destinationQuery,
