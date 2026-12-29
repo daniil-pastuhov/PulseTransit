@@ -304,6 +304,8 @@ private struct RouteColumn: View {
                 } else {
                     let rail = Palette.transport(departure.transportMode)
                     let boardHere = [departure.platform.map { L("details_platform", $0) }, L("details_board_here")].compactMap { $0 }.joined(separator: " · ")
+                    // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
+                    let lastServed = stops.lastIndex { !$0.isCancelled }
                     ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
                         RouteStopRow(
                             stop: stop,
@@ -311,7 +313,7 @@ private struct RouteColumn: View {
                             isFirst: index == 0,
                             isLast: index == stops.count - 1,
                             railColor: rail,
-                            label: index == 0 ? boardHere : (index == stops.count - 1 ? L("details_last_stop") : nil)
+                            label: index == 0 ? boardHere : (index == lastServed ? L("details_last_stop") : nil)
                         )
                     }
                 }

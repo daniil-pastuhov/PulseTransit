@@ -442,6 +442,8 @@ internal fun RidePanel(
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = FjordDimens.space2))
         val shown = ride.stops.drop(ride.fromIndex)
+        // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
+        val lastServed = ride.stops.indexOfLast { !it.isCancelled }
         val listState = rememberLazyListState()
         // Keeps the next stop in view as the ride goes on, with the stop before it above.
         LaunchedEffect(nextIndex) {
@@ -466,7 +468,7 @@ internal fun RidePanel(
                                     stringResource(Res.string.ride_next_stop_in, minutes.toInt())
                                 }
                             }
-                            index == ride.stops.lastIndex -> stringResource(Res.string.ride_last_stop)
+                            index == lastServed -> stringResource(Res.string.ride_last_stop)
                             else -> null
                         },
                     getOffFor = getOffFor[index].orEmpty(),

@@ -456,6 +456,8 @@ private fun RouteColumn(
                     listOfNotNull(departure.platform?.let { stringResource(Res.string.details_platform, it) }, stringResource(Res.string.details_board_here))
                         .joinToString(" · ")
                 val lastStop = stringResource(Res.string.details_last_stop)
+                // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
+                val lastServed = stops.indexOfLast { !it.isCancelled }
                 LazyColumn {
                     itemsIndexed(stops) { index, stop ->
                         RouteStopRow(
@@ -467,7 +469,7 @@ private fun RouteColumn(
                             label =
                                 when (index) {
                                     0 -> boardHere
-                                    stops.lastIndex -> lastStop
+                                    lastServed -> lastStop
                                     else -> null
                                 },
                         )
