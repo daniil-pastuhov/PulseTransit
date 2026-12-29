@@ -120,6 +120,13 @@ class JourneyTracker(
         fireDue(id, now)
         checkFasterRoute(id, now)
         val latest = store.active.value?.takeIf { it.id == id } ?: return false
+        // Missed, the user never got there: it ends without saying that they arrived.
+        val missed = latest.muted && JourneyAlert.MissedJourney.id in latest.firedAlertIds
+        if (missed && JourneyAlertPlanner.endMillis(latest)?.let { now >= it } == true) {
+            finishedId = id
+            store.finish(now)
+            return false
+        }
         notifier.updateProgress(JourneyPosition.progress(latest, now, _locationLost.value))
         val disabled = store.disabledAlerts()
         notifier.scheduleUpcoming(latest, JourneyAlertPlanner.upcomingAlerts(latest, now).filter { it.alert.kind !in disabled })

@@ -381,6 +381,11 @@ class JourneyTrackerTest {
 
             advanceMinutes(8)
             assertEquals(1, shownIds.count { it == "missed" })
+
+            advanceMinutes(60)
+            assertNull(store.active.value, "over once it would have arrived")
+            assertFalse(notifier.progress.any { it.phase == JourneyPhase.ARRIVED }, "nobody who missed it arrived")
+            assertEquals(listOf(false), notifier.clearedAlerts, "the missed alert stays")
             harness.job.cancel()
         }
 
