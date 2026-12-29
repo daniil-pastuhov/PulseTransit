@@ -60,11 +60,13 @@ abstract class BoardWidget<V : Any> :
     ) {
         val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
         val loadedAt = state[LOADED_AT]
-        if (state[VIEW] == null || loadedAt == null || System.currentTimeMillis() - loadedAt > RELOAD_AFTER_MILLIS) {
-            store(context, id)
-        }
+        val isDue = state[VIEW] == null || loadedAt == null || System.currentTimeMillis() - loadedAt > RELOAD_AFTER_MILLIS
+        // The session may have read the state before this load stored its view, and looks again only
+        // on an update, so the first draw is given the view: a new widget would else stay empty.
+        val loaded = if (isDue) store(context, id) else null
         provideContent {
-            val json = currentState<Preferences>()[VIEW]
+            val stored = currentState<Preferences>()
+            val json = if (loaded != null && (stored[LOADED_AT] ?: 0L) < loaded.atMillis) loaded.json else stored[VIEW]
             WidgetTheme { Content(json?.let { runCatching { decode(it) }.getOrNull() }) }
         }
     }
@@ -81,14 +83,21 @@ abstract class BoardWidget<V : Any> :
     private suspend fun store(
         context: Context,
         id: GlanceId,
-    ) {
+    ): Loaded {
         val configuredId = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)[PLACE_ID]
         val json = encode(load(context, configuredId))
+        val loaded = Loaded(json, System.currentTimeMillis())
         updateAppWidgetState(context, id) { prefs ->
-            prefs[VIEW] = json
-            prefs[LOADED_AT] = System.currentTimeMillis()
+            prefs[VIEW] = loaded.json
+            prefs[LOADED_AT] = loaded.atMillis
         }
+        return loaded
     }
+
+    private class Loaded(
+        val json: String,
+        val atMillis: Long,
+    )
 
     protected fun time(epochMillis: Long): String = clockFormatter.clockText(epochMillis).time
 
