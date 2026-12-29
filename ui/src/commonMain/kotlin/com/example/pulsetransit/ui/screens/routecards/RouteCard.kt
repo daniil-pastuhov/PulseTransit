@@ -45,6 +45,7 @@ import com.example.pulsetransit.ui.components.TemporaryRouteActions
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.loadFailureIcon
 import com.example.pulsetransit.ui.components.rememberPlaceholderPulse
+import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripClockText
 import com.example.pulsetransit.ui.components.tripDurationText
 import com.example.pulsetransit.ui.layout.RouteCardBands
@@ -337,7 +338,7 @@ private fun CardHead(
     val duration = tripDurationText(trip.durationMinutes)
     val arrival = trip.arrivalClock()
     val arrivalText = arrival?.let { stringResource(Res.string.route_arrival, it) }
-    val description = listOfNotNull(title, "$leaveLabel $leave", leavesIn, duration, arrivalText).joinToString(", ")
+    val description = listOfNotNull(title, "$leaveLabel $leave", leavesIn, spokenLegs(trip), duration, arrivalText).joinToString(", ")
     val target = Modifier.clickable(onClick = onOpen).semantics(mergeDescendants = true) { contentDescription = description }
     when {
         density == RouteCardDensity.LINE ->
@@ -662,7 +663,7 @@ internal fun AlternativeRow(
     val leavesIn = leavesInText(trip.expectedStartTime, nowMillis)
     val duration = tripDurationText(trip.durationMinutes)
     val arrivalText = trip.arrivalClock()?.let { stringResource(Res.string.route_arrival, it) }
-    val description = listOfNotNull(isoClock(trip.expectedStartTime), leavesIn, duration, arrivalText).joinToString(", ")
+    val description = listOfNotNull(isoClock(trip.expectedStartTime), leavesIn, spokenLegs(trip), duration, arrivalText).joinToString(", ")
     val rowMetrics =
         if (size == RouteCardSize.COMPACT) metrics else routeCardMetrics(RouteCardSize.COMPACT).copy(padH = metrics.padH, padV = metrics.padV, gap = metrics.gap)
     Row(

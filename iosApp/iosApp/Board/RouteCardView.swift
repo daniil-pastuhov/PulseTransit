@@ -258,7 +258,7 @@ private struct CardHead: View {
     private var arrivalText: String? { trip.arrivalClock.map { L("route_arrival", $0) } }
 
     private var spoken: String {
-        [title, "\(L("route_leave")) \(leave)", leavesIn, duration, arrivalText].compactMap { $0 }.joined(separator: ", ")
+        [title, "\(L("route_leave")) \(leave)", leavesIn, spokenLegs(trip), duration, arrivalText].compactMap { $0 }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -584,7 +584,7 @@ struct AlternativeRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([clock, leavesIn, duration, arrival].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([clock, leavesIn, spokenLegs(trip), duration, arrival].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("routeAlternative")
     }

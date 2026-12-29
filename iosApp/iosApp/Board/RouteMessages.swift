@@ -21,6 +21,13 @@ private struct RouteCardFrame: ViewModifier {
     }
 }
 
+/// The legs in words, "Walk 4 min, R14": the pills and symbols are silent on their own.
+func spokenLegs(_ trip: TripInfo) -> String {
+    let legs = trip.legs.filter { $0.lineName != nil || $0.durationMinutes > 0 }
+    if legs.isEmpty { return L("fastest_route_info", trip.lineName, trip.originName) }
+    return legs.map { $0.lineName ?? L("trip_details_walk", Int($0.durationMinutes)) }.joined(separator: ", ")
+}
+
 /// A trip's legs as a chain that wraps onto more lines, as on Android: "[walk] 9 min → [FLY2] from
 /// Oslo S", line pills in their colours, or its first line and origin if Entur sent no legs.
 /// Zero-minute foot legs are quay transfers. With a `maxLines` limit, as in the route rows, it shows
@@ -32,6 +39,13 @@ struct TripLegs: View {
     var maxLines: Int?
 
     var body: some View {
+        chain
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(spokenLegs(trip)))
+    }
+
+    @ViewBuilder
+    private var chain: some View {
         let legs = trip.legs.filter { $0.lineName != nil || $0.durationMinutes > 0 }
         if legs.isEmpty {
             Text(L("fastest_route_info", trip.lineName, trip.originName))

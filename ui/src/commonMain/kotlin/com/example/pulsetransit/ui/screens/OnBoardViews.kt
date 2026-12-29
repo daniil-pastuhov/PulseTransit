@@ -70,6 +70,7 @@ import com.example.pulsetransit.ui.components.AdaptiveSheet
 import com.example.pulsetransit.ui.components.LinePill
 import com.example.pulsetransit.ui.components.TripLegs
 import com.example.pulsetransit.ui.components.lineColor
+import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripDurationText
 import com.example.pulsetransit.ui.resources.*
 import kotlinx.coroutines.delay
@@ -612,7 +613,9 @@ internal fun OnBoardTripRow(
     val onRoute = PulseTheme.colors.onRoute
     val nowMillis = rememberNowMillis()
     val arrival = hhmm(trip.expectedEndTime)
-    val description = stringResource(Res.string.ride_route_description, route.getOffName, hhmm(route.getOffTime), arrival)
+    val getOff = stringResource(Res.string.ride_route_description, route.getOffName, hhmm(route.getOffTime), arrival)
+    val goesOn = route.after.any { it.lineName != null || it.durationMinutes > 0 }
+    val description = if (goesOn) getOff + ". " + spokenLegs(trip.copy(legs = route.after)) else getOff
     Row(
         modifier =
             Modifier
@@ -646,7 +649,7 @@ internal fun OnBoardTripRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (route.after.any { it.lineName != null || it.durationMinutes > 0 }) {
+            if (goesOn) {
                 TripLegs(trip = trip.copy(legs = route.after), color = onRoute, maxLines = 1)
             } else {
                 Text(stringResource(Res.string.ride_then_arrive), style = MaterialTheme.typography.bodyMedium, color = onRoute)

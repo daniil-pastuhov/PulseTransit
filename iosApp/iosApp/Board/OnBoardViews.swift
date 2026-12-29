@@ -472,6 +472,8 @@ struct OnBoardTripRow: View {
             originName: trip.originName,
             legs: route.after
         )
+        let goesOn = route.after.contains { $0.lineName != nil || $0.durationMinutes > 0 }
+        let getOff = L("ride_route_description", route.getOffName, isoClockTime(route.getOffTime), arrival)
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(isoClockTime(route.getOffTime))
@@ -483,7 +485,7 @@ struct OnBoardTripRow: View {
                 Label(L("ride_off_at", route.getOffName), systemImage: "rectangle.portrait.and.arrow.right")
                     .font(.pulse(.subheadline, weight: .semibold))
                     .lineLimit(1)
-                if after.legs.contains(where: { $0.lineName != nil || $0.durationMinutes > 0 }) {
+                if goesOn {
                     TripLegs(trip: after, color: Palette.onRoute, maxLines: 1)
                 } else {
                     Text(L("ride_then_arrive")).font(.pulse(.subheadline))
@@ -504,7 +506,7 @@ struct OnBoardTripRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("ride_route_description", route.getOffName, isoClockTime(route.getOffTime), arrival))
+        .accessibilityLabel(goesOn ? getOff + ". " + spokenLegs(after) : getOff)
         .accessibilityIdentifier("ride.route")
     }
 }
