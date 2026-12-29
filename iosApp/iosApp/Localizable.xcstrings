@@ -3626,6 +3626,23 @@
         }
       }
     },
+    "journey_progress_walk_at": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walk to %1$@ at %2$@"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå til %1$@ kl. %2$@"
+          }
+        }
+      }
+    },
     "journey_progress_walking": {
       "extractionState": "manual",
       "localizations": {

@@ -127,6 +127,7 @@ object JourneyPosition {
             currentStepIndex = currentStep,
             details = details + notes,
             timeline = timeline(steps),
+            walkStartsAtMillis = step?.startMillis?.takeIf { phase == JourneyPhase.WALKING && it > nowMillis },
         )
         if (currentStep == null) {
             return progress(

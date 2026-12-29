@@ -351,6 +351,7 @@
     <string name="journey_progress_waiting">%1$s fra %2$s</string>
     <string name="journey_progress_riding">Med %1$s til %2$s</string>
     <string name="journey_progress_walking">Går til %1$s</string>
+    <string name="journey_progress_walk_at">Gå til %1$s kl. %2$s</string>
     <string name="journey_progress_arrived">Fremme ved %1$s</string>
     <plurals name="journey_progress_stops_left">
         <item quantity="one">%1$d stopp igjen</item>

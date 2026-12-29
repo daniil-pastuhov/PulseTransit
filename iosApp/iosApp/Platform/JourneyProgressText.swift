@@ -11,7 +11,9 @@ enum JourneyProgressText {
         switch progress.phase {
         case .waiting: return progress.towards.map { L("journey_progress_towards", line, $0) } ?? L("journey_progress_waiting", line, target)
         case .riding: return L("journey_progress_riding", line, target)
-        case .walking: return L("journey_progress_walking", target)
+        case .walking:
+            return progress.walkStartsAtMillis.map { L("journey_progress_walk_at", target, TripTimeKt.clockTimeText(atMillis: $0.int64Value)) }
+                ?? L("journey_progress_walking", target)
         case .arrived: return L("journey_progress_arrived", progress.destinationName)
         }
     }

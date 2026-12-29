@@ -353,6 +353,7 @@
     <string name="journey_progress_waiting">%1$s from %2$s</string>
     <string name="journey_progress_riding">On %1$s to %2$s</string>
     <string name="journey_progress_walking">Walking to %1$s</string>
+    <string name="journey_progress_walk_at">Walk to %1$s at %2$s</string>
     <string name="journey_progress_arrived">Arrived at %1$s</string>
     <plurals name="journey_progress_stops_left">
         <item quantity="one">%1$d stop left</item>
