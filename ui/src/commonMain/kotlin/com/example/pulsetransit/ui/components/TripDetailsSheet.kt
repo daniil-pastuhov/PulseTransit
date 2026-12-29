@@ -52,10 +52,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.JourneyStop
 import com.example.pulsetransit.data.MapAction
@@ -706,6 +708,10 @@ private fun LegFacts(leg: TripLeg) {
     }
 }
 
+/** A column for clock times, [width] at the normal text size and wider with larger text, so none is cut short. */
+@Composable
+internal fun clockColumnWidth(width: Dp): Dp = width * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 /** A time and a stop name; with [delayFrom], the timetabled time struck through and the delay. */
 @Composable
 private fun EndpointRow(
@@ -715,11 +721,11 @@ private fun EndpointRow(
     delayFrom: String? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(32.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 32.dp)) {
         Text(
             text = time?.let { clockText(it, nowMillis) } ?: buildAnnotatedString { append("--:--") },
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.width(56.dp),
+            modifier = Modifier.width(clockColumnWidth(56.dp)),
         )
         Text(
             text = name.orEmpty(),

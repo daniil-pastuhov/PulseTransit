@@ -69,6 +69,7 @@ import com.example.pulsetransit.theme.type
 import com.example.pulsetransit.ui.components.AdaptiveSheet
 import com.example.pulsetransit.ui.components.LinePill
 import com.example.pulsetransit.ui.components.TripLegs
+import com.example.pulsetransit.ui.components.clockColumnWidth
 import com.example.pulsetransit.ui.components.lineColor
 import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripDurationText
@@ -508,7 +509,7 @@ private fun RideStopRow(
         Text(
             time,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.width(52.dp).padding(top = 10.dp),
+            modifier = Modifier.width(clockColumnWidth(52.dp)).padding(top = 10.dp),
         )
         // The rail: the line's colour, a dot per stop, filled at the next one.
         Box(modifier = Modifier.width(24.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {

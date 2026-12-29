@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -502,7 +503,7 @@ fun ReorderableFavoriteList(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(BoardLayout.PAGE_INDICATOR_HEIGHT_DP.dp),
+                        .heightIn(min = BoardLayout.PAGE_INDICATOR_HEIGHT_DP.dp),
             )
         }
     }

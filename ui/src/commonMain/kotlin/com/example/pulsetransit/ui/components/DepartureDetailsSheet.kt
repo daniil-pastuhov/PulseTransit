@@ -517,7 +517,7 @@ internal fun RouteStopRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textDecoration = if (stop.isCancelled) TextDecoration.LineThrough else null,
                 ),
-            modifier = Modifier.width(56.dp).padding(top = 8.dp),
+            modifier = Modifier.width(clockColumnWidth(56.dp)).padding(top = 8.dp),
         )
         // The timeline: a rail through every stop, with a larger dot at both ends.
         Box(modifier = Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
