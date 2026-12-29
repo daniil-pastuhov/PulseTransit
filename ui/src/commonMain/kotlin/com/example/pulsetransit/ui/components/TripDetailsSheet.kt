@@ -725,7 +725,9 @@ private fun EndpointRow(
         Text(
             text = time?.let { clockText(it, nowMillis) } ?: buildAnnotatedString { append("--:--") },
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.width(clockColumnWidth(56.dp)),
+            softWrap = false,
+            // Room for a later day's "00:02⁺¹".
+            modifier = Modifier.width(clockColumnWidth(68.dp)),
         )
         Text(
             text = name.orEmpty(),
