@@ -1,6 +1,7 @@
 package com.example.pulsetransit.ui.viewmodel
 
 import com.example.pulsetransit.data.Sourced
+import com.example.pulsetransit.data.TripLeg
 import com.example.pulsetransit.data.isoOslo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -53,5 +54,30 @@ class StopBoardDepartedTest : BoardTestBase() {
             advanceTimeBy(15.minutes)
             runCurrent()
             assertEquals(listOf("2"), vm.lines(), "the last ones stay rather than say nothing is coming")
+        }
+
+    @Test
+    fun `a route on foot and one whose walk can still wait stay between refreshes`() =
+        boardTest {
+            val clock = virtualClock()
+            val now = clock.now().toEpochMilliseconds()
+            settings.refreshInterval = 0
+            settings.destinations = listOf(oslo.copy(latitude = null, longitude = null))
+            val walk = TripLeg(mode = "foot", durationMinutes = 2, expectedStartTime = isoOslo(now))
+            val metro = TripLeg(mode = "metro", lineName = "2", durationMinutes = 4, expectedStartTime = isoOslo(now + 6 * 60_000))
+            // Entur starts both at the moment it was asked, though the metro leaves in six minutes.
+            val onFoot = trip("Oslo S").copy(lineName = "walk", expectedStartTime = isoOslo(now), legs = listOf(walk))
+            val byMetro = trip("Oslo S").copy(lineName = "2", expectedStartTime = isoOslo(now), legs = listOf(walk, metro))
+            val later = trip("Oslo S").copy(lineName = "3", expectedStartTime = isoOslo(now + 20 * 60_000))
+            entur.tripOptionsTo = { _, _ -> Sourced(listOf(onFoot, byMetro, later)) }
+            val vm = viewModel(clock)
+
+            advanceTimeBy(3.minutes)
+            runCurrent()
+            assertEquals(listOf("walk", "2", "3"), vm.routes())
+
+            advanceTimeBy(2.minutes)
+            runCurrent()
+            assertEquals(listOf("walk", "3"), vm.routes(), "too late to walk to the metro")
         }
 }

@@ -39,6 +39,7 @@ import com.example.pulsetransit.data.hasPassed
 import com.example.pulsetransit.data.isArriveBy
 import com.example.pulsetransit.data.isArrivedFrom
 import com.example.pulsetransit.data.isInNorway
+import com.example.pulsetransit.data.leaveByMillis
 import com.example.pulsetransit.data.legStops
 import com.example.pulsetransit.data.onboard.OnBoardRoute
 import com.example.pulsetransit.data.onboard.PassingCall
@@ -1041,10 +1042,10 @@ class StopBoardViewModel(
         lastDepartedCheckMillis = now
         val cutoff = now - DEPARTED_GRACE_MILLIS
 
-        fun hasLeft(time: String) = (parseMillis(time) ?: Long.MAX_VALUE) < cutoff
+        fun hasLeft(millis: Long?) = (millis ?: Long.MAX_VALUE) < cutoff
         val ahead =
             rawDepartures.mapValues { (_, departures) ->
-                departures.filterNot { hasLeft(it.expectedTime) }.ifEmpty { departures }
+                departures.filterNot { hasLeft(parseMillis(it.expectedTime)) }.ifEmpty { departures }
             }
         if (ahead.any { (stopId, departures) -> departures.size != rawDepartures[stopId]?.size }) {
             rawDepartures = ahead
@@ -1052,7 +1053,7 @@ class StopBoardViewModel(
         }
         val state = _uiState.value
         if (state.ride != null) return
-        val trips = state.fastestTrips.mapValues { (_, trips) -> trips.filterNot { hasLeft(it.expectedStartTime) }.ifEmpty { trips } }
+        val trips = state.fastestTrips.mapValues { (_, trips) -> trips.filterNot { hasLeft(leaveByMillis(it)) }.ifEmpty { trips } }
         if (trips != state.fastestTrips) _uiState.update { it.copy(fastestTrips = trips) }
     }
 
