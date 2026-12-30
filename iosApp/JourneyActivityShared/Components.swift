@@ -4,7 +4,7 @@ import SwiftUI
 // StatusComponents.kt.
 
 /// A line number on its mode's colour. Never truncated: a four-character line ("RE30", "FLY2")
-/// widens the pill instead. Hidden from accessibility; the row's label names the line and mode.
+/// widens the pill instead. VoiceOver reads it: a row that words its own label ignores its children.
 struct LinePill: View {
     let line: String
     let mode: String?
@@ -35,7 +35,6 @@ struct LinePill: View {
             )
             // Never narrower than its number: squeezed, the fill shrank under the text.
             .fixedSize()
-            .accessibilityHidden(true)
     }
 }
 
