@@ -45,11 +45,12 @@ struct SettingsView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                // Removing a stop is undone here; adding one is undone on Add stop, where it happened.
-                let removed = state.pendingUndo as? SettingsViewModelSettingsUndoStopRemoved
+                // Removing a stop or destination is undone here; adding a stop is undone on Add stop, where it happened.
+                let removedName = (state.pendingUndo as? SettingsViewModelSettingsUndoStopRemoved)?.stop.name
+                    ?? (state.pendingUndo as? SettingsViewModelSettingsUndoDestinationRemoved)?.place.name
                 UndoBar(
-                    message: removed.map { L("set_stop_removed", $0.stop.name) },
-                    serial: removed?.serial ?? 0,
+                    message: removedName.map { L("set_stop_removed", $0) },
+                    serial: state.pendingUndo?.serial ?? 0,
                     onUndo: { withAnimation { viewModel.undo() } },
                     onDismiss: { withAnimation { viewModel.dismissUndo() } }
                 )

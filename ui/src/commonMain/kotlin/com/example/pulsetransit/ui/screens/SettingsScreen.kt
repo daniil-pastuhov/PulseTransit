@@ -116,7 +116,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     // Only what is undone here: adding is undone on Add stop, where it happened.
-    SettingsUndoSnackbar(uiState.pendingUndo as? SettingsUndo.StopRemoved, snackbarHostState, viewModel::undo, viewModel::dismissUndo)
+    SettingsUndoSnackbar(uiState.pendingUndo?.takeIf { it !is SettingsUndo.StopAdded }, snackbarHostState, viewModel::undo, viewModel::dismissUndo)
 
     PulseTransitTheme(themeMode = uiState.themeMode) {
         Scaffold(
@@ -829,6 +829,7 @@ internal fun SettingsUndoSnackbar(
             when (undo) {
                 is SettingsUndo.StopRemoved -> getString(Res.string.set_stop_removed, undo.stop.name)
                 is SettingsUndo.StopAdded -> getString(Res.string.set_stop_added, undo.stop.name)
+                is SettingsUndo.DestinationRemoved -> getString(Res.string.set_stop_removed, undo.place.name)
             }
         val result = hostState.showSnackbar(message = message, actionLabel = getString(Res.string.undo), duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) onUndo() else onDismiss()

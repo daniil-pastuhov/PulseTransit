@@ -3,6 +3,7 @@ package com.example.pulsetransit.ui.viewmodel
 import androidx.lifecycle.viewModelScope
 import com.example.pulsetransit.data.AppMode
 import com.example.pulsetransit.data.CoordinateProblem
+import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.Quay
 import com.example.pulsetransit.data.RouteModeGroup
 import com.example.pulsetransit.data.RouteTransportMode
@@ -517,6 +518,29 @@ class SettingsViewModelTest {
 
             vm.removeDestinationStation(oslo.id)
             assertEquals(emptySet(), vm.uiState.value.routeAlternativesShownIds)
+        }
+
+    @Test
+    fun `undoing the removal of a destination restores its place and its schedule`() =
+        settingsTest { vm ->
+            val (a, b, c) = listOf("A", "B", "C").map { StopPlace(id = "NSR:StopPlace:$it", name = it) }
+            val mornings = DestinationSchedule(DestinationSchedule.WEEKDAYS, startMinute = 8 * 60, endMinute = 9 * 60)
+            settings.destinations = listOf(a, b, c)
+            settings.schedules = mapOf(b.id to mornings)
+            settings.alternativesShown = setOf(b.id)
+            vm.loadSettings()
+
+            vm.removeDestinationStation(b.id)
+            assertEquals(listOf(a, c), vm.uiState.value.destinationStations)
+            assertTrue(vm.uiState.value.pendingUndo is SettingsViewModel.SettingsUndo.DestinationRemoved)
+
+            vm.undo()
+
+            assertEquals(listOf(a, b, c), settings.destinations)
+            assertEquals(listOf(a, b, c), vm.uiState.value.destinationStations)
+            assertEquals(mapOf(b.id to mornings), vm.uiState.value.destinationSchedules)
+            assertEquals(setOf(b.id), vm.uiState.value.routeAlternativesShownIds)
+            assertNull(vm.uiState.value.pendingUndo)
         }
 
     private val today = 1_793_174_400_000L / 86_400_000L

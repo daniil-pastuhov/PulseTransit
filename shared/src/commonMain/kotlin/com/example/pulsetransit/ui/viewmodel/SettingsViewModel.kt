@@ -173,6 +173,15 @@ class SettingsViewModel(
             val stop: StopPlace,
             override val serial: Long,
         ) : SettingsUndo
+
+        /** [place] was removed from position [index] of the destinations, with what was set for it. */
+        data class DestinationRemoved(
+            val place: StopPlace,
+            val index: Int,
+            val schedule: DestinationSchedule?,
+            val alternativesShown: Boolean,
+            override val serial: Long,
+        ) : SettingsUndo
     }
 
     private companion object {
@@ -644,6 +653,7 @@ class SettingsViewModel(
                     )
                 }
             }
+            is SettingsUndo.DestinationRemoved -> restoreDestination(pending)
             null -> return
         }
         _uiState.update { it.copy(pendingUndo = null) }
@@ -672,6 +682,22 @@ class SettingsViewModel(
             )
         }
         if (removed.stop.id !in _uiState.value.favoriteStopsWithQuays) fetchQuaysForStop(removed.stop.id)
+    }
+
+    private fun restoreDestination(removed: SettingsUndo.DestinationRemoved) {
+        val id = removed.place.id
+        settingsRepository.addDestinationStation(removed.place)
+        val ids =
+            settingsRepository
+                .getDestinationStations()
+                .map { it.id }
+                .filter { it != id }
+                .toMutableList()
+        ids.add(removed.index.coerceAtMost(ids.size), id)
+        settingsRepository.reorderDestinationStations(ids)
+        settingsRepository.setDestinationSchedule(id, removed.schedule)
+        settingsRepository.setRouteAlternativesShown(id, removed.alternativesShown)
+        showDestinations()
     }
 
     private var undoSerial = 0L
@@ -741,8 +767,25 @@ class SettingsViewModel(
         _uiState.update { it.copy(destinationStations = settingsRepository.getDestinationStations()) }
     }
 
+    /** Removes the destination at once, with its schedule; [undo] puts both back. */
     fun removeDestinationStation(stopId: String) {
+        val destinations = settingsRepository.getDestinationStations()
+        val index = destinations.indexOfFirst { it.id == stopId }
+        if (index < 0) return
+        val removed =
+            SettingsUndo.DestinationRemoved(
+                place = destinations[index],
+                index = index,
+                schedule = settingsRepository.getDestinationSchedules()[stopId],
+                alternativesShown = stopId in settingsRepository.getRouteAlternativesShownIds(),
+                serial = nextUndoSerial(),
+            )
         settingsRepository.removeDestinationStation(stopId)
+        showDestinations()
+        _uiState.update { it.copy(pendingUndo = removed) }
+    }
+
+    private fun showDestinations() {
         _uiState.update {
             it.copy(
                 destinationStations = settingsRepository.getDestinationStations(),
