@@ -38,6 +38,7 @@ import com.example.pulsetransit.data.earliestArriving
 import com.example.pulsetransit.data.hasPassed
 import com.example.pulsetransit.data.isArriveBy
 import com.example.pulsetransit.data.isArrivedFrom
+import com.example.pulsetransit.data.isHiddenBy
 import com.example.pulsetransit.data.isInNorway
 import com.example.pulsetransit.data.leaveByMillis
 import com.example.pulsetransit.data.legStops
@@ -1271,7 +1272,7 @@ class StopBoardViewModel(
         limit: Int,
         result: Sourced<List<Departure>>,
     ) {
-        val departures = result.data.filter { it.line !in _uiState.value.filteredLines }
+        val departures = result.data.filterNot { it.isHiddenBy(_uiState.value.filteredLines) }
         rawDepartures = rawDepartures + (stopId to departures)
         stopFetchedAt = stopFetchedAt + (stopId to result.fetchedAtMillis)
         val isLive = !result.failed && !result.isFromCache

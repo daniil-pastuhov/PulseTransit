@@ -72,6 +72,12 @@ data class Departure(
     val serviceDate: String? = null,
 )
 
+/**
+ * Whether the user has filtered out this departure's line. A flight also answers to its line's name
+ * ("Oslo-Bergen"), which it was listed and filtered by before it was shown by its number.
+ */
+fun Departure.isHiddenBy(filteredLines: Set<String>): Boolean = line in filteredLines || (transportMode == "air" && lineName in filteredLines)
+
 /** One stop on a trip, from [EnturRepository.getJourneyStops]. */
 @Serializable
 data class JourneyStop(

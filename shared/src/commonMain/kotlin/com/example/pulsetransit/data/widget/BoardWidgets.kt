@@ -5,6 +5,7 @@ import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.WeatherInfo
+import com.example.pulsetransit.data.isHiddenBy
 import kotlinx.datetime.LocalDateTime
 import kotlin.time.Instant
 
@@ -52,7 +53,7 @@ fun widgetDepartureRows(
     val rows = LinkedHashMap<Pair<String, String>, MutableList<Departure>>()
     departures
         .asSequence()
-        .filter { it.line !in hiddenLines }
+        .filterNot { it.isHiddenBy(hiddenLines) }
         .filter { showCancelled || !it.isCancelled }
         .filter { departure ->
             val millis = Instant.parseOrNull(departure.expectedTime)?.toEpochMilliseconds()
