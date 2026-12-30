@@ -148,7 +148,7 @@ extension TripInfo {
     /// The legs a route shows: rides, and walks that take any time (a zero-minute walk is a quay change).
     var cardLegs: [TripLeg] { legs.filter { $0.lineName != nil || $0.durationMinutes > 0 } }
 
-    /// "19:00", or "19:00⁺1" on a day after today, as the departure beside it; nil when Entur gave no arrival.
+    /// "19:00", or "19:00⁺¹" on a day after today, as the departure beside it; nil when Entur gave no arrival.
     func arrivalClock(nowMillis: Int64) -> String? {
         guard let end = expectedEndTime, DepartureCountdownKt.departureClock(time: end, nowMillis: nowMillis) != nil else { return nil }
         return clockText(end, nowMillis: nowMillis)

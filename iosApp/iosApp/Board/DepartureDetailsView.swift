@@ -403,15 +403,21 @@ func inTimeText(_ minutes: Int64) -> String {
         : L("details_in_hours", Int(minutes / 60), Int(minutes % 60))
 }
 
-/// "HH:mm", with the board's "⁺1" when it falls on a later day.
+/// "HH:mm", with the board's "⁺¹" when it falls on a later day.
 func clockText(_ time: String, nowMillis: Int64) -> String {
     guard let clock = DepartureCountdownKt.departureClock(time: time, nowMillis: nowMillis) else { return "?" }
     let text = clockFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(clock.epochMillis) / 1000))
-    return clock.dayOffset > 0 ? "\(text)⁺\(clock.dayOffset)" : text
+    return clock.dayOffset > 0 ? text + raisedDays(clock.dayOffset) : text
+}
+
+/// "⁺¹": how many days later, sign and digits both raised.
+func raisedDays(_ days: Int32) -> String {
+    let digits = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
+    return "⁺" + String(String(days).compactMap(\.wholeNumberValue).map { digits[$0] })
 }
 
 /// The widest `clockText`, for the columns of times that line up down a list.
-let widestClockText = "00:00⁺1"
+let widestClockText = "00:00⁺¹"
 
 extension View {
     /// Keeps this view on one line in a column as wide as `widest`, or wider if it needs to be.

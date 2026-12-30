@@ -424,7 +424,7 @@ enum DepartureTimes {
         return clockFormatter.string(from: date)
     }
 
-    /// "Now", "5 min" up to the shared cutoff, then the clock time, marked "⁺1" beyond today.
+    /// "Now", "5 min" up to the shared cutoff, then the clock time, marked "⁺¹" beyond today.
     static func text(_ countdown: DepartureCountdown) -> String {
         switch onEnum(of: countdown) {
         case .now:
@@ -434,7 +434,7 @@ enum DepartureTimes {
         case let .clock(clock):
             let time = clockFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(clock.epochMillis) / 1000))
             // Beyond today only when the search was widened; marked like a printed timetable.
-            return clock.dayOffset > 0 ? "\(time)⁺\(clock.dayOffset)" : time
+            return clock.dayOffset > 0 ? time + raisedDays(clock.dayOffset) : time
         case .unknown:
             return "?"
         }
