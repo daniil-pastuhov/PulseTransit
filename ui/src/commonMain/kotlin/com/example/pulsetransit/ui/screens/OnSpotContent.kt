@@ -102,6 +102,7 @@ import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
 import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
+import com.example.pulsetransit.ui.components.loadFailureIcon
 import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
 import com.example.pulsetransit.ui.components.withRaisedDays
@@ -1135,7 +1136,14 @@ private fun NearbyStopSection(
                     .padding(FjordDimens.space4),
             contentAlignment = Alignment.Center,
         ) {
-            if (uiState.isSearchingNearby || uiState.nearbyStops.isNotEmpty()) {
+            if (uiState.isNearbyFailed) {
+                // Not "No stops": nobody could say. Searched again with every refresh.
+                ScreenMessage(
+                    title = stringResource(if (uiState.isOnline) Res.string.nearby_failed_title else Res.string.stale_no_internet_title),
+                    body = stringResource(if (uiState.isOnline) Res.string.panel_failed_body else Res.string.nearby_offline_body),
+                    icon = loadFailureIcon(uiState.isOnline),
+                )
+            } else if (uiState.isSearchingNearby || uiState.nearbyStops.isNotEmpty()) {
                 LoadingPlaceholderList()
             } else {
                 // Empty, not an error: routes still work, as the planner includes the walk.

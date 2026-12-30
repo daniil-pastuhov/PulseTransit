@@ -523,10 +523,11 @@ private fun DestinationsSection(
             }
         }
         if (destinations.isNotEmpty()) SettingsDivider()
-        // The results open below the field, which the keyboard leaves just in view: scroll them up.
+        // The results, or that there are none, open below the field, which the keyboard leaves just in view: scroll them up.
         val searchInView = remember { BringIntoViewRequester() }
-        LaunchedEffect(state.destinationResults) {
-            if (state.destinationResults.isNotEmpty()) {
+        val answered = state.destinationQuery.isNotBlank() && !state.isSearchingDestination
+        LaunchedEffect(state.destinationResults, answered) {
+            if (answered) {
                 withFrameNanos {} // laid out with the results
                 searchInView.bringIntoView()
             }
@@ -555,11 +556,22 @@ private fun DestinationsSection(
                     }
                 }
                 if (state.destinationQuery.isNotBlank() && !state.isSearchingDestination && state.destinationResults.isEmpty()) {
+                    val failed = state.isDestinationSearchFailed
                     Text(
-                        stringResource(Res.string.search_route_no_results),
+                        stringResource(if (failed) Res.string.search_failed_title else Res.string.search_route_no_results),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = FjordDimens.space3),
                     )
+                    if (failed) {
+                        Text(
+                            stringResource(Res.string.lookup_failed_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = { viewModel.onDestinationQueryChanged(state.destinationQuery) }) {
+                            Text(stringResource(Res.string.try_again))
+                        }
+                    }
                 }
                 state.destinationResults
                     .filter { result -> destinations.none { it.id == result.id } }

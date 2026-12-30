@@ -564,6 +564,20 @@ class EnturRepositoryImplTest {
         }
 
     @Test
+    fun `a search that fails is not the same as one that finds nothing`() =
+        runTest {
+            val offline = EnturRepositoryImpl(client(MockEngine { throw IOException("offline") }), departureCache, tripCache)
+            assertNull(offline.searchStopPlaces("Blindern"))
+            assertNull(offline.searchPlaces("Blindern", focusLat = null, focusLon = null))
+            assertNull(offline.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
+
+            val nothing = EnturRepositoryImpl(client(jsonOk("""{"features":[]}""")), departureCache, tripCache)
+            assertEquals(emptyList(), nothing.searchStopPlaces("Blindern"))
+            assertEquals(emptyList(), nothing.searchPlaces("Blindern", focusLat = null, focusLon = null))
+            assertEquals(emptyList(), nothing.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
+        }
+
+    @Test
     fun `stop and place searches are limited to Norway`() =
         runTest {
             val countries = mutableListOf<String?>()
@@ -607,7 +621,7 @@ class EnturRepositoryImplTest {
                 }
             val repo = EnturRepositoryImpl(client(engine), departureCache, tripCache)
 
-            val street = repo.searchPlaces("Kristine Bonnevies", focusLat = null, focusLon = null).single()
+            val street = repo.searchPlaces("Kristine Bonnevies", focusLat = null, focusLon = null)!!.single()
 
             assertEquals(true, layers?.split(",")?.contains("street"))
             assertEquals(PlaceKind.ADDRESS, street.kind)

@@ -4255,6 +4255,23 @@
         }
       }
     },
+    "lookup_failed_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the internet connection and try again."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sjekk internettforbindelsen og prøv igjen."
+          }
+        }
+      }
+    },
     "lux_value": {
       "extractionState": "manual",
       "localizations": {
@@ -4479,6 +4496,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Flytt opp"
+          }
+        }
+      }
+    },
+    "nearby_failed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t look up stops nearby"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke søke etter stoppesteder i nærheten"
+          }
+        }
+      }
+    },
+    "nearby_offline_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops near you show as soon as you’re online."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppesteder i nærheten vises så snart du er på nett."
           }
         }
       }
@@ -7543,6 +7594,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Holdeplass, adresse eller sted…"
+          }
+        }
+      }
+    },
+    "search_failed_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t search"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kunne ikke søke"
           }
         }
       }

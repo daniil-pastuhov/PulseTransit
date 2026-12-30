@@ -222,6 +222,10 @@
     <string name="back_to_nearest">Tilbake til nærmeste</string>
     <string name="choose_stop">Velg stoppested</string>
     <string name="no_stops_nearby">Ingen stoppesteder innen 1 km.</string>
+    <string name="nearby_failed_title">Kunne ikke søke etter stoppesteder i nærheten</string>
+    <string name="search_failed_title">Kunne ikke søke</string>
+    <string name="lookup_failed_body">Sjekk internettforbindelsen og prøv igjen.</string>
+    <string name="nearby_offline_body">Stoppesteder i nærheten vises så snart du er på nett.</string>
     <string name="add_destination">Legg til reisemål</string>
     <string name="search_route">Finn en reise</string>
     <string name="search_route_no_results">Fant ingen steder</string>

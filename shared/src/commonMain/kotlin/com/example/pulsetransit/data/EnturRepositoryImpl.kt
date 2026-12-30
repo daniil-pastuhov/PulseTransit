@@ -330,7 +330,7 @@ class EnturRepositoryImpl(
         val operator: NamedGraphQL? = null,
     )
 
-    override suspend fun searchStopPlaces(query: String): List<StopPlace> {
+    override suspend fun searchStopPlaces(query: String): List<StopPlace>? {
         if (query.isBlank()) return emptyList()
         return try {
             val response: GeoJsonResponse =
@@ -346,7 +346,7 @@ class EnturRepositoryImpl(
             response.features.mapNotNull { it.toStopPlace() }
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            null
         }
     }
 
@@ -354,7 +354,7 @@ class EnturRepositoryImpl(
         query: String,
         focusLat: Double?,
         focusLon: Double?,
-    ): List<StopPlace> {
+    ): List<StopPlace>? {
         if (query.isBlank()) return emptyList()
         return try {
             val response: GeoJsonResponse =
@@ -376,7 +376,7 @@ class EnturRepositoryImpl(
             response.features.mapNotNull { it.toStopPlace() }
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            null
         }
     }
 
@@ -424,7 +424,7 @@ class EnturRepositoryImpl(
         lat: Double,
         lon: Double,
         radiusKm: Double,
-    ): List<StopPlace> =
+    ): List<StopPlace>? =
         try {
             val response: GeoJsonResponse =
                 client
@@ -441,7 +441,7 @@ class EnturRepositoryImpl(
             response.features.mapNotNull { it.toStopPlace() }
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            null
         }
 
     // Length here is the inlined GraphQL query string, not branching logic.

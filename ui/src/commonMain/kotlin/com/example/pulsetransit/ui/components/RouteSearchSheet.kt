@@ -147,7 +147,7 @@ fun RouteSearchSheet(
             TripTimeChip(time = state.temporaryTripTime, onTimeChange = changeTime, modifier = Modifier.padding(top = 4.dp))
             val place = picked
             if (place == null) {
-                PlaceResults(state, pick)
+                PlaceResults(state, pick, onRetry = { onQueryChange(state.routeSearchQuery) })
             } else {
                 RouteResults(
                     state = state,
@@ -192,6 +192,7 @@ private const val SKELETON_ROWS = 4
 private fun PlaceResults(
     state: StopBoardViewModel.UiState,
     onPick: (StopPlace) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val query = state.routeSearchQuery
     val results = state.routeSearchResults
@@ -211,6 +212,16 @@ private fun PlaceResults(
             }
         }
         state.isSearchingRoutePlaces && results.isEmpty() -> RowSkeletons()
+        results.isEmpty() && state.isRouteSearchFailed ->
+            Column(modifier = Modifier.padding(vertical = FjordDimens.space4)) {
+                Text(stringResource(Res.string.search_failed_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(Res.string.lookup_failed_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = FjordDimens.space3)) { Text(stringResource(Res.string.try_again)) }
+            }
         results.isEmpty() ->
             Column(modifier = Modifier.padding(vertical = FjordDimens.space4)) {
                 Text(stringResource(Res.string.search_route_no_results), style = MaterialTheme.typography.titleMedium)

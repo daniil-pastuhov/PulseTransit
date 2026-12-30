@@ -133,8 +133,8 @@ class FakeEnturRepository : EnturRepository {
         tripTo(to).let { Sourced(listOfNotNull(it.data), it.fetchedAtMillis, it.failed) }
     }
 
-    /** Stops [getNearbyStopPlaces] answers with, whatever the coordinates. */
-    var nearby: List<StopPlace> = emptyList()
+    /** Stops [getNearbyStopPlaces] answers with, whatever the coordinates; null for a failed request. */
+    var nearby: List<StopPlace>? = emptyList()
     var nearbyCalls = 0
     var lastNearbyCoords: Pair<Double, Double>? = null
 
@@ -150,10 +150,13 @@ class FakeEnturRepository : EnturRepository {
         }
     }
 
-    override suspend fun searchStopPlaces(query: String) = emptyList<StopPlace>()
+    /** What [searchStopPlaces] answers with; like the real one, it answers even when cancelled. */
+    var stopPlaces: suspend (String) -> List<StopPlace>? = { emptyList() }
+
+    override suspend fun searchStopPlaces(query: String) = stopPlaces(query)
 
     /** What [searchPlaces] answers with, by query; the queries it was asked, in order. */
-    var places: (String) -> List<StopPlace> = { emptyList() }
+    var places: (String) -> List<StopPlace>? = { emptyList() }
     val placeQueries = mutableListOf<String>()
     var lastPlaceFocus: Pair<Double?, Double?>? = null
 
@@ -161,7 +164,7 @@ class FakeEnturRepository : EnturRepository {
         query: String,
         focusLat: Double?,
         focusLon: Double?,
-    ): List<StopPlace> {
+    ): List<StopPlace>? {
         placeQueries += query
         lastPlaceFocus = focusLat to focusLon
         return places(query)
@@ -171,7 +174,7 @@ class FakeEnturRepository : EnturRepository {
         lat: Double,
         lon: Double,
         radiusKm: Double,
-    ): List<StopPlace> {
+    ): List<StopPlace>? {
         nearbyCalls++
         lastNearbyCoords = lat to lon
         return nearby

@@ -237,6 +237,8 @@ class StopBoardViewModel(
         val location: OnSpotLocation = OnSpotLocation.Idle,
         /** On-spot mode only: stops near the device, nearest first. */
         val nearbyStops: List<NearbyStop> = emptyList(),
+        /** On-spot mode only: the last search for nearby stops failed, so an empty [nearbyStops] says nothing. */
+        val isNearbyFailed: Boolean = false,
         /** On-spot mode only: the stop whose departures are shown. */
         val selectedStopId: String? = null,
         /** On-spot mode only: the user picked [selectedStopId], so it no longer follows the nearest. */
@@ -261,6 +263,8 @@ class StopBoardViewModel(
         val temporaryTripTime: TripTime = TripTime.Now,
         val routeSearchQuery: String = "",
         val routeSearchResults: List<StopPlace> = emptyList(),
+        /** The search failed, so empty [routeSearchResults] do not mean that nothing matches. */
+        val isRouteSearchFailed: Boolean = false,
         val isSearchingRoutePlaces: Boolean = false,
         val isFullScreenMode: Boolean = false,
         val isAlwaysOnEnabled: Boolean = false,
@@ -894,6 +898,7 @@ class StopBoardViewModel(
                 staleAgeMinutes = null,
                 location = OnSpotLocation.Idle,
                 nearbyStops = emptyList(),
+                isNearbyFailed = false,
                 selectedStopId = null,
                 isStopPinned = false,
                 isSearchingNearby = false,
@@ -902,6 +907,7 @@ class StopBoardViewModel(
                 temporaryTripTime = TripTime.Now,
                 routeSearchQuery = "",
                 routeSearchResults = emptyList(),
+                isRouteSearchFailed = false,
                 isSearchingRoutePlaces = false,
                 ride = null,
                 rideNextStopIndex = null,
@@ -1150,6 +1156,8 @@ class StopBoardViewModel(
 
     fun refreshData() {
         refreshRideStops()
+        // Otherwise only moving searches again, and a device lying still would never find its stop.
+        if (isOnSpot && _uiState.value.isNearbyFailed) follower.latestFix?.let(::refreshNearbyStops)
         refreshDepartures()
         refreshFastestTrip()
 
@@ -1820,7 +1828,7 @@ class StopBoardViewModel(
         _uiState.update { it.copy(routeSearchQuery = query) }
         routeSearchJob?.cancel()
         if (query.isBlank()) {
-            _uiState.update { it.copy(routeSearchResults = emptyList(), isSearchingRoutePlaces = false) }
+            _uiState.update { it.copy(routeSearchResults = emptyList(), isRouteSearchFailed = false, isSearchingRoutePlaces = false) }
             return
         }
         routeSearchJob =
@@ -1831,7 +1839,7 @@ class StopBoardViewModel(
                 val lon = if (isOnSpot) follower.latestFix?.longitude else settingsRepository.getSavedLongitude()
                 val results = enturRepository.searchPlaces(query, lat, lon)
                 ensureActive() // see fetchStopDepartures
-                _uiState.update { it.copy(routeSearchResults = results, isSearchingRoutePlaces = false) }
+                _uiState.update { it.copy(routeSearchResults = results.orEmpty(), isRouteSearchFailed = results == null, isSearchingRoutePlaces = false) }
             }
     }
 
@@ -1846,7 +1854,7 @@ class StopBoardViewModel(
 
     private fun forgetRouteSearch() {
         routeSearchJob?.cancel()
-        _uiState.update { it.copy(routeSearchQuery = "", routeSearchResults = emptyList(), isSearchingRoutePlaces = false) }
+        _uiState.update { it.copy(routeSearchQuery = "", routeSearchResults = emptyList(), isRouteSearchFailed = false, isSearchingRoutePlaces = false) }
     }
 
     /**
@@ -2097,6 +2105,7 @@ class StopBoardViewModel(
                 isOutsideNorway = false,
                 location = OnSpotLocation.Idle,
                 nearbyStops = emptyList(),
+                isNearbyFailed = false,
                 selectedStopId = null,
                 isStopPinned = false,
                 isSearchingNearby = false,
@@ -2526,18 +2535,18 @@ class StopBoardViewModel(
             viewModelScope.launch {
                 val stops = enturRepository.getNearbyStopPlaces(fix.latitude, fix.longitude, NEARBY_RADIUS_KM)
                 ensureActive() // see fetchStopDepartures
+                _uiState.update { it.copy(isNearbyFailed = stops == null) }
                 val nearby =
                     stops
-                        .map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
-                        .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
-                applyNearbyStops(nearby.ifEmpty { listedStopsStillNear(fix) })
+                        ?.map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
+                        ?.sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+                applyNearbyStops(nearby ?: listedStopsStillNear(fix))
             }
     }
 
     /**
-     * The geocoder fails silently to an empty list, so an empty answer while stops are already
-     * listed is more likely a failed request than an empty neighbourhood: those within the search
-     * radius of [fix] are kept, seen from there. Further away they are not nearby any more.
+     * What to show when the search fails: the stops already listed within the search radius of [fix],
+     * seen from there. Further away they are not nearby any more.
      */
     private fun listedStopsStillNear(fix: LocationResult.Fix): List<NearbyStop> =
         _uiState.value.nearbyStops

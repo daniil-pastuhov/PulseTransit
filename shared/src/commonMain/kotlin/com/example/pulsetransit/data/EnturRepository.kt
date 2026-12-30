@@ -4,23 +4,25 @@ import com.example.pulsetransit.data.onboard.PassingCall
 
 @Suppress("TooManyFunctions") // one per Entur question the app asks
 interface EnturRepository {
-    suspend fun searchStopPlaces(query: String): List<StopPlace>
+    /** Stops by name; null when the request failed, which is not the same as nothing found. */
+    suspend fun searchStopPlaces(query: String): List<StopPlace>?
 
     /**
      * Stops, addresses, streets, points of interest and named places, for picking a trip
-     * destination. Results near the focus point, when given, rank higher.
+     * destination. Results near the focus point, when given, rank higher. Null when the request failed.
      */
     suspend fun searchPlaces(
         query: String,
         focusLat: Double? = null,
         focusLon: Double? = null,
-    ): List<StopPlace>
+    ): List<StopPlace>?
 
+    /** The stops around a position; null when the request failed, which is not the same as there being none. */
     suspend fun getNearbyStopPlaces(
         lat: Double,
         lon: Double,
         radiusKm: Double,
-    ): List<StopPlace>
+    ): List<StopPlace>?
 
     /**
      * Departures for a stop. If the request fails, the last good response is served from the

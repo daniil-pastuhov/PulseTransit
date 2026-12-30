@@ -90,6 +90,7 @@ struct SettingsView: View {
                 // The keyboard covered the field, and the results listed under it: bring them to the top.
                 .onChange(of: isAddingDestination) { if $0 { showAddField(proxy) } }
                 .onChange(of: model.state.destinationResults.count) { if $0 > 0 && isAddingDestination { showAddField(proxy) } }
+                .onChange(of: model.state.isDestinationSearchFailed) { if $0 && isAddingDestination { showAddField(proxy) } }
         }
     }
 
@@ -411,7 +412,16 @@ private struct DestinationsSection: View {
                 if state.isSearchingDestination && state.destinationResults.isEmpty {
                     ProgressView()
                 } else if !state.destinationQuery.trimmingCharacters(in: .whitespaces).isEmpty && state.destinationResults.isEmpty {
-                    Text(L("search_route_no_results")).font(.pulse(.subheadline))
+                    if state.isDestinationSearchFailed {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("search_failed_title")).font(.pulse(.subheadline))
+                            Text(L("lookup_failed_body")).font(.pulse(.footnote)).foregroundColor(Palette.textSecondary)
+                            Button(L("try_again")) { viewModel.onDestinationQueryChanged(newQuery: state.destinationQuery) }
+                                .buttonStyle(.borderless)
+                        }
+                    } else {
+                        Text(L("search_route_no_results")).font(.pulse(.subheadline))
+                    }
                 }
                 ForEach(state.destinationResults.filter { result in !state.destinationStations.contains { $0.id == result.id } }, id: \.id) { place in
                     Button { viewModel.addDestinationStation(stopPlace: place) } label: {

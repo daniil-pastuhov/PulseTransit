@@ -112,6 +112,14 @@ struct RouteSearchView: View {
             }
         } else if state.isSearchingRoutePlaces && state.routeSearchResults.isEmpty {
             ProgressView().frame(maxWidth: .infinity)
+        } else if state.routeSearchResults.isEmpty && state.isRouteSearchFailed {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("search_failed_title")).font(.pulse(.headline))
+                Text(L("lookup_failed_body")).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
+                Button(L("try_again")) { viewModel.onRouteSearchQueryChanged(query: state.routeSearchQuery) }
+                    .buttonStyle(.borderless)
+                    .padding(.top, 4)
+            }
         } else if state.routeSearchResults.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("search_route_no_results")).font(.pulse(.headline))

@@ -223,6 +223,10 @@
     <string name="back_to_nearest">Back to nearest</string>
     <string name="choose_stop">Choose stop</string>
     <string name="no_stops_nearby">No stops within 1 km.</string>
+    <string name="nearby_failed_title">Couldn’t look up stops nearby</string>
+    <string name="search_failed_title">Couldn’t search</string>
+    <string name="lookup_failed_body">Check the internet connection and try again.</string>
+    <string name="nearby_offline_body">Stops near you show as soon as you’re online.</string>
     <string name="add_destination">Add destination</string>
     <string name="search_route">Find a route</string>
     <string name="search_route_no_results">No places found</string>

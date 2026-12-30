@@ -53,6 +53,7 @@ import com.example.pulsetransit.ui.components.CalloutTone
 import com.example.pulsetransit.ui.components.PlaceKindIcon
 import com.example.pulsetransit.ui.components.PlaceholderBlock
 import com.example.pulsetransit.ui.components.ScreenMessage
+import com.example.pulsetransit.ui.components.loadFailureIcon
 import com.example.pulsetransit.ui.components.rememberPlaceholderPulse
 import com.example.pulsetransit.ui.resources.*
 import com.example.pulsetransit.ui.viewmodel.SettingsViewModel
@@ -154,6 +155,15 @@ private fun NearbyList(
         state.latitude == null || state.longitude == null ->
             Text(stringResource(Res.string.add_stop_no_location), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.nearbyStops.isEmpty() && state.isSearchingNearby -> StopListSkeleton(stringResource(Res.string.add_stop_nearby))
+        state.nearbyStops.isEmpty() && state.isNearbyFailed ->
+            ScreenMessage(
+                title = stringResource(Res.string.nearby_failed_title),
+                body = stringResource(Res.string.lookup_failed_body),
+                icon = loadFailureIcon(isOnline = true),
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+                action = { FilledTonalButton(onClick = viewModel::retryNearbyStops) { Text(stringResource(Res.string.try_again)) } },
+            )
         state.nearbyStops.isEmpty() ->
             ScreenMessage(
                 title = stringResource(Res.string.add_stop_none_nearby),
@@ -182,6 +192,15 @@ private fun ResultsList(
 ) {
     when {
         state.searchResults.isEmpty() && state.isSearching -> StopListSkeleton(stringResource(Res.string.add_stop_results))
+        state.searchResults.isEmpty() && state.isSearchFailed ->
+            ScreenMessage(
+                title = stringResource(Res.string.search_failed_title),
+                body = stringResource(Res.string.lookup_failed_body),
+                icon = loadFailureIcon(isOnline = true),
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+                action = { FilledTonalButton(onClick = { viewModel.onQueryChanged(state.query) }) { Text(stringResource(Res.string.try_again)) } },
+            )
         // An empty result, not an error: it says what to try next.
         state.searchResults.isEmpty() ->
             ScreenMessage(

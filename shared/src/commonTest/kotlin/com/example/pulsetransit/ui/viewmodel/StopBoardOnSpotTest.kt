@@ -392,14 +392,13 @@ class StopBoardOnSpotTest : BoardTestBase() {
         }
 
     @Test
-    fun `an empty nearby answer keeps the stops already listed`() =
+    fun `a failed nearby search keeps the stops already listed`() =
         boardTest {
             onSpot()
             entur.nearby = listOf(near, far)
             val vm = locatedBoard()
 
-            // The geocoder fails silently to an empty list.
-            entur.nearby = emptyList()
+            entur.nearby = null
             advanceTimeBy(20.seconds)
             emit(thirtyMetresOn)
             runCurrent()
@@ -410,6 +409,35 @@ class StopBoardOnSpotTest : BoardTestBase() {
                     .map { it.stop.id },
             )
             assertEquals(near.id, vm.uiState.value.selectedStopId)
+        }
+
+    @Test
+    fun `a failed first nearby search is told apart from no stops and searched again with the board`() =
+        boardTest {
+            onSpot()
+            entur.nearby = null
+            val vm = locatedBoard()
+            assertTrue(vm.uiState.value.isNearbyFailed)
+
+            // Lying still: no new fix brings another search.
+            entur.nearby = listOf(near)
+            vm.refreshData()
+            runCurrent()
+
+            assertFalse(vm.uiState.value.isNearbyFailed)
+            assertEquals(near.id, vm.uiState.value.selectedStopId)
+        }
+
+    @Test
+    fun `no stops nearby is not a failure and not searched again until moving`() =
+        boardTest {
+            onSpot()
+            val vm = locatedBoard()
+            assertFalse(vm.uiState.value.isNearbyFailed)
+
+            vm.refreshData()
+            runCurrent()
+            assertEquals(1, entur.nearbyCalls)
         }
 
     @Test

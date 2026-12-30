@@ -1011,7 +1011,19 @@ private struct NearbyStopSection: View {
             )
         } else {
             Group {
-                if state.isSearchingNearby || !state.nearbyStops.isEmpty {
+                if state.isNearbyFailed {
+                    // Not "No stops": nobody could say. Searched again with every refresh.
+                    VStack(spacing: 8) {
+                        Image(systemName: loadFailureSymbol(isOnline: state.isOnline))
+                            .font(.system(size: 28)).foregroundColor(Palette.textSecondary).accessibilityHidden(true)
+                        Text(L(state.isOnline ? "nearby_failed_title" : "stale_no_internet_title"))
+                            .font(.pulse(.headline)).foregroundColor(Palette.textPrimary)
+                        Text(L(state.isOnline ? "panel_failed_body" : "nearby_offline_body"))
+                            .font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(16)
+                } else if state.isSearchingNearby || !state.nearbyStops.isEmpty {
                     ProgressView()
                 } else {
                     // Empty, not an error: routes still work, as the planner includes the walk.
