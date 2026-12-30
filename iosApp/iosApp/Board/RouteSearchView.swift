@@ -206,6 +206,7 @@ struct RouteSearchView: View {
                     Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold))
                     if let end = trip.expectedEndTime {
                         Text(L("route_arrival", clockText(end, nowMillis: nowMillis))).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
+                            .multilineTextAlignment(.trailing)
                     }
                 }
             }
