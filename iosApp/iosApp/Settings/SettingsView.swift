@@ -12,6 +12,9 @@ struct SettingsView: View {
     @StateObject private var model = SettingsModel()
     /// Which list is being reordered; move handles need the Form in edit mode, not one section.
     @State private var reordering: ReorderTarget?
+    /// The destination whose schedule is open. The sheet hangs on the screen: on the section, it was
+    /// put on every row, and presenting it from all of them at once closed Settings instead.
+    @State private var schedulingDestination: StopPlace?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -58,6 +61,15 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
+        .sheet(isPresented: Binding(get: { schedulingDestination != nil }, set: { if !$0 { schedulingDestination = nil } })) {
+            if let destination = schedulingDestination {
+                DestinationScheduleView(
+                    destination: destination,
+                    schedule: state.destinationSchedules[destination.id],
+                    onSave: { viewModel.setDestinationSchedule(destinationId: destination.id, schedule: $0) }
+                )
+            }
+        }
         .preferredColorScheme((state.themeMode).colorScheme ?? themeMode.colorScheme)
         .onAppear {
             viewModel.loadSettings()
@@ -80,7 +92,7 @@ struct SettingsView: View {
         let viewModel = model.viewModel
         ModeSection(state: state, viewModel: viewModel)
         StopsSection(model: model, reordering: $reordering)
-        DestinationsSection(state: state, viewModel: viewModel, isBoard: true, reordering: $reordering)
+        DestinationsSection(state: state, viewModel: viewModel, isBoard: true, reordering: $reordering, editing: $schedulingDestination)
         RouteSearchSection(model: model, showsAlternatives: false)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
         FilteredLinesSection(state: state, viewModel: viewModel)
@@ -104,7 +116,7 @@ struct SettingsView: View {
         let state = model.state
         let viewModel = model.viewModel
         ModeSection(state: state, viewModel: viewModel)
-        DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering)
+        DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering, editing: $schedulingDestination)
         RouteSearchSection(model: model, showsAlternatives: true)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
         OnBoardSection(state: state, viewModel: viewModel)
@@ -304,7 +316,7 @@ private struct DestinationsSection: View {
     let viewModel: SettingsViewModel
     let isBoard: Bool
     @Binding var reordering: ReorderTarget?
-    @State private var editing: StopPlace?
+    @Binding var editing: StopPlace?
 
     var body: some View {
         let max = Int(SettingsRepositoryCompanion.shared.MAX_DESTINATION_STATIONS)
@@ -398,15 +410,6 @@ private struct DestinationsSection: View {
             }
         }
         .onChange(of: state.destinationStations.count) { if $0 < 2 && reordering == .destinations { reordering = nil } }
-        .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            if let destination = editing {
-                DestinationScheduleView(
-                    destination: destination,
-                    schedule: state.destinationSchedules[destination.id],
-                    onSave: { viewModel.setDestinationSchedule(destinationId: destination.id, schedule: $0) }
-                )
-            }
-        }
     }
 }
 
