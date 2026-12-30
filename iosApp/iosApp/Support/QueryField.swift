@@ -24,11 +24,12 @@ struct QueryField: View {
             .disableAutocorrection(true)
             .onChange(of: text) { typed in
                 guard typed != (sent.last ?? query) else { return }
-                sent.append(typed)
+                // Typed and deleted again before any answer: none may come, as the state looks unchanged.
+                if typed == query { sent = [] } else { sent.append(typed) }
                 onChange(typed)
             }
             .onChange(of: query) { known in
-                if let index = sent.firstIndex(of: known) {
+                if let index = sent.lastIndex(of: known) {
                     // States can be skipped, never reordered: what was typed before it is answered too.
                     sent.removeFirst(index + 1)
                 } else {
