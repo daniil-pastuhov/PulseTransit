@@ -203,10 +203,13 @@ struct RouteSearchView: View {
                 }
                 TripLegs(trip: trip, maxLines: 2).frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold))
+                    Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold)).multilineTextAlignment(.trailing)
                     if let end = trip.expectedEndTime {
                         Text(L("route_arrival", clockText(end, nowMillis: nowMillis))).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
                             .multilineTextAlignment(.trailing)
+                            // "arr." may go above the time, but the time itself must not break: smaller instead.
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.6)
                     }
                 }
             }
