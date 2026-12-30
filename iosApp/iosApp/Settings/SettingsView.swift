@@ -19,6 +19,7 @@ struct SettingsView: View {
     /// Light or dark was chosen since this sheet opened; see `scheme`.
     @State private var hasForcedScheme = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let state = model.state
@@ -109,6 +110,8 @@ struct SettingsView: View {
     private var scheme: ColorScheme? {
         let chosen = model.state.themeMode
         guard chosen == .system, themeMode != .system || hasForcedScheme else { return chosen.colorScheme ?? themeMode.colorScheme }
+        // Read so that coming back to the app, from Control Center too, looks at the system again.
+        _ = scenePhase
         return systemIsDark() ? .dark : .light
     }
 
