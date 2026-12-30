@@ -15,6 +15,9 @@ struct RouteSearchView: View {
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isFieldFocused: Bool
+    /// The field's own text: bound to the ViewModel's query, which comes back a moment later, fast
+    /// typing lost letters (see QueryField).
+    @State private var text: String
     @State private var picked: StopPlace?
     @State private var openTrip: TripSelection?
 
@@ -24,6 +27,7 @@ struct RouteSearchView: View {
         self.journey = journey
         self.initialPlace = initialPlace
         _picked = State(initialValue: initialPlace)
+        _text = State(initialValue: initialPlace?.name ?? state.routeSearchQuery)
     }
 
     var body: some View {
@@ -38,13 +42,14 @@ struct RouteSearchView: View {
                         TextField(
                             L("search_destination_hint"),
                             text: Binding(
-                                get: { picked?.name ?? state.routeSearchQuery },
-                                set: { text in
+                                get: { text },
+                                set: { typed in
                                     // Losing focus, the field writes its text back: taken for typing, that
                                     // unpicked the place just tapped, and it took a second tap.
-                                    guard isFieldFocused, text != picked?.name ?? state.routeSearchQuery else { return }
+                                    guard isFieldFocused, typed != text else { return }
+                                    text = typed
                                     picked = nil
-                                    viewModel.onRouteSearchQueryChanged(query: text)
+                                    viewModel.onRouteSearchQueryChanged(query: typed)
                                 }
                             )
                         )
@@ -120,6 +125,7 @@ struct RouteSearchView: View {
     private func placeRow(_ place: StopPlace, recent: Bool) -> some View {
         Button {
             isFieldFocused = false
+            text = place.name
             picked = place
             viewModel.showTemporaryDestination(place: place)
         } label: {

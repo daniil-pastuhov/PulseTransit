@@ -23,8 +23,7 @@ struct AddStopView: View {
             Section {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
-                    TextField(L("add_stop_search"), text: binding(state.query) { viewModel.onQueryChanged(newQuery: $0) })
-                        .disableAutocorrection(true)
+                    QueryField(title: L("add_stop_search"), query: state.query) { viewModel.onQueryChanged(newQuery: $0) }
                     if searching {
                         Button { viewModel.onQueryChanged(newQuery: "") } label: {
                             Image(systemName: "xmark.circle.fill").foregroundColor(Palette.textSecondary)

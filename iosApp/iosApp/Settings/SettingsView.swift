@@ -404,8 +404,7 @@ private struct DestinationsSection: View {
             } else {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
-                    TextField(L("set_add_destination"), text: binding(state.destinationQuery) { viewModel.onDestinationQueryChanged(newQuery: $0) })
-                        .disableAutocorrection(true)
+                    QueryField(title: L("set_add_destination"), query: state.destinationQuery) { viewModel.onDestinationQueryChanged(newQuery: $0) }
                         .focused($isAdding)
                 }
                 .id(Self.addFieldId)
