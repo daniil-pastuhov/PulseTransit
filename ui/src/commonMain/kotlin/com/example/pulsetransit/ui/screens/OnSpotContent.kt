@@ -81,7 +81,6 @@ import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripTime
 import com.example.pulsetransit.data.autoTripOptionCount
 import com.example.pulsetransit.data.currentTrip
-import com.example.pulsetransit.data.tripArrival
 import com.example.pulsetransit.data.visibleTripOptionCount
 import com.example.pulsetransit.platform.LocationAccuracy
 import com.example.pulsetransit.theme.FjordDimens
@@ -101,6 +100,7 @@ import com.example.pulsetransit.ui.components.StopDistance
 import com.example.pulsetransit.ui.components.TemporaryRouteActions
 import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
+import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
@@ -109,6 +109,7 @@ import com.example.pulsetransit.ui.platform.AppPermission
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
 import com.example.pulsetransit.ui.platform.rememberPermissionRequest
 import com.example.pulsetransit.ui.resources.*
+import com.example.pulsetransit.ui.screens.routecards.arrivalClock
 import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.NearbyStop
 import com.example.pulsetransit.ui.viewmodel.OnSpotLocation
@@ -1071,7 +1072,7 @@ private fun TripOptionRow(
     ) {
         Column {
             Text(
-                text = trip.expectedStartTime.takeIf { it.length >= 16 }?.substring(11, 16) ?: "--:--",
+                text = clockText(trip.expectedStartTime, nowMillis),
                 style = if (isFirst) PulseTheme.type.countdown else MaterialTheme.typography.titleMedium,
                 color = if (isFirst) PulseTheme.colors.routeAccent else onRoute,
             )
@@ -1082,9 +1083,8 @@ private fun TripOptionRow(
         TripLegs(trip = trip, color = onRoute, maxLines = 2, modifier = Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text(tripDurationText(trip.durationMinutes), style = MaterialTheme.typography.labelLarge, color = onRoute)
-            tripArrival(trip)?.let { arrival ->
-                val time = if (arrival.dayOffset > 0) "${arrival.time}+${arrival.dayOffset}" else arrival.time
-                Text(withRaisedDays(stringResource(Res.string.route_arrival, time)), style = MaterialTheme.typography.labelSmall, color = onRoute)
+            trip.arrivalClock(nowMillis)?.let {
+                Text(withRaisedDays(stringResource(Res.string.route_arrival, it)), style = MaterialTheme.typography.labelSmall, color = onRoute)
             }
         }
     }

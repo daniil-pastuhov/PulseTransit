@@ -36,12 +36,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
-import com.example.pulsetransit.data.tripArrival
+import com.example.pulsetransit.data.departureClock
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.theme.PulseTheme
 import com.example.pulsetransit.theme.type
 import com.example.pulsetransit.ui.components.LinePill
+import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.lineColor
 import com.example.pulsetransit.ui.components.withRaisedDays
@@ -54,7 +55,6 @@ import com.example.pulsetransit.ui.resources.fastest_route_info
 import com.example.pulsetransit.ui.resources.leg_walk
 import com.example.pulsetransit.ui.resources.platform_label
 import com.example.pulsetransit.ui.resources.route_arrival
-import com.example.pulsetransit.ui.screens.isoClock
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -176,8 +176,8 @@ internal fun routeCardMetrics(size: RouteCardSize): RouteCardMetrics {
 /** The legs a route shows: rides, and walks that take any time (a zero-minute walk is a quay change). */
 internal val TripInfo.shownLegs: List<TripLeg> get() = legs.filter { it.lineName != null || it.durationMinutes > 0 }
 
-/** "19:00", or "19:00+1" on a later day; null when Entur gave no arrival. */
-internal fun TripInfo.arrivalClock(): String? = tripArrival(this)?.let { if (it.dayOffset > 0) "${it.time}+${it.dayOffset}" else it.time }
+/** "19:00", or "19:00+1" on a day after today, as the departure beside it; null when Entur gave no arrival. */
+internal fun TripInfo.arrivalClock(nowMillis: Long): String? = expectedEndTime?.takeIf { departureClock(it, nowMillis) != null }?.let { clockText(it, nowMillis).text }
 
 /** A small line pill scaled by [scale] as a whole (its box and its text), so it keeps its proportions. */
 @Composable
@@ -439,7 +439,7 @@ internal fun NextEntry(
 ) {
     val rides = trip.shownLegs.filter { it.lineName != null }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FjordDimens.space2)) {
-        Text(isoClock(trip.expectedStartTime), style = metrics.secondClock, color = color, maxLines = 1)
+        Text(clockText(trip.expectedStartTime, nowMillis), style = metrics.secondClock, color = color, maxLines = 1)
         if (detail >= NextDetail.FULL) {
             leavesInText(trip.expectedStartTime, nowMillis)?.let {
                 Text(it, style = metrics.caption, color = color, maxLines = 1)
@@ -453,7 +453,7 @@ internal fun NextEntry(
             }
         }
         if (detail >= NextDetail.FULL) {
-            trip.arrivalClock()?.let {
+            trip.arrivalClock(nowMillis)?.let {
                 Text(withRaisedDays(stringResource(Res.string.route_arrival, it)), style = metrics.caption, color = color, maxLines = 1)
             }
         }

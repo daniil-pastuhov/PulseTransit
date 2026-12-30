@@ -467,7 +467,7 @@ struct OnBoardTripRow: View {
     let isFirst: Bool
 
     var body: some View {
-        let arrival = trip.arrivalClock ?? "--:--"
+        let arrival = trip.arrivalClock(nowMillis: Int64(Date().timeIntervalSince1970 * 1000)) ?? "--:--"
         let after = trip.doCopy(
             destinationName: trip.destinationName,
             expectedStartTime: trip.expectedStartTime,

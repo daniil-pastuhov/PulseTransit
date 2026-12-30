@@ -354,7 +354,7 @@ enum NextDetail: CaseIterable {
     func width(_ trip: TripInfo, metrics: RouteCardMetrics, measurer m: CardMeasurer, nowMillis: Int64) -> CGFloat {
         let rides = trip.cardLegs.compactMap(\.lineName)
         let shown = self == .firstRide ? Array(rides.prefix(1)) : rides
-        var parts: [CGFloat] = [m.width(isoClockTime(trip.expectedStartTime), metrics.secondClock)]
+        var parts: [CGFloat] = [m.width(clockText(trip.expectedStartTime, nowMillis: nowMillis), metrics.secondClock)]
         if self == .full, let soon = routeLeavesIn(trip.expectedStartTime, nowMillis: nowMillis) { parts.append(m.width(soon, metrics.caption)) }
         if !shown.isEmpty {
             parts.append(
@@ -362,7 +362,7 @@ enum NextDetail: CaseIterable {
                     + CGFloat(shown.count - 1) * (metrics.icon * 0.8 + 2 * Self.pillSpacing)
             )
         }
-        if self == .full, let arrival = trip.arrivalClock { parts.append(m.width(L("route_arrival", arrival), metrics.caption)) }
+        if self == .full, let arrival = trip.arrivalClock(nowMillis: nowMillis) { parts.append(m.width(L("route_arrival", arrival), metrics.caption)) }
         return parts.reduce(0, +) + Self.spacing * CGFloat(parts.count - 1)
     }
 
@@ -384,7 +384,7 @@ struct NextEntry: View {
         let rides = trip.cardLegs.filter { $0.lineName != nil }
         let shown = detail == .firstRide ? Array(rides.prefix(1)) : rides
         HStack(spacing: NextDetail.spacing) {
-            Text(isoClockTime(trip.expectedStartTime)).font(metrics.secondClock.font)
+            Text(clockText(trip.expectedStartTime, nowMillis: nowMillis)).font(metrics.secondClock.font)
             if detail == .full, let soon = routeLeavesIn(trip.expectedStartTime, nowMillis: nowMillis) {
                 Text(soon).font(metrics.caption.font)
             }
@@ -396,7 +396,7 @@ struct NextEntry: View {
                     }
                 }
             }
-            if detail == .full, let arrival = trip.arrivalClock {
+            if detail == .full, let arrival = trip.arrivalClock(nowMillis: nowMillis) {
                 Text(L("route_arrival", arrival)).font(metrics.caption.font)
             }
         }

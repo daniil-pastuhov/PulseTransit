@@ -148,9 +148,10 @@ extension TripInfo {
     /// The legs a route shows: rides, and walks that take any time (a zero-minute walk is a quay change).
     var cardLegs: [TripLeg] { legs.filter { $0.lineName != nil || $0.durationMinutes > 0 } }
 
-    /// "19:00", or "19:00⁺1" on a later day; nil when Entur gave no arrival.
-    var arrivalClock: String? {
-        TripArrivalKt.tripArrival(trip: self).map { $0.dayOffset > 0 ? "\($0.time)⁺\($0.dayOffset)" : $0.time }
+    /// "19:00", or "19:00⁺1" on a day after today, as the departure beside it; nil when Entur gave no arrival.
+    func arrivalClock(nowMillis: Int64) -> String? {
+        guard let end = expectedEndTime, DepartureCountdownKt.departureClock(time: end, nowMillis: nowMillis) != nil else { return nil }
+        return clockText(end, nowMillis: nowMillis)
     }
 }
 
@@ -164,10 +165,10 @@ func routeLeavesIn(_ time: String, nowMillis: Int64) -> String? {
 func nextDepartureDescription(_ trip: TripInfo, nowMillis: Int64) -> String {
     let lines = trip.cardLegs.compactMap(\.lineName).joined(separator: ", ")
     return [
-        isoClockTime(trip.expectedStartTime),
+        clockText(trip.expectedStartTime, nowMillis: nowMillis),
         routeLeavesIn(trip.expectedStartTime, nowMillis: nowMillis),
         lines.isEmpty ? nil : lines,
-        trip.arrivalClock.map { L("route_arrival", $0) },
+        trip.arrivalClock(nowMillis: nowMillis).map { L("route_arrival", $0) },
     ].compactMap { $0 }.joined(separator: ", ")
 }
 

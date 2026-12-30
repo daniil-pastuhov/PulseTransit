@@ -923,12 +923,12 @@ struct TripOptionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(isoClockTime(trip.expectedStartTime))
-                    .font(isFirst ? .pulse(role: FjordTokens.typeCountdown, relativeTo: .title3) : .pulse(.headline))
-                    .foregroundColor(isFirst ? Palette.routeAccent : Palette.onRoute)
-                // Ticks on its own, so "in 4 min" counts down between refreshes of the trips.
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            // Ticks on its own, so "in 4 min" counts down between refreshes of the trips.
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(clockText(trip.expectedStartTime, nowMillis: Int64(timeline.date.timeIntervalSince1970 * 1000)))
+                        .font(isFirst ? .pulse(role: FjordTokens.typeCountdown, relativeTo: .title3) : .pulse(.headline))
+                        .foregroundColor(isFirst ? Palette.routeAccent : Palette.onRoute)
                     Text(leavesInText(trip.expectedStartTime, now: timeline.date))
                         .font(.pulse(.caption))
                 }
@@ -937,8 +937,7 @@ struct TripOptionRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 0) {
                 Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold))
-                if let arrival = TripArrivalKt.tripArrival(trip: trip) {
-                    let time = arrival.dayOffset > 0 ? "\(arrival.time)⁺\(arrival.dayOffset)" : arrival.time
+                if let time = trip.arrivalClock(nowMillis: Int64(Date().timeIntervalSince1970 * 1000)) {
                     Text(L("route_arrival", time)).font(.pulse(.caption))
                 }
             }

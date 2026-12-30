@@ -618,7 +618,7 @@ internal fun OnBoardTripRow(
 ) {
     val onRoute = PulseTheme.colors.onRoute
     val nowMillis = rememberNowMillis()
-    val arrival = trip.arrivalClock() ?: hhmm(trip.expectedEndTime)
+    val arrival = trip.arrivalClock(nowMillis) ?: hhmm(trip.expectedEndTime)
     val getOff = stringResource(Res.string.ride_route_description, route.getOffName, hhmm(route.getOffTime), arrival)
     val goesOn = route.after.any { it.lineName != null || it.durationMinutes > 0 }
     val description = if (goesOn) getOff + ". " + spokenLegs(trip.copy(legs = route.after)) else getOff
