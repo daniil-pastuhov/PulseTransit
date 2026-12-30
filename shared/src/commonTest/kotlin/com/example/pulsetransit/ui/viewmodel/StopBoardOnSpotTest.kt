@@ -71,6 +71,18 @@ class StopBoardOnSpotTest : BoardTestBase() {
         }
 
     @Test
+    fun `directions chosen on the wall board do not hide departures on the spot`() =
+        boardTest {
+            onSpot()
+            settings.selectedQuays = mapOf(near.id to setOf("NSR:Quay:7"))
+            entur.nearby = listOf(near)
+            locatedBoard()
+
+            assertTrue(near.id in entur.requestedLimits, "the nearest stop's departures are fetched")
+            assertNull(entur.requestedQuays[near.id])
+        }
+
+    @Test
     fun `no precise fix falls back to an approximate one`() =
         boardTest {
             onSpot()

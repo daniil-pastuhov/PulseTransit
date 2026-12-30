@@ -1232,7 +1232,9 @@ class StopBoardViewModel(
     /** Fetches one stop's departures at its current limit and window, and publishes them. */
     private suspend fun fetchStopDepartures(stop: StopPlace) {
         val stopId = stop.id
-        val quayIds = settingsRepository.getSelectedQuays(stopId)
+        // Directions are chosen for a stop on the wall board. On the spot nothing shows or changes
+        // them, so there they would only hide departures.
+        val quayIds = if (_uiState.value.mode == AppMode.ON_SPOT) null else settingsRepository.getSelectedQuays(stopId)
         val timeRange =
             if (stopId in _uiState.value.extendedStopIds) {
                 EnturRepository.EXTENDED_DEPARTURE_WINDOW_SECONDS
