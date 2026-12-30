@@ -39,9 +39,12 @@ struct RouteSearchView: View {
                             L("search_destination_hint"),
                             text: Binding(
                                 get: { picked?.name ?? state.routeSearchQuery },
-                                set: {
+                                set: { text in
+                                    // Losing focus, the field writes its text back: taken for typing, that
+                                    // unpicked the place just tapped, and it took a second tap.
+                                    guard isFieldFocused, text != picked?.name ?? state.routeSearchQuery else { return }
                                     picked = nil
-                                    viewModel.onRouteSearchQueryChanged(query: $0)
+                                    viewModel.onRouteSearchQueryChanged(query: text)
                                 }
                             )
                         )
