@@ -575,6 +575,7 @@
     <string name="set_theme_title">Tema</string>
     <string name="set_theme_mode">Dag/natt-modus</string>
     <string name="set_theme_hint">Auto følger lyset i rommet, med lyssensoren.</string>
+    <string name="set_theme_hint_ios">Auto følger lyset i rommet, ut fra skjermens lysstyrke, eller fra kameraet mens det er på.</string>
     <string name="set_holiday_icon">Flagg på appikonet</string>
     <string name="set_holiday_icon_hint">Appikonet viser det norske flagget 17. mai.</string>
     <string name="holiday_icon_offer_title">Vise flagget på appikonet?</string>

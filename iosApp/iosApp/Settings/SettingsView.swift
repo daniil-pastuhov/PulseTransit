@@ -618,7 +618,7 @@ private struct ThemeSection: View {
         Section(header: SectionHeader(title: L("set_theme_title"))) {
             OptionPicker(
                 title: L("set_theme_mode"),
-                footnote: L("set_theme_hint"),
+                footnote: L("set_theme_hint_ios"),
                 options: [(ThemeMode.system, L("theme_system")), (.light, L("theme_light")), (.dark, L("theme_dark")), (.auto, L("theme_auto"))],
                 selection: state.themeMode,
                 onSelect: { viewModel.updateThemeMode(mode: $0) }

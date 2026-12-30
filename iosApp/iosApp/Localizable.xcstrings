@@ -8904,6 +8904,23 @@
         }
       }
     },
+    "set_theme_hint_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto follows the room’s light, judged from the screen’s brightness, or from the camera while it is on."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto følger lyset i rommet, ut fra skjermens lysstyrke, eller fra kameraet mens det er på."
+          }
+        }
+      }
+    },
     "set_theme_mode": {
       "extractionState": "manual",
       "localizations": {

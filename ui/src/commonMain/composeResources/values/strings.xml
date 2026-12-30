@@ -578,6 +578,7 @@
     <string name="set_theme_title">Theme</string>
     <string name="set_theme_mode">Day/night mode</string>
     <string name="set_theme_hint">Auto follows the room’s light, using the light sensor.</string>
+    <string name="set_theme_hint_ios">Auto follows the room’s light, judged from the screen’s brightness, or from the camera while it is on.</string>
     <string name="set_holiday_icon">Flag on the app icon</string>
     <string name="set_holiday_icon_hint">The app icon shows the Norwegian flag on 17 May, Constitution Day.</string>
     <string name="holiday_icon_offer_title">Show the flag on the app icon?</string>
