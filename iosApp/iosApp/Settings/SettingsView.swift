@@ -15,6 +15,7 @@ struct SettingsView: View {
     /// The destination whose schedule is open. The sheet hangs on the screen: on the section, it was
     /// put on every row, and presenting it from all of them at once closed Settings instead.
     @State private var schedulingDestination: StopPlace?
+    @FocusState private var isAddingDestination: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -82,8 +83,21 @@ struct SettingsView: View {
     }
 
     private func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        Form { content() }
-            .environment(\.editMode, .constant(reordering != nil ? .active : .inactive))
+        let sections = content()
+        return ScrollViewReader { proxy in
+            Form { sections }
+                .environment(\.editMode, .constant(reordering != nil ? .active : .inactive))
+                // The keyboard covered the field, and the results listed under it: bring them to the top.
+                .onChange(of: isAddingDestination) { if $0 { showAddField(proxy) } }
+                .onChange(of: model.state.destinationResults.count) { if $0 > 0 && isAddingDestination { showAddField(proxy) } }
+        }
+    }
+
+    private func showAddField(_ proxy: ScrollViewProxy) {
+        // Once the keyboard is up, and the list has room to scroll that far.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            withAnimation { proxy.scrollTo(DestinationsSection.addFieldId, anchor: .top) }
+        }
     }
 
     /// Board mode, left: stops, destinations, routes, lines and what departures show.
@@ -92,7 +106,7 @@ struct SettingsView: View {
         let viewModel = model.viewModel
         ModeSection(state: state, viewModel: viewModel)
         StopsSection(model: model, reordering: $reordering)
-        DestinationsSection(state: state, viewModel: viewModel, isBoard: true, reordering: $reordering, editing: $schedulingDestination)
+        DestinationsSection(state: state, viewModel: viewModel, isBoard: true, reordering: $reordering, editing: $schedulingDestination, isAdding: $isAddingDestination)
         RouteSearchSection(model: model, showsAlternatives: false)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
         FilteredLinesSection(state: state, viewModel: viewModel)
@@ -116,7 +130,7 @@ struct SettingsView: View {
         let state = model.state
         let viewModel = model.viewModel
         ModeSection(state: state, viewModel: viewModel)
-        DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering, editing: $schedulingDestination)
+        DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering, editing: $schedulingDestination, isAdding: $isAddingDestination)
         RouteSearchSection(model: model, showsAlternatives: true)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
         OnBoardSection(state: state, viewModel: viewModel)
@@ -312,11 +326,15 @@ func directionsSummary(stop: StopPlace, state: SettingsViewModel.UiState) -> Str
 
 /// The saved destinations: tap one for when it shows, reorder, remove; then the field to add another.
 private struct DestinationsSection: View {
+    /// The row to scroll to while searching.
+    static let addFieldId = "settings.addDestination"
+
     let state: SettingsViewModel.UiState
     let viewModel: SettingsViewModel
     let isBoard: Bool
     @Binding var reordering: ReorderTarget?
     @Binding var editing: StopPlace?
+    @FocusState.Binding var isAdding: Bool
 
     var body: some View {
         let max = Int(SettingsRepositoryCompanion.shared.MAX_DESTINATION_STATIONS)
@@ -388,7 +406,9 @@ private struct DestinationsSection: View {
                     Image(systemName: "magnifyingglass").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
                     TextField(L("set_add_destination"), text: binding(state.destinationQuery) { viewModel.onDestinationQueryChanged(newQuery: $0) })
                         .disableAutocorrection(true)
+                        .focused($isAdding)
                 }
+                .id(Self.addFieldId)
                 if state.isSearchingDestination && state.destinationResults.isEmpty {
                     ProgressView()
                 } else if !state.destinationQuery.trimmingCharacters(in: .whitespaces).isEmpty && state.destinationResults.isEmpty {
