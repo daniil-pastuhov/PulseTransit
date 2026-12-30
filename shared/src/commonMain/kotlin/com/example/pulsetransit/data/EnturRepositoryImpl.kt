@@ -10,8 +10,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -333,7 +335,7 @@ class EnturRepositoryImpl(
     override suspend fun searchStopPlaces(query: String): List<StopPlace>? {
         if (query.isBlank()) return emptyList()
         return try {
-            val response: GeoJsonResponse =
+            val response =
                 client
                     .get("https://api.entur.io/geocoder/v3/autocomplete") {
                         header(clientNameHeader, clientNameValue)
@@ -341,9 +343,9 @@ class EnturRepositoryImpl(
                         parameter("layers", "stopPlace")
                         parameter("limit", 15)
                         parameter("countries", NORWAY)
-                    }.body()
+                    }
 
-            response.features.mapNotNull { it.toStopPlace() }
+            response.stopPlaces()
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -357,7 +359,7 @@ class EnturRepositoryImpl(
     ): List<StopPlace>? {
         if (query.isBlank()) return emptyList()
         return try {
-            val response: GeoJsonResponse =
+            val response =
                 client
                     .get("https://api.entur.io/geocoder/v3/autocomplete") {
                         header(clientNameHeader, clientNameValue)
@@ -371,14 +373,17 @@ class EnturRepositoryImpl(
                             parameter("lat", focusLat)
                             parameter("lon", focusLon)
                         }
-                    }.body()
+                    }
 
-            response.features.mapNotNull { it.toStopPlace() }
+            response.stopPlaces()
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
     }
+
+    /** The places in the geocoder's answer; null for an error, whose JSON body would read as no places at all. */
+    private suspend fun HttpResponse.stopPlaces(): List<StopPlace>? = if (status.isSuccess()) body<GeoJsonResponse>().features.mapNotNull { it.toStopPlace() } else null
 
     private fun GeoJsonFeature.toStopPlace(): StopPlace? {
         val props = properties ?: return null
@@ -426,7 +431,7 @@ class EnturRepositoryImpl(
         radiusKm: Double,
     ): List<StopPlace>? =
         try {
-            val response: GeoJsonResponse =
+            val response =
                 client
                     .get("https://api.entur.io/geocoder/v3/reverse") {
                         header(clientNameHeader, clientNameValue)
@@ -436,9 +441,9 @@ class EnturRepositoryImpl(
                         parameter("layers", "stopPlace")
                         parameter("limit", 20)
                         parameter("countries", NORWAY)
-                    }.body()
+                    }
 
-            response.features.mapNotNull { it.toStopPlace() }
+            response.stopPlaces()
         } catch (e: Exception) {
             e.printStackTrace()
             null

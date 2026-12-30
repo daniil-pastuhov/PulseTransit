@@ -571,6 +571,13 @@ class EnturRepositoryImplTest {
             assertNull(offline.searchPlaces("Blindern", focusLat = null, focusLon = null))
             assertNull(offline.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
 
+            // An error with a JSON body must not read as an answer without any places.
+            val refused = MockEngine { respond("""{"error":"rate limited"}""", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.ContentType, "application/json")) }
+            val limited = EnturRepositoryImpl(client(refused), departureCache, tripCache)
+            assertNull(limited.searchStopPlaces("Blindern"))
+            assertNull(limited.searchPlaces("Blindern", focusLat = null, focusLon = null))
+            assertNull(limited.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
+
             val nothing = EnturRepositoryImpl(client(jsonOk("""{"features":[]}""")), departureCache, tripCache)
             assertEquals(emptyList(), nothing.searchStopPlaces("Blindern"))
             assertEquals(emptyList(), nothing.searchPlaces("Blindern", focusLat = null, focusLon = null))
