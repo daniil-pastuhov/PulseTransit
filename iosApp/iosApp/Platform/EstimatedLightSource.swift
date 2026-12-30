@@ -36,8 +36,14 @@ final class EstimatedLightSource: NSObject, LightSource {
 
     /// The display the app is on now, rather than `UIScreen.main`: on iPhone Duo folding moves the
     /// app between the outer and inner displays, and each has its own brightness.
-    private static func activeScreen() -> UIScreen? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
-    }
+    private static func activeScreen() -> UIScreen? { currentScreen() }
 }
+
+/// The screen the app is on.
+func currentScreen() -> UIScreen? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    return (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
+}
+
+/// Whether the device itself is in dark mode, whatever scheme the app's own windows prefer.
+func systemIsDark() -> Bool { currentScreen()?.traitCollection.userInterfaceStyle == .dark }

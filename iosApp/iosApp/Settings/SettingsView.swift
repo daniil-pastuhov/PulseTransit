@@ -16,6 +16,8 @@ struct SettingsView: View {
     /// put on every row, and presenting it from all of them at once closed Settings instead.
     @State private var schedulingDestination: StopPlace?
     @FocusState private var isAddingDestination: Bool
+    /// Light or dark was chosen since this sheet opened; see `scheme`.
+    @State private var hasForcedScheme = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -71,7 +73,8 @@ struct SettingsView: View {
                 )
             }
         }
-        .preferredColorScheme((state.themeMode).colorScheme ?? themeMode.colorScheme)
+        .preferredColorScheme(scheme)
+        .onChange(of: state.themeMode) { if $0.colorScheme != nil { hasForcedScheme = true } }
         .onAppear {
             viewModel.loadSettings()
             // Debug builds can be launched with -PTRequestLocation YES to start "Detect location"
@@ -99,6 +102,14 @@ struct SettingsView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             withAnimation { proxy.scrollTo(DestinationsSection.addFieldId, anchor: .top) }
         }
+    }
+
+    /// The chosen theme's scheme. The board behind keeps its own until Settings closes, and a sheet that
+    /// has shown one scheme keeps it when told none, so "System" is spelled out once either applies.
+    private var scheme: ColorScheme? {
+        let chosen = model.state.themeMode
+        guard chosen == .system, themeMode != .system || hasForcedScheme else { return chosen.colorScheme ?? themeMode.colorScheme }
+        return systemIsDark() ? .dark : .light
     }
 
     /// Board mode, left: stops, destinations, routes, lines and what departures show.
