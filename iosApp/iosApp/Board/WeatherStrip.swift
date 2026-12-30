@@ -8,6 +8,11 @@ import SwiftUI
 struct WeatherStrip: View {
     let weather: [WeatherInfo]
     var wide = false
+    /// An hour's width and height at the default text size, growing with it: at a fixed size, large
+    /// temperatures ran below the strip and were cut to "−…".
+    @ScaledMetric(relativeTo: .subheadline) private var hourWidth: CGFloat = 40
+    @ScaledMetric(relativeTo: .subheadline) private var wideHourWidth: CGFloat = 56
+    @ScaledMetric(relativeTo: .subheadline) private var hourHeight: CGFloat = 56
 
     var body: some View {
         if let now = weather.first {
@@ -33,7 +38,7 @@ struct WeatherStrip: View {
                     .fill(Palette.outlineVariant)
                     .frame(width: 1, height: 36)
                 GeometryReader { geometry in
-                    let itemWidth: CGFloat = wide ? 56 : 40
+                    let itemWidth = max(1, wide ? wideHourWidth : hourWidth)
                     let count = max(0, min(weather.count - 1, Int(geometry.size.width / itemWidth)))
                     HStack(spacing: wide ? FjordTokens.space6 : 0) {
                         ForEach(Array(weather.dropFirst().prefix(count)), id: \.time) { hour in
@@ -43,7 +48,7 @@ struct WeatherStrip: View {
                     }
                     .frame(maxHeight: .infinity)
                 }
-                .frame(height: 56)
+                .frame(height: max(56, hourHeight))
             }
             .padding(.horizontal, wide ? 0 : FjordTokens.space3)
             .padding(.vertical, wide ? 0 : FjordTokens.space2)
