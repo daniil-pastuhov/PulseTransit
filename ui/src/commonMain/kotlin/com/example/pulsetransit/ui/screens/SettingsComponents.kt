@@ -64,6 +64,7 @@ internal fun SettingsSection(
         FlowRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = FjordDimens.space1).heightIn(min = 32.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Center,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
