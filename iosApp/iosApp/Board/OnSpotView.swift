@@ -929,6 +929,8 @@ struct TripOptionRow: View {
                     Text(clockText(trip.expectedStartTime, nowMillis: Int64(timeline.date.timeIntervalSince1970 * 1000)))
                         .font(isFirst ? .pulse(role: FjordTokens.typeCountdown, relativeTo: .title3) : .pulse(.headline))
                         .foregroundColor(isFirst ? Palette.routeAccent : Palette.onRoute)
+                        .lineLimit(1)
+                        .fixedSize()
                     Text(leavesInText(trip.expectedStartTime, now: timeline.date))
                         .font(.pulse(.caption))
                 }
@@ -938,7 +940,7 @@ struct TripOptionRow: View {
             VStack(alignment: .trailing, spacing: 0) {
                 Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold))
                 if let time = trip.arrivalClock(nowMillis: Int64(Date().timeIntervalSince1970 * 1000)) {
-                    Text(L("route_arrival", time)).font(.pulse(.caption))
+                    Text(L("route_arrival", time)).font(.pulse(.caption)).multilineTextAlignment(.trailing)
                 }
             }
         }

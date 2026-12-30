@@ -188,7 +188,7 @@ struct RouteSearchView: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(clockText(trip.expectedStartTime, nowMillis: nowMillis)).font(.pulse(.headline))
+                    Text(clockText(trip.expectedStartTime, nowMillis: nowMillis)).font(.pulse(.headline)).lineLimit(1).fixedSize()
                     if let minutes = DepartureDetailsKt.minutesUntil(time: trip.expectedStartTime, nowMillis: nowMillis) {
                         Text(inTimeText(minutes.int64Value)).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
                     }

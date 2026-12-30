@@ -138,6 +138,8 @@ struct TripTimeButton: View {
                         }
                     }
                 }
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 4)
             } else {
                 Image(systemName: "clock")
