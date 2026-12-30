@@ -744,6 +744,8 @@ class SettingsViewModel(
         settingsRepository.addDestinationStation(stopPlace)
         _uiState.update {
             it.copy(
+                // The new one may have taken the last place, or be the removed one added back.
+                pendingUndo = it.pendingUndo.takeIf { undo -> undo !is SettingsUndo.DestinationRemoved },
                 destinationStations = settingsRepository.getDestinationStations(),
                 destinationQuery = "",
                 destinationResults = emptyList(),

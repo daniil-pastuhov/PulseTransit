@@ -521,6 +521,20 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun `adding a destination ends the offer to undo a removal`() =
+        settingsTest { vm ->
+            val (a, b) = listOf("A", "B").map { StopPlace(id = "NSR:StopPlace:$it", name = it) }
+            settings.destinations = listOf(a)
+            vm.loadSettings()
+
+            vm.removeDestinationStation(a.id)
+            vm.addDestinationStation(b)
+
+            assertNull(vm.uiState.value.pendingUndo)
+            assertEquals(listOf(b), settings.destinations)
+        }
+
+    @Test
     fun `undoing the removal of a destination restores its place and its schedule`() =
         settingsTest { vm ->
             val (a, b, c) = listOf("A", "B", "C").map { StopPlace(id = "NSR:StopPlace:$it", name = it) }
