@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -247,20 +248,54 @@ private fun ChainFlow(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         legs.forEachIndexed { index, leg ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FjordDimens.space1)) {
-                if (index > 0) Icon(PulseIcons.ArrowForward, contentDescription = null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(metrics.icon * 0.85f))
-                val line = leg.lineName
+            val line = leg.lineName
+            val from = leg.fromName.takeIf { showsFirstFrom && index == firstRide }
+            ChainLeg(
+                // A stop's name gives way itself, with an ellipsis; a line number must never be cut.
+                arrowGivesWay = line != null && from == null,
+                arrow = {
+                    if (index > 0) Icon(PulseIcons.ArrowForward, contentDescription = null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(metrics.icon * 0.85f))
+                },
+            ) {
                 if (line == null) {
                     WalkIcon(color, metrics.icon)
                     if (!bare) Text(stringResource(Res.string.leg_walk, leg.durationMinutes), style = metrics.body, color = color, maxLines = 1)
                 } else {
                     ScaledPill(line, leg.mode, metrics.pillScale)
-                    val from = leg.fromName
-                    if (showsFirstFrom && index == firstRide && from != null) {
-                        Text(from, style = metrics.body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    if (from != null) Text(from, style = metrics.body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
+
+/** A leg after its [arrow], which is left out when [arrowGivesWay] and the leg needs its room. */
+@Composable
+private fun ChainLeg(
+    arrowGivesWay: Boolean,
+    arrow: @Composable () -> Unit,
+    leg: @Composable RowScope.() -> Unit,
+) {
+    Layout(
+        contents =
+            listOf(
+                arrow,
+                { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FjordDimens.space1), content = leg) },
+            ),
+    ) { (arrows, legs), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val body = legs.single()
+        val arrowPlaceable =
+            arrows
+                .firstOrNull()
+                ?.measure(loose)
+                ?.takeUnless { arrowGivesWay && it.width + FjordDimens.space1.roundToPx() + body.maxIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth }
+        val start = arrowPlaceable?.let { it.width + FjordDimens.space1.roundToPx() } ?: 0
+        val bodyPlaceable = body.measure(loose.copy(maxWidth = if (loose.hasBoundedWidth) (loose.maxWidth - start).coerceAtLeast(0) else loose.maxWidth))
+        val height = maxOf(arrowPlaceable?.height ?: 0, bodyPlaceable.height)
+        layout(start + bodyPlaceable.width, height) {
+            arrowPlaceable?.placeRelative(0, (height - arrowPlaceable.height) / 2)
+            bodyPlaceable.placeRelative(start, (height - bodyPlaceable.height) / 2)
         }
     }
 }
