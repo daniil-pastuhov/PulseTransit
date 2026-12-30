@@ -437,6 +437,8 @@ private fun directionsSummary(
         stop
             ?.let { quaySections(it) }
             ?.flatMap { section -> section.quays.filter { it.id in selected }.map { quayLabel(it, setOfNotNull(stop.name, section.title)) } }
+            // Platforms of two kinds of transport can share a letter.
+            ?.distinct()
             .orEmpty()
     // Before the platforms load, the count says as much.
     return labels.joinToString(", ").ifEmpty { stringResource(Res.string.directions_showing_some, selected.size, stop?.quays?.size ?: selected.size) }

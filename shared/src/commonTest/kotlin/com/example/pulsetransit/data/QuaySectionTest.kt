@@ -53,6 +53,16 @@ class QuaySectionTest {
     }
 
     @Test
+    fun `children that share a name keep their places whatever order Entur returns`() {
+        val quays = listOf(quay("bus", "E", "NSR:StopPlace:3", "Jernbanetorget"), quay("metro", "2", "NSR:StopPlace:1", "Jernbanetorget"), quay("tram2", "E", "NSR:StopPlace:3", "Jernbanetorget"))
+
+        fun order(quays: List<Quay>) = quaySections(StopPlace(id = "S", name = "Jernbanetorget", quays = quays)).flatMap { it.quays }.map { it.id }
+
+        assertEquals(listOf("metro", "bus", "tram2"), order(quays))
+        assertEquals(order(quays), order(quays.reversed()))
+    }
+
+    @Test
     fun `natural order compares digit runs by value`() {
         val sorted = listOf("R12", "L2x", "FLY2", "L12", "L2", "RE10", "R2", "F6").sortedWith(::naturalCompare)
 

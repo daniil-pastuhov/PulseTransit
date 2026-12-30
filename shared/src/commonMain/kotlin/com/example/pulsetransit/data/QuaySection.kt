@@ -11,12 +11,14 @@ data class QuaySection(
  * Groups [stop]'s quays by the child stop they belong to and sorts each group by platform, so a
  * parent like Oslo S reads as "the station's tracks 1–19" and "the bus terminal's bays 31–43"
  * rather than one list in whatever order Entur returned. The child named like the parent comes
- * first; quays without a platform code go after those with one.
+ * first; quays without a platform code go after those with one. Children that share a name (the
+ * tram, bus and metro stops at Jernbanetorget) go by id, or they would swap places between visits.
  */
 fun quaySections(stop: StopPlace): List<QuaySection> {
     val groups = stop.quays.groupBy { it.stopPlaceId ?: stop.id }
-    return groups.values
-        .map { quays -> quays.first().stopPlaceName to quays.sortedWith(quayOrder) }
+    return groups.entries
+        .sortedBy { (id, _) -> id }
+        .map { (_, quays) -> quays.first().stopPlaceName to quays.sortedWith(quayOrder) }
         .sortedWith(
             compareBy<Pair<String?, List<Quay>>> { (name, _) -> name != null && name != stop.name }
                 .thenBy { (name, _) -> name.orEmpty() },
@@ -30,7 +32,7 @@ private val quayOrder: Comparator<Quay> =
         val codeA = a.publicCode?.takeIf(String::isNotBlank)
         val codeB = b.publicCode?.takeIf(String::isNotBlank)
         when {
-            codeA != null && codeB != null -> naturalCompare(codeA, codeB)
+            codeA != null && codeB != null -> naturalCompare(codeA, codeB).takeIf { it != 0 } ?: a.id.compareTo(b.id)
             codeA != null -> -1
             codeB != null -> 1
             else -> (a.description ?: a.name ?: a.id).compareTo(b.description ?: b.name ?: b.id)

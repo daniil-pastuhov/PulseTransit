@@ -333,7 +333,10 @@ func directionsSummary(stop: StopPlace, state: SettingsViewModel.UiState) -> Str
     let labels = QuaySectionKt.quaySections(stop: withQuays).flatMap { section in
         section.quays.filter { selected.contains($0.id) }.map { quayLabel($0, stopName: stop.name, sectionTitle: section.title) }
     }
-    return labels.isEmpty ? L("directions_showing_some", selected.count, withQuays.quays.count) : labels.joined(separator: ", ")
+    // Platforms of two kinds of transport can share a letter.
+    var seen = Set<String>()
+    let distinct = labels.filter { seen.insert($0).inserted }
+    return distinct.isEmpty ? L("directions_showing_some", selected.count, withQuays.quays.count) : distinct.joined(separator: ", ")
 }
 
 /// The saved destinations: tap one for when it shows, reorder, remove; then the field to add another.
