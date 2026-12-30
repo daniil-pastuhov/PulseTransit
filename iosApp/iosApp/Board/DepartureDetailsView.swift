@@ -204,7 +204,7 @@ private struct DetailsHeader: View {
         if selected.isCancelled { return L("cancelled") }
         let countdown = DepartureCountdownKt.departureCountdown(expectedTime: selected.expectedTime, nowMillis: nowMillis)
         if countdown is DepartureCountdownNow { return L("now") }
-        return DepartureDetailsKt.minutesUntil(time: selected.expectedTime, nowMillis: nowMillis).map { L("countdown_minutes", $0.intValue) } ?? ""
+        return DepartureDetailsKt.minutesUntil(time: selected.expectedTime, nowMillis: nowMillis).map { tripDuration($0.int32Value) } ?? ""
     }
 }
 
@@ -339,7 +339,7 @@ private struct RouteColumn: View {
         guard let stops = stops, stops.count > 1, let from = stops.first, let to = stops.last,
               let minutes = DepartureDetailsKt.minutesBetween(fromTime: from.leavesTime, toTime: to.expectedTime)
         else { return nil }
-        return L("details_ride", minutes.intValue, to.name)
+        return L("details_ride", tripDuration(minutes.int32Value), to.name)
     }
 }
 
@@ -398,9 +398,7 @@ struct RouteStopRow: View {
 
 /// "in 14 min", or "in 1 h 5 min" from an hour out.
 func inTimeText(_ minutes: Int64) -> String {
-    minutes < 60
-        ? L("details_in_minutes", Int(minutes))
-        : L("details_in_hours", Int(minutes / 60), Int(minutes % 60))
+    L("details_in", tripDuration(Int32(clamping: minutes)))
 }
 
 /// "HH:mm", with the board's "⁺¹" when it falls on a later day.

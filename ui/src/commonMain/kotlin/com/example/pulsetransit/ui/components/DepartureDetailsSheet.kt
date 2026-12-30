@@ -76,7 +76,6 @@ import kotlin.time.Duration.Companion.minutes
 internal val AUTO_CLOSE_AFTER = 2.minutes
 
 internal const val CLOCK_TICK_MILLIS = 1000L
-private const val MINUTES_PER_HOUR = 60L
 
 // Size of the "+1" next-day marker relative to the time it follows, as on the board.
 private const val DAY_OFFSET_FONT_SCALE = 0.6f
@@ -234,7 +233,7 @@ private fun DetailsHeader(
             when {
                 selected.isCancelled -> stringResource(Res.string.cancelled)
                 departureCountdown(selected.expectedTime, nowMillis) == DepartureCountdown.Now -> stringResource(Res.string.now)
-                else -> minutesUntil(selected.expectedTime, nowMillis)?.let { stringResource(Res.string.countdown_minutes, it.toInt()) }.orEmpty()
+                else -> minutesUntil(selected.expectedTime, nowMillis)?.let { tripDurationText(it.toInt()) }.orEmpty()
             }
         Text(
             countdown,
@@ -440,7 +439,7 @@ private fun RouteColumn(
         val ride =
             stops?.firstOrNull()?.let { from ->
                 last?.let { minutesBetween(from.leavesTime, it.expectedTime) }?.takeIf { stops.size > 1 }?.let {
-                    stringResource(Res.string.details_ride, it.toInt(), last.name)
+                    stringResource(Res.string.details_ride, tripDurationText(it.toInt()), last.name)
                 }
             }
         SectionTitle(stringResource(Res.string.details_route, clockText(departure.expectedTime, nowMillis).text), ride)
@@ -566,12 +565,7 @@ internal fun leavesInText(
 
 /** "in 14 min", or "in 1 h 5 min" from an hour out. */
 @Composable
-internal fun inTimeText(minutes: Long): String =
-    if (minutes < MINUTES_PER_HOUR) {
-        stringResource(Res.string.details_in_minutes, minutes.toInt())
-    } else {
-        stringResource(Res.string.details_in_hours, (minutes / MINUTES_PER_HOUR).toInt(), (minutes % MINUTES_PER_HOUR).toInt())
-    }
+internal fun inTimeText(minutes: Long): String = stringResource(Res.string.details_in, tripDurationText(minutes.toInt()))
 
 private val CLOCK_WITH_DAY = Regex("""\d{2}:\d{2}(\+\d+)""")
 

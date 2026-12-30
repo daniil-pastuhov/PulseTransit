@@ -388,7 +388,7 @@ private fun WaitRow(minutes: Int) {
     ) {
         Icon(PulseIcons.HourglassTop, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Text(
-            text = stringResource(Res.string.trip_details_wait, minutes),
+            text = stringResource(Res.string.trip_details_wait, tripDurationText(minutes)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

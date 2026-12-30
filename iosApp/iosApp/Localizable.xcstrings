@@ -1300,36 +1300,19 @@
         }
       }
     },
-    "details_in_hours": {
+    "details_in": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "in %1$lld h %2$lld min"
+            "value": "in %1$@"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "om %1$lld t %2$lld min"
-          }
-        }
-      }
-    },
-    "details_in_minutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "in %1$lld min"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "om %1$lld min"
+            "value": "om %1$@"
           }
         }
       }
@@ -1391,13 +1374,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld min to %2$@"
+            "value": "%1$@ to %2$@"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld min til %2$@"
+            "value": "%1$@ til %2$@"
           }
         }
       }
@@ -9893,13 +9876,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wait %1$lld min"
+            "value": "Wait %1$@"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vent %1$lld min"
+            "value": "Vent %1$@"
           }
         }
       }
