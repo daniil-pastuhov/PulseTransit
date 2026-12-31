@@ -17,18 +17,25 @@ object OnSpotSplit {
     /** The stop is folded to a bar and the routes have the board. */
     const val STOP_COLLAPSED = 1f
 
-    /** On a board too short for two minimums, an open section may shrink to 1/this of it. */
-    private const val SHORT_BOARD_SECTIONS = 3
+    /** On a board too short for two minimums, an open section may shrink to this share of it. */
+    private const val SHORT_BOARD_SHARE = 0.45f
 
     /**
-     * The smallest an open section may be on a board [totalSize] long: [minSize], or a third of the
-     * board when two of those do not fit (a phone in split screen), so both sections can still open.
+     * The smallest an open section may be on a board [totalSize] long: [minSize], or a little
+     * under half the board when two of those do not fit (a phone in split screen, or large text on
+     * one on its side), so both sections can still open.
      * Callers deciding whether a section shows as folded use this, not [minSize].
      */
     fun minSectionSize(
         totalSize: Float,
         minSize: Float,
-    ): Float = minOf(minSize, totalSize / SHORT_BOARD_SECTIONS)
+    ): Float = minOf(minSize, totalSize * SHORT_BOARD_SHARE)
+
+    /** The narrowest a section may be beside the other: [minWidth], more for larger text, which needs the room to be read. */
+    fun minSectionWidth(
+        minWidth: Float,
+        fontScale: Float,
+    ): Float = minWidth * maxOf(1f, fontScale)
 
     /**
      * The routes' size for a stored [split] of [totalSize]: [barSize] when folded, the rest less

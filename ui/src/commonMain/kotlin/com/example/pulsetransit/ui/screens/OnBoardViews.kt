@@ -374,9 +374,15 @@ private fun CandidateRow(
     }
 }
 
-/** "On board?" beside the nearest stop's name: the line picker, without waiting to be asked. */
+/**
+ * "On board?" beside the nearest stop's name: the line picker, without waiting to be asked.
+ * [iconOnly] where the words would leave the name no room.
+ */
 @Composable
-internal fun OnBoardButton(onClick: () -> Unit) {
+internal fun OnBoardButton(
+    iconOnly: Boolean = false,
+    onClick: () -> Unit,
+) {
     val description = stringResource(Res.string.ride_on_board_button_description)
     FilledTonalButton(
         onClick = onClick,
@@ -384,8 +390,10 @@ internal fun OnBoardButton(onClick: () -> Unit) {
         modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = description },
     ) {
         Icon(PulseIcons.Train, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(FjordDimens.space1))
-        Text(stringResource(Res.string.ride_on_board_button), maxLines = 1)
+        if (!iconOnly) {
+            Spacer(Modifier.width(FjordDimens.space1))
+            Text(stringResource(Res.string.ride_on_board_button), maxLines = 1)
+        }
     }
 }
 

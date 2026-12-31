@@ -116,6 +116,7 @@ private struct SplitSections: View {
     let onOpenSettings: () -> Void
     let onSearchRoute: () -> Void
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The routes' size when the drag began, and now; nil while not dragged.
     @State private var dragStartSize: Float?
     @State private var dragSize: Float?
@@ -132,7 +133,9 @@ private struct SplitSections: View {
             let total = Float(isLandscape ? geometry.size.width : geometry.size.height) - Float(splitHandleSize)
             let minSize = OnSpotSplit.shared.minSectionSize(
                 totalSize: total,
-                minSize: isLandscape ? splitMinSectionWidth : splitMinSectionSize
+                minSize: isLandscape
+                    ? OnSpotSplit.shared.minSectionWidth(minWidth: splitMinSectionWidth, fontScale: Float(CardMeasurer(typeSize).fontScale))
+                    : splitMinSectionSize
             )
             let split = pendingSplit ?? state.onSpotSplit
             // The routes' share, which decides how many alternatives they show...
@@ -208,7 +211,13 @@ private struct SplitSections: View {
                         )
                         .transition(.opacity)
                     } else {
-                        NearbyStopSection(state: state, viewModel: viewModel, directions: directions)
+                        NearbyStopSection(
+                            state: state,
+                            viewModel: viewModel,
+                            directions: directions,
+                            // Beside the routes, large text leaves the stop's name no room next to a worded button.
+                            onBoardIconOnly: isLandscape && typeSize.isAccessibilitySize
+                        )
                             .transition(.opacity)
                     }
                 }
@@ -961,6 +970,7 @@ private struct NearbyStopSection: View {
     let state: StopBoardViewModel.UiState
     let viewModel: StopBoardViewModel
     let directions: [String: StopDirection]
+    let onBoardIconOnly: Bool
 
     var body: some View {
         if let stop = state.favorites.first {
@@ -1002,7 +1012,7 @@ private struct NearbyStopSection: View {
                     // screen, and the app is in front.
                     .runningCompass(viewModel)
                     if state.samplePlace == nil {
-                        OnBoardButton { viewModel.openLinePicker() }
+                        OnBoardButton(iconOnly: onBoardIconOnly) { viewModel.openLinePicker() }
                     }
                     }
                 ),

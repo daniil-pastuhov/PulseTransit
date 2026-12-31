@@ -208,13 +208,21 @@ private struct BestFitTag: View {
 
 /// "On board?" beside the nearest stop's name: the line picker, without waiting to be asked.
 struct OnBoardButton: View {
+    /// Where the words would leave the name no room.
+    var iconOnly = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(L("ride_on_board_button"), systemImage: "tram.fill")
-                .font(.pulse(.subheadline, weight: .semibold))
-                .lineLimit(1)
+            Group {
+                if iconOnly {
+                    Image(systemName: "tram.fill")
+                } else {
+                    Label(L("ride_on_board_button"), systemImage: "tram.fill")
+                }
+            }
+            .font(.pulse(.subheadline, weight: .semibold))
+            .lineLimit(1)
         }
         .buttonStyle(.bordered)
         .controlSize(.small)

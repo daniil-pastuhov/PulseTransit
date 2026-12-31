@@ -59,6 +59,8 @@ struct DelayChip: View {
             .font(.pulse(.caption, weight: .bold))
             .foregroundColor(Palette.onWarningContainer)
             .lineLimit(1)
+            // Whole or not at all: "…" says nothing about the delay.
+            .fixedSize()
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(RoundedRectangle(cornerRadius: FjordTokens.radiusSm).fill(Palette.warningContainer))

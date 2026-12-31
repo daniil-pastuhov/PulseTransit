@@ -136,6 +136,9 @@ private val SPLIT_MIN_SECTION_SIZE = 120.dp
 
 // Route rows need more width than height.
 private val SPLIT_MIN_SECTION_WIDTH = 240.dp
+
+/** From this text size the half-width stop panel's "On board?" is its icon alone. */
+private const val LARGE_TEXT_SCALE = 1.5f
 private val SPLIT_HANDLE_SIZE = 20.dp
 
 private const val METRES_PER_KILOMETRE = 1000
@@ -283,7 +286,7 @@ private fun LocatedContent(
                 modifier = sectionModifier,
             )
         },
-        stop = { sectionModifier -> NearbyStopSection(uiState, viewModel, sectionModifier) },
+        stop = { sectionModifier -> NearbyStopSection(uiState, viewModel, isBesideRoutes = isLandscape, modifier = sectionModifier) },
         modifier = modifier,
     )
 }
@@ -306,7 +309,9 @@ private fun OnSpotSplitBoard(
         // Sizes along the split's axis, in dp, as OnSpotSplit takes them.
         val total = ((if (isLandscape) maxWidth else maxHeight) - SPLIT_HANDLE_SIZE).value
         val bar = SPLIT_BAR_SIZE.value
-        val min = OnSpotSplit.minSectionSize(total, (if (isLandscape) SPLIT_MIN_SECTION_WIDTH else SPLIT_MIN_SECTION_SIZE).value)
+        val fontScale = LocalDensity.current.fontScale
+        val wantedMin = if (isLandscape) OnSpotSplit.minSectionWidth(SPLIT_MIN_SECTION_WIDTH.value, fontScale) else SPLIT_MIN_SECTION_SIZE.value
+        val min = OnSpotSplit.minSectionSize(total, wantedMin)
         // How tall the routes' cards are, measured; null while they show something else.
         var routesContentHeight by remember { mutableStateOf<Float?>(null) }
 
@@ -1112,6 +1117,7 @@ private fun ApproximateTag(modifier: Modifier = Modifier) {
 private fun NearbyStopSection(
     uiState: StopBoardViewModel.UiState,
     viewModel: StopBoardViewModel,
+    isBesideRoutes: Boolean,
     modifier: Modifier,
 ) {
     val ride = uiState.ride
@@ -1162,6 +1168,8 @@ private fun NearbyStopSection(
         onStopOrDispose { viewModel.stopCompass() }
     }
     val directions by viewModel.stopDirections.collectAsState()
+    // Beside the routes, large text leaves the stop's name no room next to a worded button.
+    val isLargeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     StopBoardPanel(
         stopPlace = stop,
         departureGroups = uiState.departures.find { it.stopId == stop.id }?.groups,
@@ -1192,7 +1200,7 @@ private fun NearbyStopSection(
                 onSelect = viewModel::selectStop,
                 onFollowNearest = viewModel::followNearest,
             )
-            if (uiState.samplePlace == null) OnBoardButton(onClick = viewModel::openLinePicker)
+            if (uiState.samplePlace == null) OnBoardButton(iconOnly = isBesideRoutes && isLargeText, onClick = viewModel::openLinePicker)
         },
     )
 }
