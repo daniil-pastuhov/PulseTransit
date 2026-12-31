@@ -541,7 +541,7 @@
     <string name="location_rationale_precise">Nøyaktig posisjon finner nærmeste holdeplass; omtrentlig fungerer også, men mindre presist.</string>
     <string name="location_rationale_turn_off">Du kan slå det av når som helst i telefonens innstillinger.</string>
     <string name="location_needed_title">Der du er trenger posisjonen din</string>
-    <string name="location_needed_body">Posisjonstilgang trengs for å vise reiser og holdeplasser fra der du er. Slå den på i telefonens innstillinger, eller fortsett uten og søk opp reiser selv.</string>
+    <string name="location_needed_body">Posisjonstilgang trengs for å vise reiser og holdeplasser fra der du er. Slå den på i telefonens innstillinger, eller fortsett uten og prøv appen fra et eksempelsted.</string>
     <string name="location_continue_without">Fortsett uten posisjon</string>
     <string name="use_as_board_instead">Bruk som veggtavle i stedet</string>
     <string name="camera_rationale_title">Vekk skjermen når noen går forbi</string>

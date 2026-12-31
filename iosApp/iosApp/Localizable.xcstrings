@@ -4125,13 +4125,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location access is needed to show routes and stops from where you are. Turn it on in your phone’s settings, or go on without it and search for routes yourself."
+            "value": "Location access is needed to show routes and stops from where you are. Turn it on in your phone’s settings, or go on without it and try the app from a sample location."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posisjonstilgang trengs for å vise reiser og holdeplasser fra der du er. Slå den på i telefonens innstillinger, eller fortsett uten og søk opp reiser selv."
+            "value": "Posisjonstilgang trengs for å vise reiser og holdeplasser fra der du er. Slå den på i telefonens innstillinger, eller fortsett uten og prøv appen fra et eksempelsted."
           }
         }
       }

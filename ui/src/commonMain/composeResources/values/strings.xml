@@ -544,7 +544,7 @@
     <string name="location_rationale_precise">Precise location finds the nearest stop; approximate still works, less exactly.</string>
     <string name="location_rationale_turn_off">You can turn it off at any time in your phone’s settings.</string>
     <string name="location_needed_title">On the spot needs your location</string>
-    <string name="location_needed_body">Location access is needed to show routes and stops from where you are. Turn it on in your phone’s settings, or go on without it and search for routes yourself.</string>
+    <string name="location_needed_body">Location access is needed to show routes and stops from where you are. Turn it on in your phone’s settings, or go on without it and try the app from a sample location.</string>
     <string name="location_continue_without">Continue without location</string>
     <string name="use_as_board_instead">Use as a wall board instead</string>
     <string name="camera_rationale_title">Wake the screen when someone walks by</string>
