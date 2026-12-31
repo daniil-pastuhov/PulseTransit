@@ -35,6 +35,18 @@ class OnSpotSplitTest {
     }
 
     @Test
+    fun `a section at its minimum is not folded by a rounding error`() {
+        // Whatever the length, the default split with large text leaves the stop at its minimum.
+        for (length in 9000..10_000) {
+            val total = length / 10f
+            val min = OnSpotSplit.minSectionSize(total, OnSpotSplit.minSectionWidth(240f, fontScale = 2f))
+            val routes = OnSpotSplit.routesSize(OnSpotSplit.DEFAULT, total, barSize = 56f, minSize = min)
+            assertEquals(false, OnSpotSplit.isFolded(total - routes, min), "$total long")
+        }
+        assertEquals(true, OnSpotSplit.isFolded(56f, minSize = 120f))
+    }
+
+    @Test
     fun `large text widens the narrowest a section may be`() {
         assertEquals(240f, OnSpotSplit.minSectionWidth(240f, fontScale = 0.85f))
         assertEquals(480f, OnSpotSplit.minSectionWidth(240f, fontScale = 2f))

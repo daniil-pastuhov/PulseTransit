@@ -19,6 +19,7 @@ object OnSpotSplit {
 
     /** On a board too short for two minimums, an open section may shrink to this share of it. */
     private const val SHORT_BOARD_SHARE = 0.45f
+    private const val FOLD_SLACK = 0.5f
 
     /**
      * The smallest an open section may be on a board [totalSize] long: [minSize], or a little
@@ -30,6 +31,15 @@ object OnSpotSplit {
         totalSize: Float,
         minSize: Float,
     ): Float = minOf(minSize, totalSize * SHORT_BOARD_SHARE)
+
+    /**
+     * Whether a section [size] long shows as its bar. Half a unit of slack, since what is left of a
+     * board less a section at its minimum can come out a rounding error short of the minimum.
+     */
+    fun isFolded(
+        size: Float,
+        minSize: Float,
+    ): Boolean = size < minSize - FOLD_SLACK
 
     /** The narrowest a section may be beside the other: [minWidth], more for larger text, which needs the room to be read. */
     fun minSectionWidth(
@@ -99,8 +109,8 @@ object OnSpotSplit {
         if (totalSize <= 0f) return DEFAULT
         val low = minSectionSize(totalSize, minSize)
         return when {
-            routesSize < low -> ROUTES_COLLAPSED
-            totalSize - routesSize < low -> STOP_COLLAPSED
+            isFolded(routesSize, low) -> ROUTES_COLLAPSED
+            isFolded(totalSize - routesSize, low) -> STOP_COLLAPSED
             else -> routesSize / totalSize
         }
     }

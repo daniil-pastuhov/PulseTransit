@@ -360,8 +360,8 @@ private fun OnSpotSplitBoard(
         val onExpand = { onSplitChange(OnSpotSplit.DEFAULT) }
 
         // A section dragged below its minimum shows the bar it will fold to.
-        val routesFolded = routesSize.value < min
-        val stopFolded = total - routesSize.value < min
+        val routesFolded = OnSpotSplit.isFolded(routesSize.value, min)
+        val stopFolded = OnSpotSplit.isFolded(total - routesSize.value, min)
         // How many alternatives show follows the routes' share, not the fitted size, or showing
         // fewer would leave room for fewer still. Landscape counts the full height.
         val countHeight =

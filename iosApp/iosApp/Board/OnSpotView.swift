@@ -156,8 +156,8 @@ private struct SplitSections: View {
                 contentSize: contentHeight.map { Float($0) } ?? .infinity
             )
             // A section dragged below its minimum shows the bar it will fold to.
-            let routesFolded = routesSize < minSize
-            let stopFolded = total - routesSize < minSize
+            let routesFolded = OnSpotSplit.shared.isFolded(size: routesSize, minSize: minSize)
+            let stopFolded = OnSpotSplit.shared.isFolded(size: total - routesSize, minSize: minSize)
             let drag = splitDrag(routesSize: routesSize, total: total, minSize: minSize, isLandscape: isLandscape)
             // A folded bar opens when dragged, but the section turns back into its content on the
             // way, so the drag sits on the section and stays active until it ends.
