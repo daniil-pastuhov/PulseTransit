@@ -216,5 +216,8 @@ data class GlanceWidgetState(
     companion object {
         /** The most departures a glance widget lists: the next, and as many later ones as a 4×4 fits. */
         const val MAX_UPCOMING = 8
+
+        /** Times loaded for each: only the first is drawn, and the others take its place as they leave between refreshes. */
+        const val TIMES_PER_ROW = 3
     }
 }

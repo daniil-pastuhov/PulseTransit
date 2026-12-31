@@ -75,6 +75,8 @@ data class TimeView(
     val isCancelled: Boolean,
     /** When it leaves, to drop it once it has; null in a view stored by an older build. */
     val atMillis: Long? = null,
+    /** Its platform, when known: a line's departures do not all leave from the same one. */
+    val platform: String? = null,
 )
 
 /**
@@ -89,8 +91,14 @@ interface TimedView<V> {
     fun without(nowMillis: Long): V?
 }
 
-/** These rows without the times gone by [nowMillis], and without the rows that leaves empty. */
-private fun List<RowView>.stillToLeave(nowMillis: Long): List<RowView> = map { row -> row.copy(times = row.times.filter { it.atMillis == null || it.atMillis >= nowMillis }) }.filter { it.times.isNotEmpty() }
+/**
+ * These rows without the times gone by [nowMillis] and the rows that leaves empty, in the order of
+ * their first time left, as they were when loaded.
+ */
+private fun List<RowView>.stillToLeave(nowMillis: Long): List<RowView> =
+    map { row -> row.copy(times = row.times.filter { it.atMillis == null || it.atMillis >= nowMillis }) }
+        .filter { it.times.isNotEmpty() }
+        .sortedBy { it.times.first().atMillis ?: 0L }
 
 private val List<RowView>.departsAtMillis get() = flatMap { row -> row.times.mapNotNull { it.atMillis } }
 
@@ -100,7 +108,6 @@ data class RowView(
     val line: String,
     val transportMode: String?,
     val destination: String,
-    val platform: String?,
     val times: List<TimeView>,
 )
 
@@ -143,7 +150,7 @@ data class RouteView(
     val message: MessageView? = null,
     val status: StatusView? = null,
     val labels: WidgetLabels = WidgetLabels(),
-    /** When its first ride leaves, or the walk starts when there is none; the route is no use after. */
+    /** When its first ride leaves, after which the route is no use; null for a walk, which can start at any time. */
     val lastChanceMillis: Long? = null,
 ) : TimedView<RouteView> {
     override val departsAtMillis get() = listOfNotNull(lastChanceMillis)
