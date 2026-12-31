@@ -552,6 +552,8 @@ class EnturRepositoryImplTest {
 
             val routes = repo.getTripOptions(lat = 59.91, lon = 10.75, to = to, count = 3).data
             assertEquals(listOf("31", "2", "20"), routes.map { it.lineName })
+            val two = repo.getTripOptions(lat = 59.91, lon = 10.75, to = to, count = 2).data
+            assertEquals(listOf("31", "20"), two.map { it.lineName }, "the best two, not the first two to leave")
         }
 
     @Test

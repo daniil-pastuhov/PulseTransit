@@ -762,21 +762,20 @@ class EnturRepositoryImpl(
                     .withoutBeatenWalks(options.time.isArriveBy)
                     .rankedBy(options.preference, options.time.isArriveBy)
                     .take(fetched)
-                    .bestThenByDeparture(options)
             if (trips.isEmpty()) {
                 return Sourced(emptyList())
             }
 
             tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
             tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
-            Sourced.live(trips.take(wanted))
+            Sourced.live(trips.take(wanted).bestThenByDeparture(options))
         } catch (e: Exception) {
             e.printStackTrace()
             val cached = tripCache.getUpcoming(routeKey, now)
             if (cached.isEmpty()) {
                 Sourced.failed(emptyList())
             } else {
-                Sourced.cached(cached.take(wanted).map { it.toTripInfo() }, cached.minOf { it.fetchedAt })
+                Sourced.cached(cached.take(wanted).map { it.toTripInfo() }.bestThenByDeparture(options), cached.minOf { it.fetchedAt })
             }
         }
     }
@@ -849,16 +848,15 @@ class EnturRepositoryImpl(
                     .sortedWith(compareBy(nullsLast()) { it.expectedEndTime })
                     .rankedBy(options.preference)
                     .take(fetched)
-                    .bestThenByDeparture(timed)
             if (trips.isEmpty()) return Sourced(emptyList())
             tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
             tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
-            Sourced.live(trips.take(wanted))
+            Sourced.live(trips.take(wanted).bestThenByDeparture(timed))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             e.printStackTrace()
-            tripsFromCache(routeKey, now, wanted)
+            tripsFromCache(routeKey, now, wanted, timed)
         }
     }
 
@@ -949,15 +947,15 @@ class EnturRepositoryImpl(
             }
         // A route is whatever Entur returned, later departures of the same line included; only the
         // very same departure found from two origins is listed once, as the better of the two.
-        val trips = ranked.distinctBy(::sameDeparture).take(fetched).bestThenByDeparture(options)
+        val trips = ranked.distinctBy(::sameDeparture).take(fetched)
         if (trips.isEmpty()) {
             // Only reach for the cache when the network is the reason we have nothing.
-            return if (anyRequestFailed) tripsFromCache(routeKey, now, wanted) else Sourced(emptyList())
+            return if (anyRequestFailed) tripsFromCache(routeKey, now, wanted, options) else Sourced(emptyList())
         }
 
         tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
         tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
-        return Sourced.live(trips.take(wanted))
+        return Sourced.live(trips.take(wanted).bestThenByDeparture(options))
     }
 
     /**
@@ -976,8 +974,9 @@ class EnturRepositoryImpl(
 
     /**
      * The best route first, then the others by when they leave, as a list of later departures is
-     * read: Entur's order goes by arrival, transfers and walking too. A search to arrive by a time
-     * keeps its order, latest departure first.
+     * read: Entur's order goes by arrival, transfers and walking too. For the routes returned only,
+     * once cut to how many were asked for: which those are is the ranking's to say. A search to
+     * arrive by a time keeps its order, latest departure first.
      */
     private fun List<TripInfo>.bestThenByDeparture(options: RouteOptions): List<TripInfo> = if (options.time.isArriveBy) this else take(1) + drop(1).sortedBy { parseIsoToMillis(it.expectedStartTime) ?: Long.MAX_VALUE }
 
@@ -1092,10 +1091,11 @@ class EnturRepositoryImpl(
         routeKey: String,
         nowMillis: Long,
         wanted: Int,
+        options: RouteOptions,
     ): Sourced<List<TripInfo>> {
         val cached = tripCache.getUpcoming(routeKey, nowMillis).take(wanted)
         if (cached.isEmpty()) return Sourced.failed(emptyList())
-        return Sourced.cached(cached.map { it.toTripInfo() }, cached.minOf { it.fetchedAt })
+        return Sourced.cached(cached.map { it.toTripInfo() }.bestThenByDeparture(options), cached.minOf { it.fetchedAt })
     }
 }
 
