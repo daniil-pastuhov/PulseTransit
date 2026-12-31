@@ -795,7 +795,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velg stoppested"
+            "value": "Velg holdeplass"
           }
         }
       }
@@ -2254,7 +2254,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Åpne Innstillinger for å legge til opptil 6 stoppesteder, og velg hvilke retninger som vises for hvert. Når ikke alle får plass, viser tavlen dem etter tur."
+            "value": "Åpne Innstillinger for å legge til opptil 6 holdeplasser, og velg hvilke retninger som vises for hver. Når ikke alle får plass, viser tavlen dem etter tur."
           }
         }
       }
@@ -2271,7 +2271,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velg stoppestedene dine"
+            "value": "Velg holdeplassene dine"
           }
         }
       }
@@ -2373,7 +2373,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avgangene fra nærmeste stoppested vises av seg selv og følger deg når du flytter deg. Trykk på navnet til stoppestedet for å velge et annet i nærheten."
+            "value": "Avgangene fra nærmeste holdeplass vises av seg selv og følger deg når du flytter deg. Trykk på navnet til holdeplassen for å velge en annen i nærheten."
           }
         }
       }
@@ -4114,7 +4114,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posisjonstilgang trengs for å vise reiser og stoppesteder der du er."
+            "value": "Posisjonstilgang trengs for å vise reiser og holdeplasser der du er."
           }
         }
       }
@@ -4359,7 +4359,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "En skjerm som alltid står på for stoppestedene du velger, med innbrenningsvern og dimming."
+            "value": "En skjerm som alltid står på for holdeplassene du velger, med innbrenningsvern og dimming."
           }
         }
       }
@@ -4427,7 +4427,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Følger deg: reiser til målene dine herfra, og avganger fra nærmeste stoppested."
+            "value": "Følger deg: reiser til målene dine herfra, og avganger fra nærmeste holdeplass."
           }
         }
       }
@@ -4512,7 +4512,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kunne ikke søke etter stoppesteder i nærheten"
+            "value": "Kunne ikke søke etter holdeplasser i nærheten"
           }
         }
       }
@@ -4529,7 +4529,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stoppesteder i nærheten vises så snart du er på nett."
+            "value": "Holdeplasser i nærheten vises så snart du er på nett."
           }
         }
       }
@@ -4672,7 +4672,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingen stoppesteder funnet"
+            "value": "Ingen holdeplasser funnet"
           }
         }
       }
@@ -4689,7 +4689,7 @@
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingen stoppesteder innen 1 km."
+            "value": "Ingen holdeplasser innen 1 km."
           }
         }
       }
