@@ -74,7 +74,13 @@ class AndroidJourneyNotifier(
         journey: TrackedJourney,
         alert: JourneyAlert,
     ) {
-        queue.trySend { post(ALERT_ID, buildAlert(alert), tag = alertTag(journey)) }
+        queue.trySend {
+            val tag = alertTag(journey)
+            val leaves = leavesAt(alert) != null
+            post(if (leaves) DEPARTURE_ALERT_ID else ALERT_ID, buildAlert(alert), tag)
+            // Each alert replaces the one before, whichever id that had.
+            manager.cancel(tag, if (leaves) ALERT_ID else DEPARTURE_ALERT_ID)
+        }
     }
 
     override fun updateProgress(progress: JourneyProgress) {
@@ -274,6 +280,12 @@ class AndroidJourneyNotifier(
 
         /** One for every alert: each replaces the one before, which is no longer what to do now. */
         private const val ALERT_ID = 4_200
+
+        /**
+         * Except those about a departure, which time out: before Android 15 the timeout stays with
+         * the id and would take down whatever alert came next under it.
+         */
+        private const val DEPARTURE_ALERT_ID = 4_201
 
         /** How long an alert about a departure stays once it has left; see [leavesAt]. */
         private const val CLEAR_AFTER_DEPARTURE_MILLIS = 60_000L
