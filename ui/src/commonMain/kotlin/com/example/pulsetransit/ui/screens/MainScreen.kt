@@ -189,8 +189,16 @@ fun MainScreen(
                         .pixelShift(uiState.burnInLevel),
             ) {
                 val wide = maxWidth.value >= WIDE_HEADER_MIN_WIDTH_DP
+                val short = BoardLayout.isShort(maxHeight.value)
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-                    val gap = if (wide) FjordDimens.space4 else FjordDimens.space3
+                    val gap =
+                        if (short) {
+                            FjordDimens.space2
+                        } else if (wide) {
+                            FjordDimens.space4
+                        } else {
+                            FjordDimens.space3
+                        }
                     PullToRefreshBox(
                         isRefreshing = uiState.isManualRefreshing,
                         onRefresh = viewModel::refreshNow,
@@ -216,13 +224,21 @@ fun MainScreen(
                                     .windowInsetsPadding(insets)
                                     .padding(
                                         horizontal = if (wide) FjordDimens.space6 else FjordDimens.space3,
-                                        vertical = if (wide) FjordDimens.space4 else FjordDimens.space3,
+                                        vertical =
+                                            if (short) {
+                                                FjordDimens.space2
+                                            } else if (wide) {
+                                                FjordDimens.space4
+                                            } else {
+                                                FjordDimens.space3
+                                            },
                                     ),
                             verticalArrangement = Arrangement.spacedBy(gap),
                         ) {
                             BoardHeader(
                                 uiState = uiState,
                                 wide = wide,
+                                short = short,
                                 onCycleDateStyle = viewModel::cycleDateStyle,
                                 onSearchRoute = openRouteSearch,
                                 onOpenSettings = onNavigateToSettings,

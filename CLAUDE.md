@@ -29,7 +29,7 @@ Requires JDK 17 (Gradle toolchain resolves it automatically via foojay). Modules
   network, one PNG per scenario, state and size: `<out>/<scenario>-<state>-<size>[-fs150].png`
   (scenarios `simple`, `long`, `two`, `three`, `five`, `states`; states collapsed/expanded/mixed (only the last card open);
   on-spot route prompt (`GalleryOnSpot`): `spotnew`, `spotidle`, `spotnone`, `spotpace` (spotidle with a walking speed proposal) in states open/stopfolded/min; sizes
-  `phone`, `tabP`, `tabL`, `tv`, `tvdp`; `-Pscenarios=`, `-Psizes=`, `-PfontScale=1.5`,
+  `phone`, `phoneL` (on its side), `tabP`, `tabL`, `tv`, `tvdp`; `-Pscenarios=`, `-Psizes=`, `-PfontScale=1.5`,
   `-Plocale=nb`, `-Pout=`). Look at the images after changing the board's layout.
 - `garminApp/` — the Garmin watch app (Monkey C; the watches listed in its manifest: round ones with Connect IQ 5+, 218 to 466 px, the square Venus and the two-colour Instincts, buttons or touch), not a Gradle module
   and not built by CI: the Connect IQ SDK only installs through Garmin's SDK Manager with a login.

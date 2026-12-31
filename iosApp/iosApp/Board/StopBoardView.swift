@@ -123,7 +123,9 @@ struct StopBoardView: View {
 
     /// A board this wide gets the one-row header, larger rows and side-by-side routes, as on Android.
     private var isWide: Bool { boardSize.width >= 700 }
-    private var gap: CGFloat { isWide ? FjordTokens.space4 : FjordTokens.space3 }
+    /// A phone on its side: no height to spare for the large clock and wide gaps.
+    private var isShort: Bool { boardSize.height > 0 && BoardLayout.shared.isShort(boardHeightDp: Float(boardSize.height)) }
+    private var gap: CGFloat { isShort ? FjordTokens.space2 : isWide ? FjordTokens.space4 : FjordTokens.space3 }
     /// How often the route cards drop departed alternatives, as on Android.
     private let routeCardsTickSeconds: TimeInterval = 15
 
@@ -144,6 +146,7 @@ struct StopBoardView: View {
                     BoardHeader(
                         state: state,
                         wide: isWide,
+                        short: isShort,
                         onCycleDateStyle: { viewModel.cycleDateStyle() },
                         onSearchRoute: { openRouteSearch(on: nil) },
                         onOpenSettings: { showSettings = true }
@@ -176,7 +179,7 @@ struct StopBoardView: View {
                 BoardFooter(state: state)
             }
             .padding(.horizontal, isWide ? FjordTokens.space6 : FjordTokens.space3)
-            .padding(.vertical, isWide ? FjordTokens.space4 : FjordTokens.space3)
+            .padding(.vertical, isShort ? FjordTokens.space2 : isWide ? FjordTokens.space4 : FjordTokens.space3)
             // Its own anchor: two sheets on one view do not both present on iOS 15. Not on the
             // header, which is not there while it is in the side bar.
             .sheet(item: $routeSearch, onDismiss: { viewModel.clearRouteSearch() }) { request in

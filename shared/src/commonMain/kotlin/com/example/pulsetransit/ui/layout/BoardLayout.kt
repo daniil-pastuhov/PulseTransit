@@ -24,6 +24,12 @@ object BoardLayout {
      */
     const val WIDE_ROW_MIN_WIDTH_DP = 440f
 
+    /**
+     * Below this a board is short (a phone on its side): its header keeps to the phone's clock size
+     * and the gaps are tighter, for a departure row more in every panel.
+     */
+    private const val SHORT_BOARD_HEIGHT_DP = 480f
+
     /** Height of the row under the panels that shows which page of stops is up, when there are pages. */
     const val PAGE_INDICATOR_HEIGHT_DP = 24f
 
@@ -107,6 +113,9 @@ object BoardLayout {
 
     /** How many departure rows a list this tall shows without scrolling. */
     fun rowCapacity(listHeightDp: Float): Int = floor(listHeightDp / ROW_HEIGHT_DP).toInt().coerceAtLeast(0)
+
+    /** Whether a board this tall has no height to spare for a large clock; see [SHORT_BOARD_HEIGHT_DP]. */
+    fun isShort(boardHeightDp: Float): Boolean = boardHeightDp < SHORT_BOARD_HEIGHT_DP
 
     /** Whether a panel this wide gives its rows the platform and clock-time columns. */
     fun isWideRow(panelWidthDp: Float): Boolean = panelWidthDp >= WIDE_ROW_MIN_WIDTH_DP
