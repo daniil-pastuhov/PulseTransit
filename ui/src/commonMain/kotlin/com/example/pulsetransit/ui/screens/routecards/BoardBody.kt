@@ -64,13 +64,7 @@ fun BoardBody(
     panels: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val destinations =
-        uiState.routeDestinations.filter {
-            it.id in uiState.fastestTrips ||
-                it.id in uiState.loadingTripDestinationIds ||
-                it.id in uiState.failedTripDestinationIds ||
-                it.id == uiState.temporaryDestination?.id
-        }
+    val destinations = uiState.shownRouteDestinations
     val nowMillis by produceState(Clock.System.now().toEpochMilliseconds()) {
         while (true) {
             delay(ROUTE_CARDS_TICK_MILLIS)

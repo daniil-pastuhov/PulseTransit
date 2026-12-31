@@ -416,6 +416,8 @@
     <string name="trip_time_change">Endre reisetid</string>
     <string name="trip_time_done">Ferdig</string>
     <string name="no_route_to">Fant ingen rute til %1$s</string>
+    <string name="routes_missing">Ingen rute til %1$s nå</string>
+    <string name="routes_already_there">Allerede ved %1$s</string>
     <string name="no_route_to_arriving">Ingen rute får deg til %1$s innen %2$s</string>
     <!-- Fjord board (step 3) -->
     <string name="route_leave">Gå</string>

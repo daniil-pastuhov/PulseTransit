@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
@@ -42,6 +43,8 @@ import com.example.pulsetransit.ui.resources.footer_updated
 import com.example.pulsetransit.ui.resources.line_hidden
 import com.example.pulsetransit.ui.resources.retry
 import com.example.pulsetransit.ui.resources.ride_ended
+import com.example.pulsetransit.ui.resources.routes_already_there
+import com.example.pulsetransit.ui.resources.routes_missing
 import com.example.pulsetransit.ui.resources.stale_entur_body
 import com.example.pulsetransit.ui.resources.stale_entur_title
 import com.example.pulsetransit.ui.resources.stale_no_internet_body
@@ -103,6 +106,33 @@ internal fun BoardNoticeSlot(
                 TextButton(onClick = onUpdate) { Text(stringResource(Res.string.update_app)) }
             }
     }
+}
+
+/**
+ * Why a chosen destination has no route card: no route goes there now, or this is the place
+ * itself. One quiet line, for a card would take the room of one that says something.
+ */
+@Composable
+internal fun MissingRoutesLine(
+    uiState: StopBoardViewModel.UiState,
+    modifier: Modifier = Modifier,
+) {
+    val noRoute = uiState.destinationsWithoutRoute
+    val already = uiState.destinationsAlreadyAt
+    if (noRoute.isEmpty() && already.isEmpty()) return
+    val parts =
+        listOfNotNull(
+            if (noRoute.isEmpty()) null else stringResource(Res.string.routes_missing, noRoute.joinToString { it.name }),
+            if (already.isEmpty()) null else stringResource(Res.string.routes_already_there, already.joinToString { it.name }),
+        )
+    Text(
+        text = parts.joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** "Updated 19:37 · Data from Entur · Weather from MET Norway", or "Updating…" during a pull. */

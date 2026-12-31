@@ -253,6 +253,8 @@ fun MainScreen(
                                 }
                             }
 
+                            MissingRoutesLine(uiState)
+
                             if (uiState.mode == AppMode.ON_SPOT) {
                                 OnSpotContent(
                                     uiState = uiState,

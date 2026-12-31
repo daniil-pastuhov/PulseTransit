@@ -7173,6 +7173,40 @@
         }
       }
     },
+    "routes_already_there": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already at %1$@"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allerede ved %1$@"
+          }
+        }
+      }
+    },
+    "routes_missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No route to %1$@ right now"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen rute til %1$@ nå"
+          }
+        }
+      }
+    },
     "sample_place_active": {
       "extractionState": "manual",
       "localizations": {

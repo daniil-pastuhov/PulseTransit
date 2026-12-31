@@ -162,6 +162,7 @@ struct StopBoardView: View {
                         onStop: { journeyModel.viewModel.onStopClick() }
                     )
                 }
+                MissingRoutesLine(state: state)
                 if state.mode == .onSpot {
                     OnSpotView(
                         state: state,
@@ -246,12 +247,7 @@ struct StopBoardView: View {
         // One card per destination, each appearing as soon as its own route arrives; a
         // destination with no route is left out once it has loaded, but one that failed
         // keeps its slot, and so does the searched-for one, to say so and keep its buttons.
-        let routes = state.routeDestinations.filter {
-            state.fastestTrips[$0.id] != nil ||
-                state.loadingTripDestinationIds.contains($0.id) ||
-                state.failedTripDestinationIds.contains($0.id) ||
-                $0.id == state.temporaryDestination?.id
-        }
+        let routes = state.shownRouteDestinations
         GeometryReader { body in
             VStack(spacing: gap) {
                 if !routes.isEmpty {

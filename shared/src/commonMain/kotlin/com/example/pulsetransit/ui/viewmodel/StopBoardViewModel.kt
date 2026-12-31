@@ -463,16 +463,34 @@ class StopBoardViewModel(
 
         /**
          * The [routeDestinations] that get a route card: those with routes, loading or failed, and
-         * the searched-for one always. One answered with no route, or arrived at, is left out.
+         * the searched-for one always. One answered with no route, or arrived at, is left out, also
+         * while it is asked for again, so that its card does not come and go with every refresh.
          */
         val shownRouteDestinations: List<StopPlace>
             get() =
                 routeDestinations.filter {
                     it.id in fastestTrips ||
-                        it.id in loadingTripDestinationIds ||
+                        (it.id in loadingTripDestinationIds && it.id !in noRouteDestinationIds) ||
                         it.id in failedTripDestinationIds ||
                         it.id == temporaryDestination?.id
                 }
+
+        /**
+         * The [routeDestinations] without a card because no route was found, for a line that says
+         * so. Empty while [onSpotRoutePrompt] is shown, which says it instead.
+         */
+        val destinationsWithoutRoute: List<StopPlace>
+            get() = withoutCard(noRouteDestinationIds - arrivedDestinationIds)
+
+        /** The [routeDestinations] without a card because the origin is already there; see [destinationsWithoutRoute]. */
+        val destinationsAlreadyAt: List<StopPlace>
+            get() = withoutCard(arrivedDestinationIds)
+
+        private fun withoutCard(ids: Set<String>): List<StopPlace> {
+            if (onSpotRoutePrompt.isShown) return emptyList()
+            val shown = shownRouteDestinations
+            return routeDestinations.filter { it.id in ids && it !in shown }
+        }
 
         /**
          * On-spot mode: what the routes section shows instead of cards when it has none; see
