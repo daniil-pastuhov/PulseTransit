@@ -9,9 +9,6 @@ import com.example.pulsetransit.data.MapLinks
 import com.example.pulsetransit.data.WalkDestination
 import com.example.pulsetransit.data.WalkMap
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
-import java.text.DateFormat
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @Composable
 actual fun SystemBarsAppearance(darkTheme: Boolean) = Unit
@@ -38,10 +35,6 @@ actual fun rememberLocationPermissionRequest(onGranted: () -> Unit): () -> Unit 
 /** Never called: the desktop app has no journey alerts, so their button is hidden. */
 @Composable
 actual fun rememberJourneyPermissionRequest(onResult: (notificationsGranted: Boolean, locationGranted: Boolean) -> Unit): (notifications: Boolean, location: Boolean) -> Unit = { _, _ -> onResult(false, false) }
-
-/** From the locale's short time format: "HH:mm" is 24-hour, "h:mm a" is not. */
-@Composable
-actual fun is24HourClock(): Boolean = (DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()) as? SimpleDateFormat)?.toPattern()?.contains('H') ?: true
 
 /** The desktop has no map app of its own, so every action opens Google Maps in the browser. */
 @Composable

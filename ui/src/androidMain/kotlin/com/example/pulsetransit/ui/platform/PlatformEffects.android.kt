@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -141,9 +140,6 @@ actual fun rememberJourneyPermissionRequest(onResult: (notificationsGranted: Boo
         if (wanted.isEmpty()) report() else launcher.launch(wanted.toTypedArray())
     }
 }
-
-@Composable
-actual fun is24HourClock(): Boolean = DateFormat.is24HourFormat(LocalContext.current)
 
 /**
  * Installs the update in place through Play's update screen, which restarts the app once it is

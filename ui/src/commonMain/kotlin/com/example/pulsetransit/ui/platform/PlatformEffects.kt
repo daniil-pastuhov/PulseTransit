@@ -55,10 +55,6 @@ expect fun rememberLocationPermissionRequest(onGranted: () -> Unit): () -> Unit
 @Composable
 expect fun rememberJourneyPermissionRequest(onResult: (notificationsGranted: Boolean, locationGranted: Boolean) -> Unit): (notifications: Boolean, location: Boolean) -> Unit
 
-/** Whether the user reads time on a 24-hour clock, for the schedule editor's times. */
-@Composable
-expect fun is24HourClock(): Boolean
-
 /**
  * Hands a walk's destination to the maps app as a [MapAction], through the [MapLinks] of the
  * platform: Google Maps, else any app that opens `geo:` links, else the browser on Android; the

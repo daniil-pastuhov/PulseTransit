@@ -48,7 +48,6 @@ import androidx.compose.ui.window.Dialog
 import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.theme.PulseIcons
-import com.example.pulsetransit.ui.platform.is24HourClock
 import com.example.pulsetransit.ui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -303,7 +302,7 @@ private fun TimePickerDialog(
         rememberTimePickerState(
             initialHour = wrapped / MINUTES_PER_HOUR,
             initialMinute = wrapped % MINUTES_PER_HOUR,
-            is24Hour = is24HourClock(),
+            is24Hour = true,
         )
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -340,11 +339,9 @@ fun scheduleSummary(schedule: DestinationSchedule?): String {
 @Composable
 private fun dayName(isoDay: Int): String = DayOfWeek.of(isoDay).getDisplayName(TextStyle.SHORT, Locale.getDefault())
 
-/** Minutes since midnight in the device's 12- or 24-hour form; 24:00 shows as midnight. */
-@Composable
+/** Minutes since midnight as every other time in the app shows, 24 hours whatever the device's clock; 24:00 shows as midnight. */
 private fun timeText(minute: Int): String {
     val wrapped = minute % DestinationSchedule.MINUTES_PER_DAY
-    val pattern = if (is24HourClock()) "HH:mm" else "h:mm a"
-    val formatter = DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
+    val formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
     return LocalTime.of(wrapped / MINUTES_PER_HOUR, wrapped % MINUTES_PER_HOUR).format(formatter)
 }

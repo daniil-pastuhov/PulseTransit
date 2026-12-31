@@ -70,6 +70,7 @@ struct DestinationScheduleView: View {
                     }
                     Section {
                         DatePicker(L("schedule_from"), selection: timeBinding($startMinute, isEnd: false), displayedComponents: .hourAndMinute)
+                            .environment(\.locale, .current24Hour)
                         // An end before the start is the next day, not an error, and the label says so.
                         DatePicker(selection: timeBinding($endMinute, isEnd: true), displayedComponents: .hourAndMinute) {
                             HStack(spacing: 4) {
@@ -79,6 +80,7 @@ struct DestinationScheduleView: View {
                                 }
                             }
                         }
+                        .environment(\.locale, .current24Hour)
                     }
                 }
                 // What the choice comes to; nothing while no day is picked.
@@ -179,10 +181,10 @@ private func dateAt(minute: Int32) -> Date {
     return Calendar.current.date(bySettingHour: wrapped / 60, minute: wrapped % 60, second: 0, of: Date()) ?? Date()
 }
 
+/// 24 hours, whatever the device's clock, as every other time in the app.
 private func timeText(_ minute: Int32) -> String {
     let formatter = DateFormatter()
-    formatter.dateStyle = .none
-    formatter.timeStyle = .short
+    formatter.dateFormat = "HH:mm"
     return formatter.string(from: dateAt(minute: minute))
 }
 
@@ -198,4 +200,12 @@ func scheduleSummary(_ schedule: DestinationSchedule?) -> String {
         return L("schedule_summary_all_day", days)
     }
     return L(schedule.endsNextDay ? "schedule_summary_next_day" : "schedule_summary", days, start, end)
+}
+
+extension Locale {
+    /// The user's locale with a 24-hour clock, for time pickers.
+    static var current24Hour: Locale {
+        let id = Locale.current.identifier
+        return Locale(identifier: id + (id.contains("@") ? ";" : "@") + "hours=h23")
+    }
 }
