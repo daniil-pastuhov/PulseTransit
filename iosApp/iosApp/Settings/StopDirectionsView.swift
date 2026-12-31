@@ -7,6 +7,7 @@ import SwiftUI
 struct StopDirectionsView: View {
     @ObservedObject var model: SettingsModel
     let stopId: String
+    @State private var openedAt = Date.distantPast
 
     var body: some View {
         let state = model.state
@@ -29,7 +30,12 @@ struct StopDirectionsView: View {
                                 // With none chosen, every platform is shown but none is ticked:
                                 // ticking one then chooses just that one, as the intro says.
                                 isOn: selected.contains(quay.id)
-                            ) { viewModel.toggleQuay(stopId: stopId, quayId: quay.id) }
+                            ) {
+                                // The second tap of a double tap on the stop's row lands here as the
+                                // page slides in, and would tick a platform nobody chose.
+                                guard Date().timeIntervalSince(openedAt) > 0.8 else { return }
+                                viewModel.toggleQuay(stopId: stopId, quayId: quay.id)
+                            }
                         }
                     }
                 }
@@ -49,6 +55,7 @@ struct StopDirectionsView: View {
                 }
             }
         }
+        .onAppear { openedAt = Date() }
         .navigationTitle(L("directions_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
