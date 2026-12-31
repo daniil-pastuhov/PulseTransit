@@ -537,6 +537,24 @@ class EnturRepositoryImplTest {
         }
 
     @Test
+    fun `the routes after the best one go by when they leave`() =
+        runTest {
+            val now = nowMillis()
+
+            fun pattern(
+                line: String,
+                startMinutes: Int,
+            ) = """{"expectedStartTime":"${isoOslo(now + startMinutes * minute)}","duration":1200,
+                   "legs":[{"mode":"bus","duration":1200,"line":{"publicCode":"$line"},"fromPlace":{"name":"Oslo S"}}]}"""
+            val body = """{"data":{"trip":{"tripPatterns":[${pattern("31", 5)},${pattern("20", 19)},${pattern("2", 9)}]}}}"""
+            val repo = EnturRepositoryImpl(client(jsonOk(body)), departureCache, tripCache)
+            val to = StopPlace(id = "NSR:StopPlace:3", name = "Majorstuen")
+
+            val routes = repo.getTripOptions(lat = 59.91, lon = 10.75, to = to, count = 3).data
+            assertEquals(listOf("31", "2", "20"), routes.map { it.lineName })
+        }
+
+    @Test
     fun `quays carry every line and their child stop and empty bays are dropped`() =
         runTest {
             val body =

@@ -759,6 +759,7 @@ class EnturRepositoryImpl(
                     .withoutBeatenWalks(options.time.isArriveBy)
                     .rankedBy(options.preference, options.time.isArriveBy)
                     .take(fetched)
+                    .bestThenByDeparture(options)
             if (trips.isEmpty()) {
                 return Sourced(emptyList())
             }
@@ -845,6 +846,7 @@ class EnturRepositoryImpl(
                     .sortedWith(compareBy(nullsLast()) { it.expectedEndTime })
                     .rankedBy(options.preference)
                     .take(fetched)
+                    .bestThenByDeparture(timed)
             if (trips.isEmpty()) return Sourced(emptyList())
             tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
             tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
@@ -944,7 +946,7 @@ class EnturRepositoryImpl(
             }
         // A route is whatever Entur returned, later departures of the same line included; only the
         // very same departure found from two origins is listed once, as the better of the two.
-        val trips = ranked.distinctBy(::sameDeparture).take(fetched)
+        val trips = ranked.distinctBy(::sameDeparture).take(fetched).bestThenByDeparture(options)
         if (trips.isEmpty()) {
             // Only reach for the cache when the network is the reason we have nothing.
             return if (anyRequestFailed) tripsFromCache(routeKey, now, wanted) else Sourced(emptyList())
@@ -968,6 +970,13 @@ class EnturRepositoryImpl(
         } else {
             filter { trip -> parseIsoToMillis(trip.expectedStartTime)?.let { it >= nowMillis } ?: true }
         }
+
+    /**
+     * The best route first, then the others by when they leave, as a list of later departures is
+     * read: Entur's order goes by arrival, transfers and walking too. A search to arrive by a time
+     * keeps its order, latest departure first.
+     */
+    private fun List<TripInfo>.bestThenByDeparture(options: RouteOptions): List<TripInfo> = if (options.time.isArriveBy) this else take(1) + drop(1).sortedBy { parseIsoToMillis(it.expectedStartTime) ?: Long.MAX_VALUE }
 
     private fun parseTripPattern(pattern: TripPatternGraphQL): TripInfo {
         // The first leg may be a foot leg (line == null); use the first transit leg for line/origin
