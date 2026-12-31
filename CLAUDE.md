@@ -192,7 +192,9 @@ arranged in `commonMain` by `BoardWidgetSource` and `data/widget/BoardWidgets.kt
 the cached repositories — never around them. The Glance widgets are in `app/.../widget/`: each
 refresh builds a `*View` with strings and times resolved and stores it as JSON in the widget's
 Glance state, so drawing never loads anything. `WidgetRefresh` refreshes all of them every 15 min
-through WorkManager (`updatePeriodMillis` is 0) and once when `AppActivity` stops. Only the
+through WorkManager (`updatePeriodMillis` is 0) and once when `AppActivity` stops. In between, an inexact alarm
+at the next departure shown (`WidgetRefresh.scheduleRedraw`) redraws them without what has left
+(`TimedView.without`), loading anew only a widget with nothing left to show. Only the
 picker's labels and descriptions are Android string resources.
 
 The iOS widgets (WidgetKit, iOS 16.2+) live in the `JourneyActivity` extension beside the Live

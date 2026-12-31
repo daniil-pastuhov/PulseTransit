@@ -58,7 +58,7 @@ class AtAGlanceWidget : BoardWidget<GlanceView>() {
                     destination = row.destination,
                     platform = row.platform,
                     // A cached prediction is no longer live, so it loses the realtime accent.
-                    times = row.departureMillis.take(1).map { TimeView(time(it), row.next.isRealtime && live, row.next.isCancelled) },
+                    times = row.departureMillis.take(1).map { TimeView(time(it), row.next.isRealtime && live, row.next.isCancelled, it) },
                 )
             }
         return GlanceView(

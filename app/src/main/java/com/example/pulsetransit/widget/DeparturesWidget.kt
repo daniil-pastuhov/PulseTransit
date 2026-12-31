@@ -68,7 +68,7 @@ class DeparturesWidget : BoardWidget<DeparturesView>() {
             platform = platform,
             times =
                 departures.zip(departureMillis).map { (departure, millis) ->
-                    TimeView(time(millis), departure.isRealtime && live, departure.isCancelled)
+                    TimeView(time(millis), departure.isRealtime && live, departure.isCancelled, millis)
                 },
         )
 

@@ -1,8 +1,12 @@
 package com.example.pulsetransit.widget
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -15,6 +19,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /** The app's widgets, each with its receiver. */
@@ -69,15 +76,17 @@ abstract class BoardWidgetReceiver(
 
 /**
  * Refreshes every placed widget through WorkManager, every [PERIOD_MINUTES]: WorkManager's minimum,
- * and the most a home screen needs, since the widgets print clock times rather than countdowns and
- * drop departures that have left. The repositories' caches make each refresh cheap, and the weather
- * one keeps it from asking MET before its `Expires` time. No network constraint: offline, a refresh
- * still drops departed rows and says the data is from the cache.
+ * and the most a home screen needs, since the widgets print clock times rather than countdowns.
+ * Between refreshes an alarm at the next departure ([scheduleRedraw]) redraws them without it.
+ * The repositories' caches make each refresh cheap, and the weather one keeps it from asking MET
+ * before its `Expires` time. No network constraint: offline, a refresh still drops departed rows
+ * and says the data is from the cache.
  */
 object WidgetRefresh {
     private const val PERIODIC = "widget-refresh"
     private const val ONCE = "widget-refresh-now"
     private const val PERIOD_MINUTES = 15L
+    private const val AFTER_DEPARTURE_MILLIS = 1_000L
 
     fun schedule(context: Context) {
         WorkManager
@@ -100,14 +109,63 @@ object WidgetRefresh {
     fun cancelIfUnused(context: Context) {
         if (WidgetKind.entries.any { it.hasWidgets(context) }) return
         WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
+        context.getSystemService(AlarmManager::class.java).cancel(redrawIntent(context))
     }
+
+    /**
+     * Has the widgets redrawn once the next departure any of them shows has left. The alarm does not
+     * wake the device: with the screen off it waits until the user is back. It is inexact, so it can
+     * come a little late, but needs no permission.
+     */
+    suspend fun scheduleRedraw(context: Context) {
+        val now = System.currentTimeMillis()
+        val next = placed(context).mapNotNull { (widget, id) -> widget.nextDepartureMillis(context, id, now) }.minOrNull() ?: return
+        context.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, next + AFTER_DEPARTURE_MILLIS, redrawIntent(context))
+    }
+
+    /** Redraws every widget without what has left, and reloads them if one has nothing left to show. */
+    suspend fun redraw(context: Context) {
+        val now = System.currentTimeMillis()
+        val drawn = placed(context).map { (widget, id) -> widget.dropDeparted(context, id, now) }
+        if (drawn.any { !it }) refreshNow(context)
+        scheduleRedraw(context)
+    }
+
+    private suspend fun placed(context: Context): List<Pair<BoardWidget<*>, GlanceId>> {
+        val manager = GlanceAppWidgetManager(context)
+        return WidgetKind.entries.flatMap { kind ->
+            val widget = kind.widget()
+            manager.getGlanceIds(widget.javaClass).map { widget to it }
+        }
+    }
+
+    private fun redrawIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, WidgetRedrawReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     /** Reloads and redraws every placed widget. */
     suspend fun refreshAll(context: Context) {
-        val manager = GlanceAppWidgetManager(context)
-        for (kind in WidgetKind.entries) {
-            val widget = kind.widget()
-            for (id in manager.getGlanceIds(widget.javaClass)) widget.refresh(context, id)
+        for ((widget, id) in placed(context)) widget.refresh(context, id)
+    }
+}
+
+/** The alarm of [WidgetRefresh.scheduleRedraw]. */
+class WidgetRedrawReceiver : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                WidgetRefresh.redraw(context.applicationContext)
+            } finally {
+                pending.finish()
+            }
         }
     }
 }
