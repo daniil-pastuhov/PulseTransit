@@ -169,9 +169,10 @@ private fun QuayPicker(
     ) {
         Column(modifier = Modifier.padding(vertical = FjordDimens.space1)) {
             quaySections(withQuays).forEachIndexed { sectionIndex, section ->
-                section.title?.let {
+                section.title?.let { title ->
+                    val mode = modeName(section.mode)
                     Text(
-                        it,
+                        if (mode == null) title else "$title · $mode",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = FjordDimens.space4, top = FjordDimens.space3, bottom = FjordDimens.space1).semantics { heading() },
@@ -192,6 +193,19 @@ private fun QuayPicker(
         }
     }
 }
+
+/** The name of a stop place's kind of transport, for sections that share a title; null for one without a name here. */
+@Composable
+private fun modeName(mode: String?): String? =
+    when (mode) {
+        "tram" -> stringResource(Res.string.route_mode_tram)
+        "metro" -> stringResource(Res.string.route_mode_metro)
+        "bus", "coach" -> stringResource(Res.string.route_group_bus)
+        "rail" -> stringResource(Res.string.route_group_train)
+        "water" -> stringResource(Res.string.route_group_boat)
+        "air" -> stringResource(Res.string.route_mode_plane)
+        else -> null
+    }
 
 /** One platform: its tick, name, the lines it serves and where they go. */
 @Composable

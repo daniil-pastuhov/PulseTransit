@@ -5,6 +5,11 @@ data class QuaySection(
     /** The child stop's name; null when the stop has only one, so a heading would just repeat it. */
     val title: String?,
     val quays: List<Quay>,
+    /**
+     * The section's kind of transport, when another section has the same [title] and only this
+     * tells them apart (Jernbanetorget's tram, metro and bus stops); null otherwise.
+     */
+    val mode: String? = null,
 )
 
 /**
@@ -16,6 +21,12 @@ data class QuaySection(
  */
 fun quaySections(stop: StopPlace): List<QuaySection> {
     val groups = stop.quays.groupBy { it.stopPlaceId ?: stop.id }
+    val sharedNames =
+        groups.values
+            .groupingBy { it.first().stopPlaceName ?: stop.name }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
     return groups.entries
         .sortedBy { (id, _) -> id }
         .map { (_, quays) -> quays.first().stopPlaceName to quays.sortedWith(quayOrder) }
@@ -23,7 +34,8 @@ fun quaySections(stop: StopPlace): List<QuaySection> {
             compareBy<Pair<String?, List<Quay>>> { (name, _) -> name != null && name != stop.name }
                 .thenBy { (name, _) -> name.orEmpty() },
         ).map { (name, quays) ->
-            QuaySection(title = if (groups.size > 1) name ?: stop.name else null, quays = quays)
+            val title = if (groups.size > 1) name ?: stop.name else null
+            QuaySection(title = title, quays = quays, mode = quays.first().stopPlaceMode.takeIf { title in sharedNames })
         }
 }
 

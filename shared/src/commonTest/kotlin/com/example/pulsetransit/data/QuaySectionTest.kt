@@ -63,6 +63,20 @@ class QuaySectionTest {
     }
 
     @Test
+    fun `only sections that share a title say their kind of transport`() {
+        val quays =
+            listOf(
+                quay("tram", "E", "NSR:StopPlace:1", "Jernbanetorget").copy(stopPlaceMode = "tram"),
+                quay("metro", "2", "NSR:StopPlace:2", "Jernbanetorget").copy(stopPlaceMode = "metro"),
+                quay("rail", "3", "NSR:StopPlace:3", "Oslo S").copy(stopPlaceMode = "rail"),
+            )
+
+        val sections = quaySections(StopPlace(id = "S", name = "Jernbanetorget", quays = quays))
+
+        assertEquals(listOf("tram", "metro", null), sections.map { it.mode })
+    }
+
+    @Test
     fun `natural order compares digit runs by value`() {
         val sorted = listOf("R12", "L2x", "FLY2", "L12", "L2", "RE10", "R2", "F6").sortedWith(::naturalCompare)
 

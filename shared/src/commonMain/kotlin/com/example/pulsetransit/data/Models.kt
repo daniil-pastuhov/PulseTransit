@@ -44,6 +44,8 @@ data class Quay(
      */
     val stopPlaceId: String? = null,
     val stopPlaceName: String? = null,
+    /** The kind of transport that stop place is for ("tram", "metro"…); null when it has several or none. */
+    val stopPlaceMode: String? = null,
 )
 
 @Serializable

@@ -267,6 +267,7 @@ class EnturRepositoryImpl(
                         .distinct(),
                 stopPlaceId = stopPlace?.id,
                 stopPlaceName = stopPlace?.name,
+                stopPlaceMode = stopPlace?.transportMode?.filterNotNull()?.singleOrNull(),
             )
     }
 
@@ -274,6 +275,7 @@ class EnturRepositoryImpl(
     private data class StopPlaceRefGraphQL(
         val id: String,
         val name: String? = null,
+        val transportMode: List<String?>? = null,
     )
 
     @Serializable
@@ -659,6 +661,7 @@ class EnturRepositoryImpl(
                   stopPlace {
                     id
                     name
+                    transportMode
                   }
                   lines {
                     publicCode

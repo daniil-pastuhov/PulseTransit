@@ -561,7 +561,7 @@ class EnturRepositoryImplTest {
                 """
                 {"data":{"stopPlace":{"id":"$stopId","name":"Oslo S","quays":[
                   {"id":"NSR:Quay:562","publicCode":"16","name":"Oslo S",
-                   "stopPlace":{"id":"NSR:StopPlace:337","name":"Oslo S"},
+                   "stopPlace":{"id":"NSR:StopPlace:337","name":"Oslo S","transportMode":["rail"]},
                    "lines":[{"publicCode":"R23"},{"publicCode":"L2x"},{"publicCode":"L2"},{"publicCode":"R23"}],
                    "estimatedCalls":[{"destinationDisplay":{"frontText":"Ski"}},
                                      {"destinationDisplay":{"frontText":"Halden"}},
@@ -576,6 +576,7 @@ class EnturRepositoryImplTest {
             val quays = repo.getStopPlaceWithQuays(stopId)!!.quays
 
             assertEquals(listOf("NSR:Quay:562"), quays.map { it.id })
+            assertEquals("rail", quays.single().stopPlaceMode)
             assertEquals(listOf("L2", "L2x", "R23"), quays.single().lines)
             assertEquals(listOf("Ski", "Halden"), quays.single().destinations)
             assertEquals("NSR:StopPlace:337", quays.single().stopPlaceId)

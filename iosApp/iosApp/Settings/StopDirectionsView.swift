@@ -22,7 +22,7 @@ struct StopDirectionsView: View {
                     EmptyView()
                 }
                 ForEach(QuaySectionKt.quaySections(stop: withQuays), id: \.self) { section in
-                    Section(header: section.title.map { Text($0).textCase(nil) }) {
+                    Section(header: section.title.map { Text([$0, modeName(section.mode)].compactMap { $0 }.joined(separator: " · ")).textCase(nil) }) {
                         ForEach(section.quays, id: \.id) { quay in
                             QuayRow(
                                 quay: quay,
@@ -91,6 +91,19 @@ struct StopDirectionsView: View {
             }
         }
         .textCase(nil)
+    }
+}
+
+/// The name of a stop place's kind of transport, for sections that share a title; nil without one here.
+private func modeName(_ mode: String?) -> String? {
+    switch mode {
+    case "tram": return L("route_mode_tram")
+    case "metro": return L("route_mode_metro")
+    case "bus", "coach": return L("route_group_bus")
+    case "rail": return L("route_group_train")
+    case "water": return L("route_group_boat")
+    case "air": return L("route_mode_plane")
+    default: return nil
     }
 }
 
