@@ -113,6 +113,8 @@ class StopBoardViewModel(
     private val compassSensor: CompassSensor = NoCompassSensor,
     // On-spot mode: the platform's word that the device is in a vehicle; none on the desktop.
     private val vehicleMotion: VehicleMotionSensor = NoVehicleMotionSensor,
+    // Whether a journey is followed, which knows the user's line already; see maybeAskWhichLine.
+    private val isFollowingJourney: () -> Boolean = { false },
 ) : ViewModel() {
     private companion object {
         // On board (see docs/design/on-board.md).
@@ -2164,7 +2166,9 @@ class StopBoardViewModel(
         maybeAskWhichLine(now)
     }
 
+    /** Not while a journey is followed: it knows the line, and "On board?" is there to pick another. */
     private fun maybeAskWhichLine(now: Long) {
+        if (isFollowingJourney()) return
         val state = _uiState.value
         val free = state.ride == null && state.rideQuestion == null
         if (free && state.rideQuestionEnabled && rideDetector.shouldAsk(now)) askWhichLine()
@@ -2177,7 +2181,7 @@ class StopBoardViewModel(
      */
     private fun prefetchRideCandidates(now: Long) {
         val state = _uiState.value
-        if (state.ride != null || state.rideQuestion != null || !state.rideQuestionEnabled) return
+        if (state.ride != null || state.rideQuestion != null || !state.rideQuestionEnabled || isFollowingJourney()) return
         if (!rideDetector.mayBeInVehicle || rideDetector.hasAsked || prefetchJob?.isActive == true) return
         if (prefetched?.let { now - it.first <= PREFETCH_MAX_AGE_MILLIS } == true) return
         prefetchJob =

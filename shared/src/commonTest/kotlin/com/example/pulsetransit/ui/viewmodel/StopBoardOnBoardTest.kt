@@ -106,6 +106,23 @@ class StopBoardOnBoardTest : BoardTestBase() {
         }
 
     @Test
+    fun `a followed journey knows the line so nothing is asked until it ends`() =
+        boardTest {
+            motion.access = MotionAccess.GRANTED
+            isFollowingJourney = true
+            val vm = locatedBoard()
+
+            check(motion.updates.tryEmit(true))
+            runCurrent()
+            assertNull(vm.uiState.value.rideQuestion)
+
+            isFollowingJourney = false
+            check(motion.updates.tryEmit(true))
+            runCurrent()
+            assertNotNull(vm.uiState.value.rideQuestion)
+        }
+
+    @Test
     fun `closing the picker opened by hand declines nothing`() =
         boardTest {
             motion.access = MotionAccess.GRANTED
