@@ -2,6 +2,7 @@ package com.example.pulsetransit.data.onboard
 
 import com.example.pulsetransit.data.Departure
 import com.example.pulsetransit.data.JourneyStop
+import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
 import com.example.pulsetransit.data.isoUtc
@@ -397,6 +398,22 @@ class OnBoardRouteTest {
         assertEquals("S3", route.getOffName)
         assertTrue(route.staysOn)
         assertEquals(listOf(walk), route.after)
+    }
+
+    @Test
+    fun `a ride whose next stop is the destination is itself the route there`() {
+        val now = T0 + 30_000
+        val trip = assertNotNull(ride.tripToNextStop(StopPlace("S:S1", "S1"), now))
+        assertEquals(isoUtc(T0 + 120_000), trip.expectedEndTime)
+        val route = assertNotNull(OnBoardRoute.of(trip, ride, nextIndex = 1))
+        assertEquals("S1", route.getOffName)
+        assertFalse(route.staysOn)
+        assertEquals(emptyList(), route.after)
+
+        assertNull(ride.tripToNextStop(StopPlace("S:S2", "S2"), now), "further on is for Entur to plan")
+        // The same station under another id, as a multimodal stop place has.
+        val parent = StopPlace("S:parent", "S1", latitude = LAT + 1000 * LAT_PER_METER, longitude = LON)
+        assertNotNull(ride.tripToNextStop(parent, now))
     }
 
     @Test

@@ -25,13 +25,31 @@ class OnSpotSplitTest {
 
     @Test
     fun `a board too short for two minimums still opens both sections`() {
-        // 300 long: the minimum drops to a third, so the default split shows both, not two bars.
+        // 300 long: the minimum drops to a little under half, so the default split shows both, not two bars.
         val min = OnSpotSplit.minSectionSize(totalSize = 300f, minSize = 240f)
-        assertEquals(100f, min)
+        assertEquals(135f, min)
         val routes = OnSpotSplit.routesSize(OnSpotSplit.DEFAULT, totalSize = 300f, barSize = 56f, minSize = 240f)
         assertTrue(routes >= min && 300f - routes >= min)
         assertEquals(0.5f, OnSpotSplit.settle(150f, totalSize = 300f, minSize = 240f))
-        assertEquals(200f, OnSpotSplit.routesSize(0.9f, totalSize = 300f, barSize = 56f, minSize = 240f))
+        assertEquals(165f, OnSpotSplit.routesSize(0.9f, totalSize = 300f, barSize = 56f, minSize = 240f))
+    }
+
+    @Test
+    fun `a section at its minimum is not folded by a rounding error`() {
+        // Whatever the length, the default split with large text leaves the stop at its minimum.
+        for (length in 9000..10_000) {
+            val total = length / 10f
+            val min = OnSpotSplit.minSectionSize(total, OnSpotSplit.minSectionWidth(240f, fontScale = 2f))
+            val routes = OnSpotSplit.routesSize(OnSpotSplit.DEFAULT, total, barSize = 56f, minSize = min)
+            assertEquals(false, OnSpotSplit.isFolded(total - routes, min), "$total long")
+        }
+        assertEquals(true, OnSpotSplit.isFolded(56f, minSize = 120f))
+    }
+
+    @Test
+    fun `large text widens the narrowest a section may be`() {
+        assertEquals(240f, OnSpotSplit.minSectionWidth(240f, fontScale = 0.85f))
+        assertEquals(480f, OnSpotSplit.minSectionWidth(240f, fontScale = 2f))
     }
 
     @Test

@@ -78,6 +78,14 @@ class WatchPlanTest {
     }
 
     @Test
+    fun `a journey followed early has a moment for when its first walk starts`() {
+        val moments = moments(live(), -30)
+
+        assertEquals(listOf(at(0), null), moments.take(2).map { it.walkStartsAtMillis })
+        assertEquals(at(0), moments[1].nowMillis)
+    }
+
+    @Test
     fun `moments are in time order and end with the arrival under the cap`() {
         val moments = moments(live(), 5)
 

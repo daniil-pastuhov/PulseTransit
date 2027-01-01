@@ -3,8 +3,12 @@ package com.example.pulsetransit.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -243,11 +247,14 @@ fun TripTimeDialog(
         ) {
             Text(stringResource(Res.string.trip_time_title), style = MaterialTheme.typography.headlineSmall)
             val kinds = TripTimeKind.entries
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            // As tall as each other: with large text the labels take two lines, but not all need to.
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
                 kinds.forEachIndexed { index, option ->
                     SegmentedButton(
                         selected = kind == option,
                         onClick = { kind = option },
+                        modifier = Modifier.fillMaxHeight(),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                         shape = SegmentedButtonDefaults.itemShape(index, kinds.size),
                         icon = {},
                         label = {
@@ -259,8 +266,9 @@ fun TripTimeDialog(
                                         TripTimeKind.ARRIVE -> Res.string.trip_time_arrive
                                     },
                                 ),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
                                 style = MaterialTheme.typography.labelMedium,
                             )
                         },

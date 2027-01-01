@@ -59,11 +59,13 @@ object JourneyPosition {
         val points =
             journey.legStops[ride]
                 .orEmpty()
-                .mapNotNull { stop ->
-                    val lat = stop.latitude ?: return@mapNotNull null
-                    val lon = stop.longitude ?: return@mapNotNull null
-                    val at = parseIsoToMillis(stop.expectedTime) ?: return@mapNotNull null
-                    TimedPoint(at, lat, lon)
+                .flatMap { stop ->
+                    val lat = stop.latitude ?: return@flatMap emptyList()
+                    val lon = stop.longitude ?: return@flatMap emptyList()
+                    // Twice where it waits, so it stays at the stop until it leaves.
+                    listOfNotNull(parseIsoToMillis(stop.expectedTime), parseIsoToMillis(stop.leavesTime))
+                        .distinct()
+                        .map { at -> TimedPoint(at, lat, lon) }
                 }.ifEmpty {
                     listOfNotNull(
                         leg.fromLatitude?.let { lat -> leg.fromLongitude?.let { TimedPoint(time.startMillis, lat, it) } },
@@ -125,6 +127,7 @@ object JourneyPosition {
             currentStepIndex = currentStep,
             details = details + notes,
             timeline = timeline(steps),
+            walkStartsAtMillis = step?.startMillis?.takeIf { phase == JourneyPhase.WALKING && it > nowMillis },
         )
         if (currentStep == null) {
             return progress(

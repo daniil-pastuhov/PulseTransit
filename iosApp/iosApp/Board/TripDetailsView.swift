@@ -147,7 +147,7 @@ struct TripDetailsView: View {
         let endName = TripDetailsKt.legEndName(trip: trip, index: Int32(index))
         VStack(alignment: .leading, spacing: 8) {
             if let wait = TripDetailsKt.waitMinutesBefore(trip: trip, index: Int32(index)) {
-                Label(L("trip_details_wait", wait.intValue), systemImage: "hourglass")
+                Label(L("trip_details_wait", tripDuration(wait.int32Value)), systemImage: "hourglass")
                     .font(.pulse(.subheadline))
                     .foregroundColor(Palette.textSecondary)
                     .padding(.leading, 12)

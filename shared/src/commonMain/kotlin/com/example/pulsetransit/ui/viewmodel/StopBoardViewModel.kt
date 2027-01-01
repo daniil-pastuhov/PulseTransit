@@ -38,7 +38,9 @@ import com.example.pulsetransit.data.earliestArriving
 import com.example.pulsetransit.data.hasPassed
 import com.example.pulsetransit.data.isArriveBy
 import com.example.pulsetransit.data.isArrivedFrom
+import com.example.pulsetransit.data.isHiddenBy
 import com.example.pulsetransit.data.isInNorway
+import com.example.pulsetransit.data.leaveByMillis
 import com.example.pulsetransit.data.legStops
 import com.example.pulsetransit.data.onboard.OnBoardRoute
 import com.example.pulsetransit.data.onboard.PassingCall
@@ -111,6 +113,8 @@ class StopBoardViewModel(
     private val compassSensor: CompassSensor = NoCompassSensor,
     // On-spot mode: the platform's word that the device is in a vehicle; none on the desktop.
     private val vehicleMotion: VehicleMotionSensor = NoVehicleMotionSensor,
+    // Whether a journey is followed, which knows the user's line already; see maybeAskWhichLine.
+    private val isFollowingJourney: () -> Boolean = { false },
 ) : ViewModel() {
     private companion object {
         // On board (see docs/design/on-board.md).
@@ -139,6 +143,10 @@ class StopBoardViewModel(
         const val NIGHT_REFRESH_MULTIPLIER = 5.0
         const val DIMMED_REFRESH_MULTIPLIER = 2.0
 
+        /** How long after its time a departure or route is still shown, as "Now". */
+        private const val DEPARTED_GRACE_MILLIS = 30_000L
+        private const val DEPARTED_CHECK_MILLIS = 10_000L
+
         const val MILLIS_PER_SECOND = 1000L
 
         // While anything failed to load, try again this soon rather than waiting out the
@@ -165,6 +173,7 @@ class StopBoardViewModel(
         const val WEATHER_MOVE_METERS = 1_000.0
 
         const val NEARBY_RADIUS_KM = 1.0
+        private const val METERS_PER_KM = 1000
 
         // While a heading is trusted, the stop directions are worked out again this often, so an
         // arrow goes as soon as its heading is stale even if no reading comes.
@@ -230,6 +239,8 @@ class StopBoardViewModel(
         val location: OnSpotLocation = OnSpotLocation.Idle,
         /** On-spot mode only: stops near the device, nearest first. */
         val nearbyStops: List<NearbyStop> = emptyList(),
+        /** On-spot mode only: the last search for nearby stops failed, so an empty [nearbyStops] says nothing. */
+        val isNearbyFailed: Boolean = false,
         /** On-spot mode only: the stop whose departures are shown. */
         val selectedStopId: String? = null,
         /** On-spot mode only: the user picked [selectedStopId], so it no longer follows the nearest. */
@@ -254,6 +265,8 @@ class StopBoardViewModel(
         val temporaryTripTime: TripTime = TripTime.Now,
         val routeSearchQuery: String = "",
         val routeSearchResults: List<StopPlace> = emptyList(),
+        /** The search failed, so empty [routeSearchResults] do not mean that nothing matches. */
+        val isRouteSearchFailed: Boolean = false,
         val isSearchingRoutePlaces: Boolean = false,
         val isFullScreenMode: Boolean = false,
         val isAlwaysOnEnabled: Boolean = false,
@@ -361,7 +374,22 @@ class StopBoardViewModel(
         val rideQuestion: RideQuestion? = null,
         /** Settings › On board › "Ask which line I'm on". */
         val rideQuestionEnabled: Boolean = true,
+        /** Board mode: whether a location is saved in Settings, which routes then start from. */
+        val hasSavedLocation: Boolean = false,
     ) {
+        /**
+         * There is nowhere to route from and nothing on its way, so a searched-for place gets no
+         * routes: on the spot until location is allowed or found, on the wall board until it has a
+         * stop or a saved location.
+         */
+        val lacksRouteOrigin: Boolean
+            get() =
+                if (mode == AppMode.ON_SPOT) {
+                    ride == null && (location == OnSpotLocation.PermissionDenied || location == OnSpotLocation.Unavailable)
+                } else {
+                    favorites.isEmpty() && !hasSavedLocation
+                }
+
         /** [trip] read as a route from on board (where to get off, then what), or null when not riding. */
         fun onBoardRoute(trip: TripInfo): OnBoardRoute? {
             val ride = ride ?: return null
@@ -435,16 +463,34 @@ class StopBoardViewModel(
 
         /**
          * The [routeDestinations] that get a route card: those with routes, loading or failed, and
-         * the searched-for one always. One answered with no route, or arrived at, is left out.
+         * the searched-for one always. One answered with no route, or arrived at, is left out, also
+         * while it is asked for again, so that its card does not come and go with every refresh.
          */
         val shownRouteDestinations: List<StopPlace>
             get() =
                 routeDestinations.filter {
                     it.id in fastestTrips ||
-                        it.id in loadingTripDestinationIds ||
+                        (it.id in loadingTripDestinationIds && it.id !in noRouteDestinationIds) ||
                         it.id in failedTripDestinationIds ||
                         it.id == temporaryDestination?.id
                 }
+
+        /**
+         * The [routeDestinations] without a card because no route was found, for a line that says
+         * so. Empty while [onSpotRoutePrompt] is shown, which says it instead.
+         */
+        val destinationsWithoutRoute: List<StopPlace>
+            get() = withoutCard(noRouteDestinationIds - arrivedDestinationIds)
+
+        /** The [routeDestinations] without a card because the origin is already there; see [destinationsWithoutRoute]. */
+        val destinationsAlreadyAt: List<StopPlace>
+            get() = withoutCard(arrivedDestinationIds)
+
+        private fun withoutCard(ids: Set<String>): List<StopPlace> {
+            if (onSpotRoutePrompt.isShown) return emptyList()
+            val shown = shownRouteDestinations
+            return routeDestinations.filter { it.id in ids && it !in shown }
+        }
 
         /**
          * On-spot mode: what the routes section shows instead of cards when it has none; see
@@ -460,6 +506,16 @@ class StopBoardViewModel(
                     routeDestinations.all { it.id in noRouteDestinationIds || it.id in arrivedDestinationIds } ->
                         OnSpotRoutePrompt.NONE_FOUND
                     else -> OnSpotRoutePrompt.NONE
+                }
+
+        /**
+         * The destination the user is already at, when that is why [onSpotRoutePrompt] has no route
+         * to show: the prompt then says so rather than that none was found.
+         */
+        val arrivedDestination: StopPlace?
+            get() =
+                routeDestinations.firstOrNull()?.takeIf {
+                    onSpotRoutePrompt == OnSpotRoutePrompt.NONE_FOUND && routeDestinations.all { it.id in arrivedDestinationIds }
                 }
 
         /**
@@ -490,6 +546,7 @@ class StopBoardViewModel(
     private var stopQuays: Map<String, List<Quay>> = emptyMap()
     private var quayLookups: Set<String> = emptySet()
 
+    private var lastDepartedCheckMillis = 0L
     private var undoSerial = 0L
 
     private var refreshJob: Job? = null
@@ -757,6 +814,7 @@ class StopBoardViewModel(
                 mapAction = settingsRepository.getMapAction(),
                 routeAlternativesShownIds = settingsRepository.getRouteAlternativesShownIds(),
                 rideQuestionEnabled = settingsRepository.isRideQuestionEnabled(),
+                hasSavedLocation = settingsRepository.getSavedLatitude() != null && settingsRepository.getSavedLongitude() != null,
                 // Turned off while asking: the question goes too.
                 rideQuestion = it.rideQuestion?.takeIf(::keepsRideQuestion),
             )
@@ -860,6 +918,7 @@ class StopBoardViewModel(
                 staleAgeMinutes = null,
                 location = OnSpotLocation.Idle,
                 nearbyStops = emptyList(),
+                isNearbyFailed = false,
                 selectedStopId = null,
                 isStopPinned = false,
                 isSearchingNearby = false,
@@ -868,6 +927,7 @@ class StopBoardViewModel(
                 temporaryTripTime = TripTime.Now,
                 routeSearchQuery = "",
                 routeSearchResults = emptyList(),
+                isRouteSearchFailed = false,
                 isSearchingRoutePlaces = false,
                 ride = null,
                 rideNextStopIndex = null,
@@ -993,9 +1053,35 @@ class StopBoardViewModel(
                 }
                 updateActiveDestinations()
                 updateRideProgress(now)
+                dropDeparted(now)
                 delay(1000.milliseconds)
             }
         }
+    }
+
+    /**
+     * Takes what has left off the board between refreshes, which can be minutes apart at night, so
+     * it is not "Now" until the next one. A list where everything has left is kept until then:
+     * emptied, it would say there is nothing to come. Routes from on board start in the past.
+     */
+    private fun dropDeparted(now: Long) {
+        if (now - lastDepartedCheckMillis < DEPARTED_CHECK_MILLIS) return
+        lastDepartedCheckMillis = now
+        val cutoff = now - DEPARTED_GRACE_MILLIS
+
+        fun hasLeft(millis: Long?) = (millis ?: Long.MAX_VALUE) < cutoff
+        val ahead =
+            rawDepartures.mapValues { (_, departures) ->
+                departures.filterNot { hasLeft(parseMillis(it.expectedTime)) }.ifEmpty { departures }
+            }
+        if (ahead.any { (stopId, departures) -> departures.size != rawDepartures[stopId]?.size }) {
+            rawDepartures = ahead
+            updateGroupedDepartures()
+        }
+        val state = _uiState.value
+        if (state.ride != null) return
+        val trips = state.fastestTrips.mapValues { (_, trips) -> trips.filterNot { hasLeft(leaveByMillis(it)) }.ifEmpty { trips } }
+        if (trips != state.fastestTrips) _uiState.update { it.copy(fastestTrips = trips) }
     }
 
     /** The saved destinations inside their schedule at [clock]'s current time. */
@@ -1090,6 +1176,8 @@ class StopBoardViewModel(
 
     fun refreshData() {
         refreshRideStops()
+        // Otherwise only moving searches again, and a device lying still would never find its stop.
+        if (isOnSpot && _uiState.value.isNearbyFailed) follower.latestFix?.let(::refreshNearbyStops)
         refreshDepartures()
         refreshFastestTrip()
 
@@ -1174,7 +1262,9 @@ class StopBoardViewModel(
     /** Fetches one stop's departures at its current limit and window, and publishes them. */
     private suspend fun fetchStopDepartures(stop: StopPlace) {
         val stopId = stop.id
-        val quayIds = settingsRepository.getSelectedQuays(stopId)
+        // Directions are chosen for a stop on the wall board. On the spot nothing shows or changes
+        // them, so there they would only hide departures.
+        val quayIds = if (_uiState.value.mode == AppMode.ON_SPOT) null else settingsRepository.getSelectedQuays(stopId)
         val timeRange =
             if (stopId in _uiState.value.extendedStopIds) {
                 EnturRepository.EXTENDED_DEPARTURE_WINDOW_SECONDS
@@ -1210,7 +1300,7 @@ class StopBoardViewModel(
         limit: Int,
         result: Sourced<List<Departure>>,
     ) {
-        val departures = result.data.filter { it.line !in _uiState.value.filteredLines }
+        val departures = result.data.filterNot { it.isHiddenBy(_uiState.value.filteredLines) }
         rawDepartures = rawDepartures + (stopId to departures)
         stopFetchedAt = stopFetchedAt + (stopId to result.fetchedAtMillis)
         val isLive = !result.failed && !result.isFromCache
@@ -1619,6 +1709,12 @@ class StopBoardViewModel(
                 // On board: from the next stop, just before the vehicle gets there. A later page
                 // asks from its own time; the routes then still leave from that stop.
                 val (quayId, atMillis) = onBoard
+                if (options.time == TripTime.Now) {
+                    val now = clock.now().toEpochMilliseconds()
+                    _uiState.value.ride
+                        ?.tripToNextStop(destination, now)
+                        ?.let { return Sourced(listOf(it)) }
+                }
                 val at = (options.time as? TripTime.DepartAt)?.atMillis?.coerceAtLeast(atMillis) ?: atMillis
                 enturRepository.getTripOptionsOnBoard(quayId, at, destination, count, options.copy(time = TripTime.Now))
             }
@@ -1752,7 +1848,7 @@ class StopBoardViewModel(
         _uiState.update { it.copy(routeSearchQuery = query) }
         routeSearchJob?.cancel()
         if (query.isBlank()) {
-            _uiState.update { it.copy(routeSearchResults = emptyList(), isSearchingRoutePlaces = false) }
+            _uiState.update { it.copy(routeSearchResults = emptyList(), isRouteSearchFailed = false, isSearchingRoutePlaces = false) }
             return
         }
         routeSearchJob =
@@ -1763,7 +1859,7 @@ class StopBoardViewModel(
                 val lon = if (isOnSpot) follower.latestFix?.longitude else settingsRepository.getSavedLongitude()
                 val results = enturRepository.searchPlaces(query, lat, lon)
                 ensureActive() // see fetchStopDepartures
-                _uiState.update { it.copy(routeSearchResults = results, isSearchingRoutePlaces = false) }
+                _uiState.update { it.copy(routeSearchResults = results.orEmpty(), isRouteSearchFailed = results == null, isSearchingRoutePlaces = false) }
             }
     }
 
@@ -1778,7 +1874,7 @@ class StopBoardViewModel(
 
     private fun forgetRouteSearch() {
         routeSearchJob?.cancel()
-        _uiState.update { it.copy(routeSearchQuery = "", routeSearchResults = emptyList(), isSearchingRoutePlaces = false) }
+        _uiState.update { it.copy(routeSearchQuery = "", routeSearchResults = emptyList(), isRouteSearchFailed = false, isSearchingRoutePlaces = false) }
     }
 
     /**
@@ -2029,6 +2125,7 @@ class StopBoardViewModel(
                 isOutsideNorway = false,
                 location = OnSpotLocation.Idle,
                 nearbyStops = emptyList(),
+                isNearbyFailed = false,
                 selectedStopId = null,
                 isStopPinned = false,
                 isSearchingNearby = false,
@@ -2087,7 +2184,9 @@ class StopBoardViewModel(
         maybeAskWhichLine(now)
     }
 
+    /** Not while a journey is followed: it knows the line, and "On board?" is there to pick another. */
     private fun maybeAskWhichLine(now: Long) {
+        if (isFollowingJourney()) return
         val state = _uiState.value
         val free = state.ride == null && state.rideQuestion == null
         if (free && state.rideQuestionEnabled && rideDetector.shouldAsk(now)) askWhichLine()
@@ -2100,7 +2199,8 @@ class StopBoardViewModel(
      */
     private fun prefetchRideCandidates(now: Long) {
         val state = _uiState.value
-        if (state.ride != null || state.rideQuestion != null || !state.rideQuestionEnabled) return
+        val busy = state.ride != null || state.rideQuestion != null || isFollowingJourney()
+        if (busy || !state.rideQuestionEnabled) return
         if (!rideDetector.mayBeInVehicle || rideDetector.hasAsked || prefetchJob?.isActive == true) return
         if (prefetched?.let { now - it.first <= PREFETCH_MAX_AGE_MILLIS } == true) return
         prefetchJob =
@@ -2458,21 +2558,26 @@ class StopBoardViewModel(
             viewModelScope.launch {
                 val stops = enturRepository.getNearbyStopPlaces(fix.latitude, fix.longitude, NEARBY_RADIUS_KM)
                 ensureActive() // see fetchStopDepartures
+                _uiState.update { it.copy(isNearbyFailed = stops == null) }
                 val nearby =
                     stops
-                        .map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
-                        .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
-                applyNearbyStops(nearby)
+                        ?.map { stop -> NearbyStop.near(stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
+                        ?.sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+                applyNearbyStops(nearby ?: listedStopsStillNear(fix))
             }
     }
 
+    /**
+     * What to show when the search fails: the stops already listed within the search radius of [fix],
+     * seen from there. Further away they are not nearby any more.
+     */
+    private fun listedStopsStillNear(fix: LocationResult.Fix): List<NearbyStop> =
+        _uiState.value.nearbyStops
+            .map { NearbyStop.near(it.stop, fix.latitude, fix.longitude, fix.accuracyMeters) }
+            .filter { (it.distanceMeters ?: 0) <= NEARBY_RADIUS_KM * METERS_PER_KM }
+            .sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+
     private fun applyNearbyStops(nearby: List<NearbyStop>) {
-        // The geocoder fails silently to an empty list, so an empty answer while stops are already
-        // listed is more likely a failed request than an empty neighbourhood: keep what we have.
-        if (nearby.isEmpty() && _uiState.value.nearbyStops.isNotEmpty()) {
-            _uiState.update { it.copy(isSearchingNearby = false) }
-            return
-        }
         nearby.firstOrNull()?.takeIf { (it.distanceMeters ?: Int.MAX_VALUE) <= STOP_VISIT_METERS }?.let { closest ->
             stopVisit = StopVisit(closest.stop.id, closest.stop.name, clock.now().toEpochMilliseconds())
         }

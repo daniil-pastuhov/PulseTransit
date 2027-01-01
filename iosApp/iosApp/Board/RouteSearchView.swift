@@ -15,6 +15,9 @@ struct RouteSearchView: View {
 
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isFieldFocused: Bool
+    /// The field's own text: bound to the ViewModel's query, which comes back a moment later, fast
+    /// typing lost letters (see QueryField).
+    @State private var text: String
     @State private var picked: StopPlace?
     @State private var openTrip: TripSelection?
 
@@ -24,6 +27,7 @@ struct RouteSearchView: View {
         self.journey = journey
         self.initialPlace = initialPlace
         _picked = State(initialValue: initialPlace)
+        _text = State(initialValue: initialPlace?.name ?? state.routeSearchQuery)
     }
 
     var body: some View {
@@ -38,10 +42,14 @@ struct RouteSearchView: View {
                         TextField(
                             L("search_destination_hint"),
                             text: Binding(
-                                get: { picked?.name ?? state.routeSearchQuery },
-                                set: {
+                                get: { text },
+                                set: { typed in
+                                    // Losing focus, the field writes its text back: taken for typing, that
+                                    // unpicked the place just tapped, and it took a second tap.
+                                    guard isFieldFocused, typed != text else { return }
+                                    text = typed
                                     picked = nil
-                                    viewModel.onRouteSearchQueryChanged(query: $0)
+                                    viewModel.onRouteSearchQueryChanged(query: typed)
                                 }
                             )
                         )
@@ -104,6 +112,14 @@ struct RouteSearchView: View {
             }
         } else if state.isSearchingRoutePlaces && state.routeSearchResults.isEmpty {
             ProgressView().frame(maxWidth: .infinity)
+        } else if state.routeSearchResults.isEmpty && state.isRouteSearchFailed {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("search_failed_title")).font(.pulse(.headline))
+                Text(L("lookup_failed_body")).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
+                Button(L("try_again")) { viewModel.onRouteSearchQueryChanged(query: state.routeSearchQuery) }
+                    .buttonStyle(.borderless)
+                    .padding(.top, 4)
+            }
         } else if state.routeSearchResults.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text(L("search_route_no_results")).font(.pulse(.headline))
@@ -117,6 +133,7 @@ struct RouteSearchView: View {
     private func placeRow(_ place: StopPlace, recent: Bool) -> some View {
         Button {
             isFieldFocused = false
+            text = place.name
             picked = place
             viewModel.showTemporaryDestination(place: place)
         } label: {
@@ -132,6 +149,13 @@ struct RouteSearchView: View {
             if !trips.isEmpty {
                 ForEach(Array(trips.enumerated()), id: \.offset) { _, trip in
                     tripRow(trip, place: place, nowMillis: nowMillis)
+                }
+            } else if state.lacksRouteOrigin {
+                // Nothing to route from: say so rather than wait for routes that will not come.
+                let (title, detail) = missingOriginText
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L(title)).font(.pulse(.headline))
+                    Text(L(detail)).font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
                 }
             } else if state.loadingTripDestinationIds.contains(place.id) {
                 ProgressView().frame(maxWidth: .infinity)
@@ -159,22 +183,33 @@ struct RouteSearchView: View {
         Section { saveRow(place) }
     }
 
+    /// Why there is nothing to route from, as string resource names: title and detail.
+    private var missingOriginText: (String, String) {
+        if state.mode != .onSpot { return ("board_empty_title", "board_empty_body") }
+        if case .permissionDenied = onEnum(of: state.location) { return ("on_spot_denied_title", "location_denied") }
+        return ("location_unavailable", "on_spot_unavailable_body")
+    }
+
     private func tripRow(_ trip: TripInfo, place: StopPlace, nowMillis: Int64) -> some View {
         Button {
             openTrip = TripSelection(destinationId: place.id, trip: trip)
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(clockText(trip.expectedStartTime, nowMillis: nowMillis)).font(.pulse(.headline))
+                    Text(clockText(trip.expectedStartTime, nowMillis: nowMillis)).font(.pulse(.headline)).lineLimit(1).fixedSize()
                     if let minutes = DepartureDetailsKt.minutesUntil(time: trip.expectedStartTime, nowMillis: nowMillis) {
                         Text(inTimeText(minutes.int64Value)).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
                     }
                 }
                 TripLegs(trip: trip, maxLines: 2).frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold))
+                    Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold)).multilineTextAlignment(.trailing)
                     if let end = trip.expectedEndTime {
                         Text(L("route_arrival", clockText(end, nowMillis: nowMillis))).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
+                            .multilineTextAlignment(.trailing)
+                            // "arr." may go above the time, but the time itself must not break: smaller instead.
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.6)
                     }
                 }
             }

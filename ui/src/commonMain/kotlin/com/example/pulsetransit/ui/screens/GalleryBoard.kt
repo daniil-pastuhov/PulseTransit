@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import com.example.pulsetransit.data.ThemeMode
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseTransitTheme
+import com.example.pulsetransit.ui.layout.BoardLayout
 import com.example.pulsetransit.ui.screens.routecards.BoardBody
 import com.example.pulsetransit.ui.screens.routecards.RouteCardActions
 import com.example.pulsetransit.ui.sensors.StopDirection
@@ -93,7 +94,15 @@ private fun GalleryFrame(
     PulseTransitTheme(themeMode = ThemeMode.DARK) {
         BoxWithConstraints(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             val wide = maxWidth.value >= WIDE_HEADER_MIN_WIDTH_DP
-            val gap = if (wide) FjordDimens.space4 else FjordDimens.space3
+            val short = BoardLayout.isShort(maxHeight.value)
+            val gap =
+                if (short) {
+                    FjordDimens.space2
+                } else if (wide) {
+                    FjordDimens.space4
+                } else {
+                    FjordDimens.space3
+                }
             val isLandscape = maxWidth > maxHeight
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                 Column(
@@ -102,11 +111,25 @@ private fun GalleryFrame(
                             .fillMaxSize()
                             .padding(
                                 horizontal = if (wide) FjordDimens.space6 else FjordDimens.space3,
-                                vertical = if (wide) FjordDimens.space4 else FjordDimens.space3,
+                                vertical =
+                                    if (short) {
+                                        FjordDimens.space2
+                                    } else if (wide) {
+                                        FjordDimens.space4
+                                    } else {
+                                        FjordDimens.space3
+                                    },
                             ),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    BoardHeader(uiState = uiState, wide = wide, onCycleDateStyle = {}, onSearchRoute = {}, onOpenSettings = {})
+                    BoardHeader(
+                        uiState = uiState,
+                        wide = wide,
+                        short = short,
+                        onCycleDateStyle = {},
+                        onSearchRoute = {},
+                        onOpenSettings = {},
+                    )
                     content(gap, isLandscape)
                 }
             }

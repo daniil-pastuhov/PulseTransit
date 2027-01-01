@@ -44,6 +44,8 @@ data class Quay(
      */
     val stopPlaceId: String? = null,
     val stopPlaceName: String? = null,
+    /** The kind of transport that stop place is for ("tram", "metro"…); null when it has several or none. */
+    val stopPlaceMode: String? = null,
 )
 
 @Serializable
@@ -72,6 +74,12 @@ data class Departure(
     val serviceDate: String? = null,
 )
 
+/**
+ * Whether the user has filtered out this departure's line. A flight also answers to its line's name
+ * ("Oslo-Bergen"), which it was listed and filtered by before it was shown by its number.
+ */
+fun Departure.isHiddenBy(filteredLines: Set<String>): Boolean = line in filteredLines || (transportMode == "air" && lineName in filteredLines)
+
 /** One stop on a trip, from [EnturRepository.getJourneyStops]. */
 @Serializable
 data class JourneyStop(
@@ -89,7 +97,10 @@ data class JourneyStop(
     /** The quay's position, which journey alerts measure the device against. */
     val latitude: Double? = null,
     val longitude: Double? = null,
-)
+) {
+    /** When the trip leaves this stop (reaches it, at the last): what counts where the user boards. */
+    val leavesTime: String get() = expectedDepartureTime ?: expectedTime
+}
 
 data class DepartureGroup(
     val departures: List<Departure>,

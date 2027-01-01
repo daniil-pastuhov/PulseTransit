@@ -65,10 +65,9 @@ class DeparturesWidget : BoardWidget<DeparturesView>() {
             line = line,
             transportMode = transportMode,
             destination = destination,
-            platform = platform,
             times =
                 departures.zip(departureMillis).map { (departure, millis) ->
-                    TimeView(time(millis), departure.isRealtime && live, departure.isCancelled)
+                    TimeView(time(millis), departure.isRealtime && live, departure.isCancelled, millis, departure.platform)
                 },
         )
 
@@ -147,9 +146,9 @@ private fun DepartureRow(
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp),
             maxLines = 1,
         )
-        if (showPlatform && row.platform != null) {
+        if (showPlatform && first?.platform != null) {
             Text(
-                text = row.platform,
+                text = first.platform,
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
                 maxLines = 1,
             )

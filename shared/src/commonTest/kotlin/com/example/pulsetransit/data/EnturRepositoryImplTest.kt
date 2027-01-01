@@ -537,13 +537,33 @@ class EnturRepositoryImplTest {
         }
 
     @Test
+    fun `the routes after the best one go by when they leave`() =
+        runTest {
+            val now = nowMillis()
+
+            fun pattern(
+                line: String,
+                startMinutes: Int,
+            ) = """{"expectedStartTime":"${isoOslo(now + startMinutes * minute)}","duration":1200,
+                   "legs":[{"mode":"bus","duration":1200,"line":{"publicCode":"$line"},"fromPlace":{"name":"Oslo S"}}]}"""
+            val body = """{"data":{"trip":{"tripPatterns":[${pattern("31", 5)},${pattern("20", 19)},${pattern("2", 9)}]}}}"""
+            val repo = EnturRepositoryImpl(client(jsonOk(body)), departureCache, tripCache)
+            val to = StopPlace(id = "NSR:StopPlace:3", name = "Majorstuen")
+
+            val routes = repo.getTripOptions(lat = 59.91, lon = 10.75, to = to, count = 3).data
+            assertEquals(listOf("31", "2", "20"), routes.map { it.lineName })
+            val two = repo.getTripOptions(lat = 59.91, lon = 10.75, to = to, count = 2).data
+            assertEquals(listOf("31", "20"), two.map { it.lineName }, "the best two, not the first two to leave")
+        }
+
+    @Test
     fun `quays carry every line and their child stop and empty bays are dropped`() =
         runTest {
             val body =
                 """
                 {"data":{"stopPlace":{"id":"$stopId","name":"Oslo S","quays":[
                   {"id":"NSR:Quay:562","publicCode":"16","name":"Oslo S",
-                   "stopPlace":{"id":"NSR:StopPlace:337","name":"Oslo S"},
+                   "stopPlace":{"id":"NSR:StopPlace:337","name":"Oslo S","transportMode":["rail"]},
                    "lines":[{"publicCode":"R23"},{"publicCode":"L2x"},{"publicCode":"L2"},{"publicCode":"R23"}],
                    "estimatedCalls":[{"destinationDisplay":{"frontText":"Ski"}},
                                      {"destinationDisplay":{"frontText":"Halden"}},
@@ -558,9 +578,31 @@ class EnturRepositoryImplTest {
             val quays = repo.getStopPlaceWithQuays(stopId)!!.quays
 
             assertEquals(listOf("NSR:Quay:562"), quays.map { it.id })
+            assertEquals("rail", quays.single().stopPlaceMode)
             assertEquals(listOf("L2", "L2x", "R23"), quays.single().lines)
             assertEquals(listOf("Ski", "Halden"), quays.single().destinations)
             assertEquals("NSR:StopPlace:337", quays.single().stopPlaceId)
+        }
+
+    @Test
+    fun `a search that fails is not the same as one that finds nothing`() =
+        runTest {
+            val offline = EnturRepositoryImpl(client(MockEngine { throw IOException("offline") }), departureCache, tripCache)
+            assertNull(offline.searchStopPlaces("Blindern"))
+            assertNull(offline.searchPlaces("Blindern", focusLat = null, focusLon = null))
+            assertNull(offline.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
+
+            // An error with a JSON body must not read as an answer without any places.
+            val refused = MockEngine { respond("""{"error":"rate limited"}""", HttpStatusCode.TooManyRequests, headersOf(HttpHeaders.ContentType, "application/json")) }
+            val limited = EnturRepositoryImpl(client(refused), departureCache, tripCache)
+            assertNull(limited.searchStopPlaces("Blindern"))
+            assertNull(limited.searchPlaces("Blindern", focusLat = null, focusLon = null))
+            assertNull(limited.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
+
+            val nothing = EnturRepositoryImpl(client(jsonOk("""{"features":[]}""")), departureCache, tripCache)
+            assertEquals(emptyList(), nothing.searchStopPlaces("Blindern"))
+            assertEquals(emptyList(), nothing.searchPlaces("Blindern", focusLat = null, focusLon = null))
+            assertEquals(emptyList(), nothing.getNearbyStopPlaces(59.91, 10.75, radiusKm = 1.0))
         }
 
     @Test
@@ -607,7 +649,7 @@ class EnturRepositoryImplTest {
                 }
             val repo = EnturRepositoryImpl(client(engine), departureCache, tripCache)
 
-            val street = repo.searchPlaces("Kristine Bonnevies", focusLat = null, focusLon = null).single()
+            val street = repo.searchPlaces("Kristine Bonnevies", focusLat = null, focusLon = null)!!.single()
 
             assertEquals(true, layers?.split(",")?.contains("street"))
             assertEquals(PlaceKind.ADDRESS, street.kind)

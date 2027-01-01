@@ -42,11 +42,14 @@ import com.example.pulsetransit.theme.PulseTheme
 import com.example.pulsetransit.ui.components.PlaceholderBlock
 import com.example.pulsetransit.ui.components.RefreshingIndicator
 import com.example.pulsetransit.ui.components.TemporaryRouteActions
+import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.loadFailureIcon
 import com.example.pulsetransit.ui.components.rememberPlaceholderPulse
+import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripClockText
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.layout.RouteCardBands
 import com.example.pulsetransit.ui.layout.RouteCardDensity
 import com.example.pulsetransit.ui.layout.RouteCardFitting
@@ -54,6 +57,7 @@ import com.example.pulsetransit.ui.layout.RouteCardFooter
 import com.example.pulsetransit.ui.layout.RouteCardLayout
 import com.example.pulsetransit.ui.layout.RouteCardSize
 import com.example.pulsetransit.ui.resources.Res
+import com.example.pulsetransit.ui.resources.board_empty_title
 import com.example.pulsetransit.ui.resources.error_retrying_automatically
 import com.example.pulsetransit.ui.resources.fastest_route_unavailable
 import com.example.pulsetransit.ui.resources.loading_fastest_route
@@ -64,7 +68,6 @@ import com.example.pulsetransit.ui.resources.route_arrive
 import com.example.pulsetransit.ui.resources.route_leave
 import com.example.pulsetransit.ui.resources.route_to
 import com.example.pulsetransit.ui.screens.RouteMoreInDetailsRow
-import com.example.pulsetransit.ui.screens.isoClock
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 import org.jetbrains.compose.resources.stringResource
 
@@ -331,12 +334,12 @@ private fun CardHead(
     val onRoute = PulseTheme.colors.onRoute
     val title = stringResource(Res.string.route_to, trip.destinationName)
     val leaveLabel = stringResource(Res.string.route_leave)
-    val leave = isoClock(trip.expectedStartTime)
+    val leave = clockText(trip.expectedStartTime, nowMillis)
     val leavesIn = leavesInText(trip.expectedStartTime, nowMillis)
     val duration = tripDurationText(trip.durationMinutes)
-    val arrival = trip.arrivalClock()
+    val arrival = trip.arrivalClock(nowMillis)
     val arrivalText = arrival?.let { stringResource(Res.string.route_arrival, it) }
-    val description = listOfNotNull(title, "$leaveLabel $leave", leavesIn, duration, arrivalText).joinToString(", ")
+    val description = listOfNotNull(title, "$leaveLabel $leave", leavesIn, spokenLegs(trip), duration, arrivalText).joinToString(", ")
     val target = Modifier.clickable(onClick = onOpen).semantics(mergeDescendants = true) { contentDescription = description }
     when {
         density == RouteCardDensity.LINE ->
@@ -396,7 +399,7 @@ private fun CardHead(
                 arrive = {
                     Column(modifier = Modifier.clearAndSetSemantics {}.padding(vertical = metrics.padV), horizontalAlignment = Alignment.End) {
                         if (labelled) Text(stringResource(Res.string.route_arrive), style = metrics.caption, color = onRoute, maxLines = 1)
-                        Text(arrival ?: "--:--", style = metrics.secondClock, color = onRoute, maxLines = 1, softWrap = false)
+                        Text(withRaisedDays(arrival ?: "--:--"), style = metrics.secondClock, color = onRoute, maxLines = 1, softWrap = false)
                         Text(duration, style = metrics.body, color = onRoute, maxLines = 1, softWrap = false)
                     }
                 },
@@ -422,8 +425,8 @@ private fun MetaLine(
         content = {
             parts.forEachIndexed { index, part ->
                 // Each part with the separator after it, and without for when it ends a line or the row.
-                Text("$part ·", style = metrics.body, color = color, maxLines = 1, softWrap = false)
-                Text(part, style = metrics.body, color = color, maxLines = 1, softWrap = false)
+                Text(withRaisedDays("$part ·"), style = metrics.body, color = color, maxLines = 1, softWrap = false)
+                Text(withRaisedDays(part), style = metrics.body, color = color, maxLines = 1, softWrap = false)
             }
         },
     ) { measurables, constraints ->
@@ -593,6 +596,12 @@ private fun CardMessage(
                 }
             body = null
         }
+        // Nothing to route from: nothing is on its way.
+        uiState.lacksRouteOrigin -> {
+            icon = PulseIcons.DirectionsBus
+            title = stringResource(Res.string.route_to, destination.name)
+            body = stringResource(Res.string.board_empty_title)
+        }
         else -> {
             icon = null
             title = stringResource(Res.string.loading_fastest_route, destination.name)
@@ -654,8 +663,9 @@ internal fun AlternativeRow(
     val onRoute = PulseTheme.colors.onRoute
     val leavesIn = leavesInText(trip.expectedStartTime, nowMillis)
     val duration = tripDurationText(trip.durationMinutes)
-    val arrivalText = trip.arrivalClock()?.let { stringResource(Res.string.route_arrival, it) }
-    val description = listOfNotNull(isoClock(trip.expectedStartTime), leavesIn, duration, arrivalText).joinToString(", ")
+    val arrivalText = trip.arrivalClock(nowMillis)?.let { stringResource(Res.string.route_arrival, it) }
+    val clock = clockText(trip.expectedStartTime, nowMillis)
+    val description = listOfNotNull(clock.text, leavesIn, spokenLegs(trip), duration, arrivalText).joinToString(", ")
     val rowMetrics =
         if (size == RouteCardSize.COMPACT) metrics else routeCardMetrics(RouteCardSize.COMPACT).copy(padH = metrics.padH, padV = metrics.padV, gap = metrics.gap)
     Row(
@@ -670,7 +680,7 @@ internal fun AlternativeRow(
         horizontalArrangement = Arrangement.spacedBy(FjordDimens.space3),
     ) {
         Column {
-            Text(isoClock(trip.expectedStartTime), style = metrics.secondClock, color = onRoute, maxLines = 1)
+            Text(clock, style = metrics.secondClock, color = onRoute, maxLines = 1)
             leavesIn?.let { Text(it, style = metrics.caption, color = onRoute, maxLines = 1) }
         }
         if (size == RouteCardSize.COMPACT) {
@@ -680,7 +690,7 @@ internal fun AlternativeRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(duration, style = MaterialTheme.typography.labelLarge, color = onRoute, maxLines = 1)
-            arrivalText?.let { Text(it, style = metrics.caption, color = onRoute, maxLines = 1) }
+            arrivalText?.let { Text(withRaisedDays(it), style = metrics.caption, color = onRoute, maxLines = 1) }
         }
     }
 }

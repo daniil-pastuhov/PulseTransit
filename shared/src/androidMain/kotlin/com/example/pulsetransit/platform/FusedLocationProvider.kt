@@ -1,8 +1,11 @@
 package com.example.pulsetransit.platform
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -20,13 +23,20 @@ import com.google.android.gms.location.LocationResult as FusedLocationResult
 class FusedLocationProvider(
     context: Context,
 ) : LocationProvider {
-    private val client = LocationServices.getFusedLocationProviderClient(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val client = LocationServices.getFusedLocationProviderClient(appContext)
 
-    // The permission is checked by catching the SecurityException, which also covers it being
-    // revoked between the check and the call.
+    // Without the permission, Play services may fail the task instead of throwing, which would read
+    // as "unavailable". So it is checked up front, and the SecurityException is still caught, which
+    // covers it being revoked between the check and the call.
+    private fun isPermitted() =
+        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            .any { ContextCompat.checkSelfPermission(appContext, it) == PackageManager.PERMISSION_GRANTED }
+
     @SuppressLint("MissingPermission")
-    override suspend fun currentLocation(accuracy: LocationAccuracy): LocationResult =
-        try {
+    override suspend fun currentLocation(accuracy: LocationAccuracy): LocationResult {
+        if (!isPermitted()) return LocationResult.PermissionDenied
+        return try {
             suspendCancellableCoroutine { continuation ->
                 val cts = CancellationTokenSource()
                 continuation.invokeOnCancellation { cts.cancel() }
@@ -44,6 +54,7 @@ class FusedLocationProvider(
         } catch (_: SecurityException) {
             LocationResult.PermissionDenied
         }
+    }
 
     @SuppressLint("MissingPermission")
     override fun locationUpdates(
@@ -52,6 +63,12 @@ class FusedLocationProvider(
         intervalMillis: Long,
     ): Flow<LocationResult> =
         callbackFlow {
+            if (!isPermitted()) {
+                trySend(LocationResult.PermissionDenied)
+                close()
+                awaitClose()
+                return@callbackFlow
+            }
             val callback =
                 object : LocationCallback() {
                     override fun onLocationResult(result: FusedLocationResult) {

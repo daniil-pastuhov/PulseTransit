@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -55,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -113,7 +116,7 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     // Only what is undone here: adding is undone on Add stop, where it happened.
-    SettingsUndoSnackbar(uiState.pendingUndo as? SettingsUndo.StopRemoved, snackbarHostState, viewModel::undo, viewModel::dismissUndo)
+    SettingsUndoSnackbar(uiState.pendingUndo?.takeIf { it !is SettingsUndo.StopAdded }, snackbarHostState, viewModel::undo, viewModel::dismissUndo)
 
     PulseTransitTheme(themeMode = uiState.themeMode) {
         Scaffold(
@@ -434,6 +437,8 @@ private fun directionsSummary(
         stop
             ?.let { quaySections(it) }
             ?.flatMap { section -> section.quays.filter { it.id in selected }.map { quayLabel(it, setOfNotNull(stop.name, section.title)) } }
+            // Platforms of two kinds of transport can share a letter.
+            ?.distinct()
             .orEmpty()
     // Before the platforms load, the count says as much.
     return labels.joinToString(", ").ifEmpty { stringResource(Res.string.directions_showing_some, selected.size, stop?.quays?.size ?: selected.size) }
@@ -520,7 +525,21 @@ private fun DestinationsSection(
             }
         }
         if (destinations.isNotEmpty()) SettingsDivider()
-        Column(modifier = Modifier.padding(horizontal = FjordDimens.space4, vertical = FjordDimens.space3)) {
+        // The results, or that there are none, open below the field, which the keyboard leaves just in view: scroll them up.
+        val searchInView = remember { BringIntoViewRequester() }
+        val answered = state.destinationQuery.isNotBlank() && !state.isSearchingDestination
+        LaunchedEffect(state.destinationResults, answered) {
+            if (answered) {
+                withFrameNanos {} // laid out with the results
+                searchInView.bringIntoView()
+            }
+        }
+        Column(
+            modifier =
+                Modifier
+                    .bringIntoViewRequester(searchInView)
+                    .padding(horizontal = FjordDimens.space4, vertical = FjordDimens.space3),
+        ) {
             if (destinations.size < max) {
                 OutlinedTextField(
                     value = state.destinationQuery,
@@ -536,6 +555,24 @@ private fun DestinationsSection(
                 if (state.isSearchingDestination && state.destinationResults.isEmpty()) {
                     Box(modifier = Modifier.fillMaxWidth().padding(FjordDimens.space3), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    }
+                }
+                if (state.destinationQuery.isNotBlank() && !state.isSearchingDestination && state.destinationResults.isEmpty()) {
+                    val failed = state.isDestinationSearchFailed
+                    Text(
+                        stringResource(if (failed) Res.string.search_failed_title else Res.string.search_route_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = FjordDimens.space3),
+                    )
+                    if (failed) {
+                        Text(
+                            stringResource(Res.string.lookup_failed_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = { viewModel.onDestinationQueryChanged(state.destinationQuery) }) {
+                            Text(stringResource(Res.string.try_again))
+                        }
                     }
                 }
                 state.destinationResults
@@ -806,6 +843,7 @@ internal fun SettingsUndoSnackbar(
             when (undo) {
                 is SettingsUndo.StopRemoved -> getString(Res.string.set_stop_removed, undo.stop.name)
                 is SettingsUndo.StopAdded -> getString(Res.string.set_stop_added, undo.stop.name)
+                is SettingsUndo.DestinationRemoved -> getString(Res.string.set_stop_removed, undo.place.name)
             }
         val result = hostState.showSnackbar(message = message, actionLabel = getString(Res.string.undo), duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) onUndo() else onDismiss()

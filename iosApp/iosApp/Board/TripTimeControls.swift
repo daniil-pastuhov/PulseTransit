@@ -73,6 +73,7 @@ struct TripTimeControls: View {
                 DatePicker(L("trip_time_title"), selection: $time, displayedComponents: .hourAndMinute)
                     .labelsHidden()
                     .environment(\.timeZone, .norway)
+                    .environment(\.locale, .current24Hour)
             }
             // Says what will be searched for, so the day is never a surprise.
             Text(help)
@@ -138,6 +139,8 @@ struct TripTimeButton: View {
                         }
                     }
                 }
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 4)
             } else {
                 Image(systemName: "clock")

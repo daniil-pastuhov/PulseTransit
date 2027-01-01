@@ -64,13 +64,7 @@ fun BoardBody(
     panels: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val destinations =
-        uiState.routeDestinations.filter {
-            it.id in uiState.fastestTrips ||
-                it.id in uiState.loadingTripDestinationIds ||
-                it.id in uiState.failedTripDestinationIds ||
-                it.id == uiState.temporaryDestination?.id
-        }
+    val destinations = uiState.shownRouteDestinations
     val nowMillis by produceState(Clock.System.now().toEpochMilliseconds()) {
         while (true) {
             delay(ROUTE_CARDS_TICK_MILLIS)
@@ -113,7 +107,7 @@ fun BoardBody(
                     expanded = uiState.showsRouteAlternatives(destination.id),
                 )
             }
-        val cardsMax = (maxHeight - gap - BoardLayout.MIN_PANEL_HEIGHT_DP.dp).coerceAtLeast(0.dp)
+        val cardsMax = RouteCardLayout.maxCardsHeight(maxHeight.value, gap.value, fontScale).dp
 
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
             val scroll = rememberScrollState()

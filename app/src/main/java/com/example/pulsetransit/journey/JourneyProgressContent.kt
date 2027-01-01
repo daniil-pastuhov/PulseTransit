@@ -27,7 +27,9 @@ internal class JourneyProgressContent(
                 progress.towards?.let { getString(Res.string.journey_progress_towards, line, it) }
                     ?: getString(Res.string.journey_progress_waiting, line, target)
             JourneyPhase.RIDING -> getString(Res.string.journey_progress_riding, line, target)
-            JourneyPhase.WALKING -> getString(Res.string.journey_progress_walking, target)
+            JourneyPhase.WALKING ->
+                progress.walkStartsAtMillis?.let { getString(Res.string.journey_progress_walk_at, target, time(it)) }
+                    ?: getString(Res.string.journey_progress_walking, target)
             JourneyPhase.ARRIVED -> getString(Res.string.journey_progress_arrived, progress.destinationName)
         }
     }

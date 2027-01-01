@@ -23,8 +23,7 @@ struct AddStopView: View {
             Section {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
-                    TextField(L("add_stop_search"), text: binding(state.query) { viewModel.onQueryChanged(newQuery: $0) })
-                        .disableAutocorrection(true)
+                    QueryField(title: L("add_stop_search"), query: state.query) { viewModel.onQueryChanged(newQuery: $0) }
                     if searching {
                         Button { viewModel.onQueryChanged(newQuery: "") } label: {
                             Image(systemName: "xmark.circle.fill").foregroundColor(Palette.textSecondary)
@@ -61,6 +60,10 @@ struct AddStopView: View {
             Text(L("add_stop_no_location")).font(.pulse(.footnote)).foregroundColor(Palette.textSecondary)
         } else if state.nearbyStops.isEmpty && state.isSearchingNearby {
             StopSkeleton(title: L("add_stop_nearby"))
+        } else if state.nearbyStops.isEmpty && state.isNearbyFailed {
+            EmptyListMessage(symbol: loadFailureSymbol(isOnline: true), title: L("nearby_failed_title"), detail: L("lookup_failed_body")) {
+                Button(L("try_again")) { model.viewModel.retryNearbyStops() }.buttonStyle(.bordered)
+            }
         } else if state.nearbyStops.isEmpty {
             EmptyListMessage(symbol: "location.slash", title: L("add_stop_none_nearby"), detail: L("add_stop_none_nearby_body"))
         } else {
@@ -78,6 +81,10 @@ struct AddStopView: View {
     private func results(state: SettingsViewModel.UiState, added: Set<String>, full: Bool) -> some View {
         if state.searchResults.isEmpty && state.isSearching {
             StopSkeleton(title: L("add_stop_results"))
+        } else if state.searchResults.isEmpty && state.isSearchFailed {
+            EmptyListMessage(symbol: loadFailureSymbol(isOnline: true), title: L("search_failed_title"), detail: L("lookup_failed_body")) {
+                Button(L("try_again")) { model.viewModel.onQueryChanged(newQuery: state.query) }.buttonStyle(.bordered)
+            }
         } else if state.searchResults.isEmpty {
             // An empty result, not an error: it says what to try next.
             EmptyListMessage(symbol: "magnifyingglass", title: L("no_stops_found"), detail: L("add_stop_no_results_body"))

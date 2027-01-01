@@ -4,7 +4,7 @@ import SwiftUI
 // StatusComponents.kt.
 
 /// A line number on its mode's colour. Never truncated: a four-character line ("RE30", "FLY2")
-/// widens the pill instead. Hidden from accessibility; the row's label names the line and mode.
+/// widens the pill instead. VoiceOver reads it: a row that words its own label ignores its children.
 struct LinePill: View {
     let line: String
     let mode: String?
@@ -35,7 +35,6 @@ struct LinePill: View {
             )
             // Never narrower than its number: squeezed, the fill shrank under the text.
             .fixedSize()
-            .accessibilityHidden(true)
     }
 }
 
@@ -60,6 +59,8 @@ struct DelayChip: View {
             .font(.pulse(.caption, weight: .bold))
             .foregroundColor(Palette.onWarningContainer)
             .lineLimit(1)
+            // Whole or not at all: "…" says nothing about the delay.
+            .fixedSize()
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(RoundedRectangle(cornerRadius: FjordTokens.radiusSm).fill(Palette.warningContainer))

@@ -29,7 +29,7 @@ Requires JDK 17 (Gradle toolchain resolves it automatically via foojay). Modules
   network, one PNG per scenario, state and size: `<out>/<scenario>-<state>-<size>[-fs150].png`
   (scenarios `simple`, `long`, `two`, `three`, `five`, `states`; states collapsed/expanded/mixed (only the last card open);
   on-spot route prompt (`GalleryOnSpot`): `spotnew`, `spotidle`, `spotnone`, `spotpace` (spotidle with a walking speed proposal) in states open/stopfolded/min; sizes
-  `phone`, `tabP`, `tabL`, `tv`, `tvdp`; `-Pscenarios=`, `-Psizes=`, `-PfontScale=1.5`,
+  `phone`, `phoneL` (on its side), `tabP`, `tabL`, `tv`, `tvdp`; `-Pscenarios=`, `-Psizes=`, `-PfontScale=1.5`,
   `-Plocale=nb`, `-Pout=`). Look at the images after changing the board's layout.
 - `garminApp/` — the Garmin watch app (Monkey C; the watches listed in its manifest: round ones with Connect IQ 5+, 218 to 466 px, the square Venus and the two-colour Instincts, buttons or touch), not a Gradle module
   and not built by CI: the Connect IQ SDK only installs through Garmin's SDK Manager with a login.
@@ -121,7 +121,7 @@ MVVM with Koin for DI. Wiring is split in two: `sharedModule` (`shared/src/commo
 - `data/cache/` is a Room KMP database (`CacheDatabase`, built per platform by `cacheDatabaseBuilder` and finished by `buildCacheDatabase()`; schema history in `shared/schemas/`) holding **only** the offline cache of network data — departures, fastest-route trips, and the MET forecast. It is disposable derived data, never a source of truth, so schema changes drop the tables rather than migrate. Settings do not live here.
 - No JVM or Android APIs in `commonMain` — the compiler enforces this, since it also builds for iOS: time is `kotlin.time.Clock`/`Instant` plus kotlinx-datetime (core library desugaring covers API < 26), HTTP dates use Ktor's `fromHttpToGmtDate`, and the `HttpClient` comes from `createHttpClient(engine)`. Anything that genuinely needs the platform sits behind an interface in `platform/` — `ClockFormatter` (localized clock strings), `LocationProvider`, `ConnectivityMonitor` — with the Android implementation in `androidMain`, registered in `androidPlatformModule`. `LocationProvider` has two there: `FusedLocationProvider` (Play Services) and, on devices without Play Services, `SystemLocationProvider` (`LocationManager`); the module picks one at startup with `GoogleApiAvailability`. `ConnectivityMonitor` is also implemented in Kotlin on iOS (`PathConnectivityMonitor`, Network.framework) and registered in `iosPlatformModule`; it only labels failures and triggers a refresh on reconnect, never gates a request. `AppUpdateChecker` feeds the board's "new version" notice (`AppUpdateViewModel`): Play In-App Updates on Android (`PlayAppUpdateChecker`), the App Store lookup API on iOS (`AppStoreUpdateChecker`, in `commonMain` so it is tested). UI state carries no `R.string` ids; e.g. `SettingsViewModel.LocationStatus` is a sealed type the screen maps to strings.
 - Shared domain models live in `data/Models.kt`; API response DTOs are private nested classes inside each repository impl and never leak out.
-- Repositories still swallow exceptions rather than throwing, but the cached calls (`getDepartures`, `getFastestTrip`, `getWeather`) no longer return bare empty lists on failure: they return `Sourced<T>`, falling back to the last good cached response and reporting when it was fetched via `Sourced.fetchedAtMillis`. Only when nothing is cached is the result empty — keep this in mind when debugging "no data" symptoms. Un-cached calls (stop search, nearby, quays) do still fail silently to empty.
+- Repositories still swallow exceptions rather than throwing, but the cached calls (`getDepartures`, `getFastestTrip`, `getWeather`) no longer return bare empty lists on failure: they return `Sourced<T>`, falling back to the last good cached response and reporting when it was fetched via `Sourced.fetchedAtMillis`. Only when nothing is cached is the result empty — keep this in mind when debugging "no data" symptoms. The searches (`searchStopPlaces`, `searchPlaces`, `getNearbyStopPlaces`) are not cached and return null when they fail, so a screen can tell that from finding nothing.
 - `WeatherRepositoryImpl` must honour MET's terms: coordinates truncated to 4 decimals, no repeat request before the `Expires` time, and revalidation with `If-Modified-Since`/`304`. The cache is what implements this, so don't bypass it.
 
 **iOS app** (`iosApp/iosApp/`). The Xcode project uses synchronized folders, so new Swift files are
@@ -192,7 +192,9 @@ arranged in `commonMain` by `BoardWidgetSource` and `data/widget/BoardWidgets.kt
 the cached repositories — never around them. The Glance widgets are in `app/.../widget/`: each
 refresh builds a `*View` with strings and times resolved and stores it as JSON in the widget's
 Glance state, so drawing never loads anything. `WidgetRefresh` refreshes all of them every 15 min
-through WorkManager (`updatePeriodMillis` is 0) and once when `AppActivity` stops. Only the
+through WorkManager (`updatePeriodMillis` is 0) and once when `AppActivity` stops. In between, an inexact alarm
+at the next departure shown (`WidgetRefresh.scheduleRedraw`) redraws them without what has left
+(`TimedView.without`), loading anew only a widget with nothing left to show. Only the
 picker's labels and descriptions are Android string resources.
 
 The iOS widgets (WidgetKit, iOS 16.2+) live in the `JourneyActivity` extension beside the Live

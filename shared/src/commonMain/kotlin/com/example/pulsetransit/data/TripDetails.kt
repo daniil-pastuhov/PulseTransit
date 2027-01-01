@@ -1,5 +1,6 @@
 package com.example.pulsetransit.data
 
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** Whether [this] is ridden on a line rather than walked. */
@@ -16,6 +17,25 @@ fun transferCount(trip: TripInfo): Int = (trip.legs.count { it.isTransit } - 1).
 
 /** How far [trip] walks in all, in metres. */
 fun walkDistanceMeters(trip: TripInfo): Int = trip.legs.filterNot { it.isTransit }.sumOf { it.distanceMeters }
+
+/**
+ * The last moment to set out on [trip], in epoch milliseconds: its start, or later when the walk to
+ * its first ride still leaves time, since Entur may start a walk at the moment it was asked. Null
+ * when there is nothing to miss, as on a route walked all the way.
+ */
+fun leaveByMillis(trip: TripInfo): Long? {
+    val start = Instant.parseOrNull(trip.expectedStartTime)?.toEpochMilliseconds() ?: return null
+    if (trip.legs.isEmpty()) return start
+    val firstRide = trip.legs.indexOfFirst { it.isTransit }
+    if (firstRide < 0) return null
+    val boards =
+        trip.legs[firstRide]
+            .expectedStartTime
+            ?.let(Instant::parseOrNull)
+            ?.toEpochMilliseconds() ?: return start
+    val walkMinutes = trip.legs.take(firstRide).sumOf { it.durationMinutes }
+    return maxOf(start, boards - walkMinutes.minutes.inWholeMilliseconds)
+}
 
 /** Whole minutes [leg] leaves after its timetable, never negative; 0 when either time is missing. */
 fun legDelayMinutes(leg: TripLeg): Int {

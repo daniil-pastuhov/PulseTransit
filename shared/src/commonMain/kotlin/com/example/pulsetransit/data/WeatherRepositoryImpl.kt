@@ -35,7 +35,9 @@ class WeatherRepositoryImpl(
     private companion object {
         const val URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
         const val USER_AGENT = "PulseTransit/1.0 github.com/daniil-pastuhov"
-        const val FORECAST_HOURS = 8
+
+        /** The hour now and the seven after it, with one to spare: MET's newest forecast may start an hour ago. */
+        const val FORECAST_HOURS = 9
 
         /** Used when MET sends no usable `Expires`; their data updates roughly hourly. */
         const val DEFAULT_EXPIRY_MS = 30 * 60 * 1000L
@@ -173,7 +175,8 @@ class WeatherRepositoryImpl(
                         ),
                         hours.map { it.toEntity(locationKey) },
                     )
-                    Sourced.live(hours)
+                    // A new forecast can still start at the hour before: shown, it would be "now".
+                    Sourced.live(hours.filter { (parseIsoToMillis(it.time) ?: 0L) >= now - CURRENT_HOUR_GRACE_MS })
                 }
 
                 else -> fallbackToCache(locationKey, stored?.fetchedAt, now)

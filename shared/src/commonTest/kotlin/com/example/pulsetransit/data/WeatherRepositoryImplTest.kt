@@ -33,11 +33,12 @@ class WeatherRepositoryImplTest {
     private fun metBody(
         count: Int = 3,
         temperature: Double = 21.0,
+        startMillis: Long = nowMillis() + hour,
     ): String {
         val entries =
-            (1..count).joinToString(",") { i ->
+            (0 until count).joinToString(",") { i ->
                 """
-                {"time":"${isoUtc(nowMillis() + i * hour)}",
+                {"time":"${isoUtc(startMillis + i * hour)}",
                  "data":{"instant":{"details":{"air_temperature":$temperature}},
                  "next_1_hours":{"summary":{"symbol_code":"clearsky_day"},
                  "details":{"precipitation_amount":0.2}}}}
@@ -86,6 +87,20 @@ class WeatherRepositoryImplTest {
             assertEquals("Wed, 15 Jul 2026 13:18:24 GMT", cache.forecast?.lastModified)
             assertTrue(cache.forecast!!.expiresAtMillis > now + 30 * 60 * 1000L, message = "expiry comes from the Expires header")
             assertEquals(3, cache.hours.size)
+        }
+
+    @Test
+    fun `an hour already over at the start of a fresh forecast is not shown as now`() =
+        runTest {
+            val now = nowMillis()
+            val start = now - hour * 3 / 2
+            val engine = MockEngine { respond(metBody(startMillis = start), HttpStatusCode.OK, jsonHeaders()) }
+            val repo = WeatherRepositoryImpl(client(engine), cache)
+
+            val result = repo.getWeather(59.9149942, 10.7322001)
+
+            // The hour in progress stays: it is the weather now.
+            assertEquals(listOf(isoUtc(start + hour), isoUtc(start + 2 * hour)), result.data.map { it.time })
         }
 
     @Test

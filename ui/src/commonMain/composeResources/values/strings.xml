@@ -6,7 +6,7 @@
     <string name="wake_camera">Wake screen by front camera motion</string>
     <string name="show_delays">Show delay information</string>
     <string name="show_messages">Show informational messages</string>
-    <string name="show_cancelled">Show canceled departures</string>
+    <string name="show_cancelled">Show cancelled departures</string>
     <string name="show_weather">Show weather forecast</string>
     <string name="filter_out_line">Filter out line %1$s</string>
     <string name="not_set">Not set</string>
@@ -32,11 +32,10 @@
     <string name="details_every">Every ~%1$d min</string>
     <string name="details_platform">Platform %1$s</string>
     <string name="details_live">Live</string>
-    <string name="details_in_minutes">in %1$d min</string>
-    <string name="details_in_hours">in %1$d h %2$d min</string>
+    <string name="details_in">in %1$s</string>
     <string name="details_departures">Departures</string>
     <string name="details_route">Stops for the %1$s departure</string>
-    <string name="details_ride">%1$d min to %2$s</string>
+    <string name="details_ride">%1$s to %2$s</string>
     <!-- A route's details, opened by tapping a fastest route. -->
     <string name="trip_details_title">To %1$s</string>
     <string name="trip_details_direct">Direct</string>
@@ -53,7 +52,7 @@
     <string name="trip_details_more_map_actions">More map actions</string>
     <string name="trip_details_walk_map">Map of the walk to %1$s</string>
     <string name="trip_details_walk_map_unnamed">Map of the walk</string>
-    <string name="trip_details_wait">Wait %1$d min</string>
+    <string name="trip_details_wait">Wait %1$s</string>
     <plurals name="trip_details_stops">
         <item quantity="one">%1$d stop</item>
         <item quantity="other">%1$d stops</item>
@@ -224,6 +223,10 @@
     <string name="back_to_nearest">Back to nearest</string>
     <string name="choose_stop">Choose stop</string>
     <string name="no_stops_nearby">No stops within 1 km.</string>
+    <string name="nearby_failed_title">Couldn’t look up stops nearby</string>
+    <string name="search_failed_title">Couldn’t search</string>
+    <string name="lookup_failed_body">Check the internet connection and try again.</string>
+    <string name="nearby_offline_body">Stops near you show as soon as you’re online.</string>
     <string name="add_destination">Add destination</string>
     <string name="search_route">Find a route</string>
     <string name="search_route_no_results">No places found</string>
@@ -353,6 +356,7 @@
     <string name="journey_progress_waiting">%1$s from %2$s</string>
     <string name="journey_progress_riding">On %1$s to %2$s</string>
     <string name="journey_progress_walking">Walking to %1$s</string>
+    <string name="journey_progress_walk_at">Walk to %1$s at %2$s</string>
     <string name="journey_progress_arrived">Arrived at %1$s</string>
     <plurals name="journey_progress_stops_left">
         <item quantity="one">%1$d stop left</item>
@@ -414,6 +418,9 @@
     <string name="trip_time_change">Change travel time</string>
     <string name="trip_time_done">Done</string>
     <string name="no_route_to">No route to %1$s found</string>
+    <!-- One line on the board, naming the chosen destinations that have no route card. %1$s is one or more names. -->
+    <string name="routes_missing">No route to %1$s right now</string>
+    <string name="routes_already_there">Already at %1$s</string>
     <string name="no_route_to_arriving">No route gets you to %1$s by %2$s</string>
     <!-- Fjord board (step 3) -->
     <string name="route_leave">Leave</string>
@@ -540,7 +547,7 @@
     <string name="location_rationale_precise">Precise location finds the nearest stop; approximate still works, less exactly.</string>
     <string name="location_rationale_turn_off">You can turn it off at any time in your phone’s settings.</string>
     <string name="location_needed_title">On the spot needs your location</string>
-    <string name="location_needed_body">Location access is needed to show routes and stops from where you are. Turn it on in your phone’s settings, or go on without it and search for routes yourself.</string>
+    <string name="location_needed_body">Location access is needed to show routes and stops from where you are. Turn it on in your phone’s settings, or go on without it and try the app from a sample location.</string>
     <string name="location_continue_without">Continue without location</string>
     <string name="use_as_board_instead">Use as a wall board instead</string>
     <string name="camera_rationale_title">Wake the screen when someone walks by</string>
@@ -578,6 +585,7 @@
     <string name="set_theme_title">Theme</string>
     <string name="set_theme_mode">Day/night mode</string>
     <string name="set_theme_hint">Auto follows the room’s light, using the light sensor.</string>
+    <string name="set_theme_hint_ios">Auto follows the room’s light, judged from the screen’s brightness, or from the camera while it is on.</string>
     <string name="set_holiday_icon">Flag on the app icon</string>
     <string name="set_holiday_icon_hint">The app icon shows the Norwegian flag on 17 May, Constitution Day.</string>
     <string name="holiday_icon_offer_title">Show the flag on the app icon?</string>
@@ -672,7 +680,7 @@
     <string name="schedule_at_set_times">At set times</string>
     <string name="schedule_days">Days</string>
     <string name="schedule_next_day">next day</string>
-    <string name="schedule_shows">Shows %1$s</string>
+    <string name="schedule_shows">Shows: %1$s</string>
     <string name="travel_by_group_toggle">All %1$s</string>
     <string name="widget_no_stops_body">Tap to open the app and pick one.</string>
     <string name="widget_no_destinations_body">Tap to open the app and add one.</string>

@@ -16,6 +16,8 @@ struct WidgetTime: Hashable {
     let text: String
     let isRealtime: Bool
     let isCancelled: Bool
+    /// A line's departures do not all leave from the same platform.
+    let platform: String?
 }
 
 /// One line-to-destination row with its next times, soonest first.
@@ -23,8 +25,10 @@ struct WidgetRow: Hashable, Identifiable {
     let line: String
     let mode: String?
     let destination: String
-    let platform: String?
     let times: [WidgetTime]
+
+    /// The next departure's platform.
+    var platform: String? { times.first?.platform }
 
     var id: String { "\(line)|\(destination)" }
 
@@ -32,7 +36,14 @@ struct WidgetRow: Hashable, Identifiable {
     func at(_ date: Date) -> WidgetRow? {
         let left = times.filter { $0.date >= date }
         guard !left.isEmpty else { return nil }
-        return WidgetRow(line: line, mode: mode, destination: destination, platform: platform, times: left)
+        return WidgetRow(line: line, mode: mode, destination: destination, times: left)
+    }
+}
+
+extension [WidgetRow] {
+    /// The rows as they stand at [date], in the order of their first time left, as they were when loaded.
+    func at(_ date: Date) -> [WidgetRow] {
+        compactMap { $0.at(date) }.sorted { ($0.times.first?.date ?? .distantFuture) < ($1.times.first?.date ?? .distantFuture) }
     }
 }
 
@@ -169,7 +180,7 @@ enum HomeWidgetLoader {
             content.temperature = temperatureText(weather.temperature)
         }
         content.stopName = state.stop?.name
-        // Each row has one time here: the glance lists departures, not lines.
+        // Only each row's first time is drawn; the others take its place as they leave.
         content.rows = state.upcoming.map { row($0, live: live) }
         if state.stop == nil {
             content.message = WidgetMessage(symbol: "mappin.and.ellipse", title: L("widget_no_stops"))
@@ -195,10 +206,11 @@ enum HomeWidgetLoader {
                 date: date(millis.int64Value),
                 text: clock(millis.int64Value),
                 isRealtime: departure.isRealtime && live,
-                isCancelled: departure.isCancelled
+                isCancelled: departure.isCancelled,
+                platform: departure.platform
             )
         }
-        return WidgetRow(line: row.line, mode: row.transportMode, destination: row.destination, platform: row.platform, times: times)
+        return WidgetRow(line: row.line, mode: row.transportMode, destination: row.destination, times: times)
     }
 
     private static func content(_ route: WidgetRoute, title: String, status: WidgetStatus?) -> RouteContent {
@@ -254,7 +266,7 @@ extension DeparturesContent {
     func at(_ date: Date) -> DeparturesContent {
         guard message == nil else { return self }
         var copy = self
-        copy.rows = rows.compactMap { $0.at(date) }
+        copy.rows = rows.at(date)
         if copy.rows.isEmpty { copy.message = WidgetMessage(symbol: "clock", title: L("no_departures")) }
         return copy
     }
@@ -264,7 +276,7 @@ extension GlanceContent {
     func at(_ date: Date) -> GlanceContent {
         guard message == nil else { return self }
         var copy = self
-        copy.rows = rows.compactMap { $0.at(date) }
+        copy.rows = rows.at(date)
         if copy.rows.isEmpty { copy.message = WidgetMessage(symbol: "clock", title: L("no_departures")) }
         return copy
     }

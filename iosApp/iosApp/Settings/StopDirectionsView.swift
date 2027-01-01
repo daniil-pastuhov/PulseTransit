@@ -7,6 +7,7 @@ import SwiftUI
 struct StopDirectionsView: View {
     @ObservedObject var model: SettingsModel
     let stopId: String
+    @State private var openedAt = Date.distantPast
 
     var body: some View {
         let state = model.state
@@ -21,7 +22,7 @@ struct StopDirectionsView: View {
                     EmptyView()
                 }
                 ForEach(QuaySectionKt.quaySections(stop: withQuays), id: \.self) { section in
-                    Section(header: section.title.map { Text($0).textCase(nil) }) {
+                    Section(header: section.title.map { Text([$0, modeName(section.mode)].compactMap { $0 }.joined(separator: " · ")).textCase(nil) }) {
                         ForEach(section.quays, id: \.id) { quay in
                             QuayRow(
                                 quay: quay,
@@ -29,7 +30,12 @@ struct StopDirectionsView: View {
                                 // With none chosen, every platform is shown but none is ticked:
                                 // ticking one then chooses just that one, as the intro says.
                                 isOn: selected.contains(quay.id)
-                            ) { viewModel.toggleQuay(stopId: stopId, quayId: quay.id) }
+                            ) {
+                                // The second tap of a double tap on the stop's row lands here as the
+                                // page slides in, and would tick a platform nobody chose.
+                                guard Date().timeIntervalSince(openedAt) > 0.8 else { return }
+                                viewModel.toggleQuay(stopId: stopId, quayId: quay.id)
+                            }
                         }
                     }
                 }
@@ -39,6 +45,8 @@ struct StopDirectionsView: View {
                 EmptyListMessage(symbol: "icloud.slash", title: L("directions_failed_title"), detail: L("directions_failed_body", name)) {
                     Button(L("try_again")) { viewModel.retryQuays(stopId: stopId) }
                         .buttonStyle(.borderedProminent)
+                        .tint(Palette.primary)
+                        .foregroundColor(Palette.onPrimary)
                         .padding(.top, 4)
                 }
             } else {
@@ -47,6 +55,7 @@ struct StopDirectionsView: View {
                 }
             }
         }
+        .onAppear { openedAt = Date() }
         .navigationTitle(L("directions_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -82,6 +91,19 @@ struct StopDirectionsView: View {
             }
         }
         .textCase(nil)
+    }
+}
+
+/// The name of a stop place's kind of transport, for sections that share a title; nil without one here.
+private func modeName(_ mode: String?) -> String? {
+    switch mode {
+    case "tram": return L("route_mode_tram")
+    case "metro": return L("route_mode_metro")
+    case "bus", "coach": return L("route_group_bus")
+    case "rail": return L("route_group_train")
+    case "water": return L("route_group_boat")
+    case "air": return L("route_mode_plane")
+    default: return nil
     }
 }
 

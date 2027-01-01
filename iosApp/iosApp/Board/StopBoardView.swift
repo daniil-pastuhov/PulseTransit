@@ -9,6 +9,7 @@ struct StopBoardView: View {
     @StateObject private var updateModel = AppUpdateModel()
     @StateObject private var journeyModel = JourneyAlertsModel()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     // A launch argument (-PTOpenSettings YES) opens Settings straight away, so the screen can be
     // reached in a simulator without tapping; debug builds only.
@@ -122,7 +123,9 @@ struct StopBoardView: View {
 
     /// A board this wide gets the one-row header, larger rows and side-by-side routes, as on Android.
     private var isWide: Bool { boardSize.width >= 700 }
-    private var gap: CGFloat { isWide ? FjordTokens.space4 : FjordTokens.space3 }
+    /// A phone on its side: no height to spare for the large clock and wide gaps.
+    private var isShort: Bool { boardSize.height > 0 && BoardLayout.shared.isShort(boardHeightDp: Float(boardSize.height)) }
+    private var gap: CGFloat { isShort ? FjordTokens.space2 : isWide ? FjordTokens.space4 : FjordTokens.space3 }
     /// How often the route cards drop departed alternatives, as on Android.
     private let routeCardsTickSeconds: TimeInterval = 15
 
@@ -143,6 +146,7 @@ struct StopBoardView: View {
                     BoardHeader(
                         state: state,
                         wide: isWide,
+                        short: isShort,
                         onCycleDateStyle: { viewModel.cycleDateStyle() },
                         onSearchRoute: { openRouteSearch(on: nil) },
                         onOpenSettings: { showSettings = true }
@@ -161,6 +165,7 @@ struct StopBoardView: View {
                         onStop: { journeyModel.viewModel.onStopClick() }
                     )
                 }
+                MissingRoutesLine(state: state)
                 if state.mode == .onSpot {
                     OnSpotView(
                         state: state,
@@ -174,7 +179,7 @@ struct StopBoardView: View {
                 BoardFooter(state: state)
             }
             .padding(.horizontal, isWide ? FjordTokens.space6 : FjordTokens.space3)
-            .padding(.vertical, isWide ? FjordTokens.space4 : FjordTokens.space3)
+            .padding(.vertical, isShort ? FjordTokens.space2 : isWide ? FjordTokens.space4 : FjordTokens.space3)
             // Its own anchor: two sheets on one view do not both present on iOS 15. Not on the
             // header, which is not there while it is in the side bar.
             .sheet(item: $routeSearch, onDismiss: { viewModel.clearRouteSearch() }) { request in
@@ -245,12 +250,7 @@ struct StopBoardView: View {
         // One card per destination, each appearing as soon as its own route arrives; a
         // destination with no route is left out once it has loaded, but one that failed
         // keeps its slot, and so does the searched-for one, to say so and keep its buttons.
-        let routes = state.routeDestinations.filter {
-            state.fastestTrips[$0.id] != nil ||
-                state.loadingTripDestinationIds.contains($0.id) ||
-                state.failedTripDestinationIds.contains($0.id) ||
-                $0.id == state.temporaryDestination?.id
-        }
+        let routes = state.shownRouteDestinations
         GeometryReader { body in
             VStack(spacing: gap) {
                 if !routes.isEmpty {
@@ -260,7 +260,11 @@ struct StopBoardView: View {
                             state: state,
                             routes: routes,
                             width: body.size.width,
-                            maxHeight: max(0, body.size.height - gap - CGFloat(BoardLayout.shared.MIN_PANEL_HEIGHT_DP)),
+                            maxHeight: CGFloat(RouteCardLayout.shared.maxCardsHeight(
+                                bodyHeightDp: Float(body.size.height),
+                                gapDp: Float(gap),
+                                fontScale: Float(CardMeasurer(typeSize).fontScale)
+                            )),
                             nowMillis: Int64(timeline.date.timeIntervalSince1970 * 1000),
                             actions: RouteCardActions(
                                 onOpenTrip: { destinationId, trip in detailsTrip = TripSelection(destinationId: destinationId, trip: trip) },
@@ -423,7 +427,7 @@ private struct PagedStopPanels: View {
                 paused: isPaused,
                 onTogglePause: { heldByUser.toggle() }
             )
-            .frame(height: CGFloat(BoardLayout.shared.PAGE_INDICATOR_HEIGHT_DP))
+            .frame(minHeight: CGFloat(BoardLayout.shared.PAGE_INDICATOR_HEIGHT_DP))
         }
         .onChange(of: pageSizes.count) { count in page = min(page, count - 1) }
         .task(id: Turn(page: current, pageCount: pageSizes.count, paused: isPaused, restarts: restarts)) {

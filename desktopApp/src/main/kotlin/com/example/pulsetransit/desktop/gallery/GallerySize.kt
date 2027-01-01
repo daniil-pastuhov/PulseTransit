@@ -11,6 +11,8 @@ class GallerySize(
 val GALLERY_SIZES =
     listOf(
         GallerySize("phone", 400, 860, density = 2f),
+        // The same phone turned on its side, without the status bar's and the camera's edges.
+        GallerySize("phoneL", 860, 390, density = 2f),
         GallerySize("tabP", 820, 1180),
         GallerySize("tabL", 1180, 820),
         GallerySize("tv", 1920, 1080),

@@ -100,6 +100,7 @@ class RouteWidget : BoardWidget<RouteView>() {
             duration = tripDurationString(durationMinutes),
             status = status,
             labels = labels,
+            lastChanceMillis = boardAt,
         )
     }
 

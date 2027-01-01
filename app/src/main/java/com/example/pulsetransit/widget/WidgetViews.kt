@@ -73,7 +73,34 @@ data class TimeView(
     val text: String,
     val isRealtime: Boolean,
     val isCancelled: Boolean,
+    /** When it leaves, to drop it once it has; null in a view stored by an older build. */
+    val atMillis: Long? = null,
+    /** Its platform, when known: a line's departures do not all leave from the same one. */
+    val platform: String? = null,
 )
+
+/**
+ * A view whose departures leave between refreshes. [WidgetRefresh] redraws the widget at each
+ * [departsAtMillis], and what is drawn is [without] those that have left.
+ */
+interface TimedView<V> {
+    /** The times at which something in this view leaves. */
+    val departsAtMillis: List<Long>
+
+    /** This view without what has left by [nowMillis]; null when nothing is left of it and it must be loaded anew. */
+    fun without(nowMillis: Long): V?
+}
+
+/**
+ * These rows without the times gone by [nowMillis] and the rows that leaves empty, in the order of
+ * their first time left, as they were when loaded.
+ */
+private fun List<RowView>.stillToLeave(nowMillis: Long): List<RowView> =
+    map { row -> row.copy(times = row.times.filter { it.atMillis == null || it.atMillis >= nowMillis }) }
+        .filter { it.times.isNotEmpty() }
+        .sortedBy { it.times.first().atMillis ?: 0L }
+
+private val List<RowView>.departsAtMillis get() = flatMap { row -> row.times.mapNotNull { it.atMillis } }
 
 /** One line-to-destination row of the departures widget. */
 @Serializable
@@ -81,7 +108,6 @@ data class RowView(
     val line: String,
     val transportMode: String?,
     val destination: String,
-    val platform: String?,
     val times: List<TimeView>,
 )
 
@@ -93,7 +119,11 @@ data class DeparturesView(
     val message: MessageView? = null,
     val status: StatusView? = null,
     val labels: WidgetLabels = WidgetLabels(),
-)
+) : TimedView<DeparturesView> {
+    override val departsAtMillis get() = rows.departsAtMillis
+
+    override fun without(nowMillis: Long): DeparturesView? = copy(rows = rows.stillToLeave(nowMillis)).takeIf { it.rows.isNotEmpty() || rows.isEmpty() }
+}
 
 /** One leg of a route: a ride's line pill, or a walk with its minutes ("6 min"). */
 @Serializable
@@ -120,7 +150,13 @@ data class RouteView(
     val message: MessageView? = null,
     val status: StatusView? = null,
     val labels: WidgetLabels = WidgetLabels(),
-)
+    /** When its first ride leaves, after which the route is no use; null for a walk, which can start at any time. */
+    val lastChanceMillis: Long? = null,
+) : TimedView<RouteView> {
+    override val departsAtMillis get() = listOfNotNull(lastChanceMillis)
+
+    override fun without(nowMillis: Long): RouteView? = takeIf { lastChanceMillis == null || lastChanceMillis >= nowMillis }
+}
 
 /** The compact widget: the clock is a live TextClock, the rest comes from here. */
 @Serializable
@@ -135,4 +171,13 @@ data class GlanceView(
     /** Only when the data is not live: offline, or Entur not answering. */
     val status: StatusView? = null,
     val labels: WidgetLabels = WidgetLabels(),
-)
+) : TimedView<GlanceView> {
+    private val rows get() = listOfNotNull(next) + later
+
+    override val departsAtMillis get() = rows.departsAtMillis
+
+    override fun without(nowMillis: Long): GlanceView? {
+        val left = rows.stillToLeave(nowMillis)
+        return copy(next = left.firstOrNull(), later = left.drop(1)).takeIf { left.isNotEmpty() || rows.isEmpty() }
+    }
+}

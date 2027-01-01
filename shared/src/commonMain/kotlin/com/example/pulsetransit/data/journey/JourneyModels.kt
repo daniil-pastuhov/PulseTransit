@@ -222,6 +222,8 @@ data class JourneyProgress(
     val details: List<JourneyDetail>,
     /** The journey from its start to the arrival, waits included, for a progress bar. */
     val timeline: List<JourneyTimelineSegment>,
+    /** When the walk the journey is on starts, while that is still to come ("Walk to Oslo S at 23:23"); else null. */
+    val walkStartsAtMillis: Long? = null,
 ) {
     /** The steps still to come after the current one. */
     val upcomingSteps: List<JourneyStep>

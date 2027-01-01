@@ -10,8 +10,10 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -23,6 +25,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @Suppress("LargeClass", "TooManyFunctions") // every Entur call and its cache; the queries are in their own files
 class EnturRepositoryImpl(
@@ -99,6 +102,7 @@ class EnturRepositoryImpl(
                 }
                 serviceJourney {
                   id
+                  publicCode
                   notices {
                     text
                   }
@@ -264,6 +268,7 @@ class EnturRepositoryImpl(
                         .distinct(),
                 stopPlaceId = stopPlace?.id,
                 stopPlaceName = stopPlace?.name,
+                stopPlaceMode = stopPlace?.transportMode?.filterNotNull()?.singleOrNull(),
             )
     }
 
@@ -271,6 +276,7 @@ class EnturRepositoryImpl(
     private data class StopPlaceRefGraphQL(
         val id: String,
         val name: String? = null,
+        val transportMode: List<String?>? = null,
     )
 
     @Serializable
@@ -315,6 +321,7 @@ class EnturRepositoryImpl(
     @Serializable
     private data class ServiceJourneyGraphQL(
         val id: String? = null,
+        val publicCode: String? = null,
         val line: LineGraphQL? = null,
         val notices: List<NoticeGraphQL> = emptyList(),
     )
@@ -328,10 +335,10 @@ class EnturRepositoryImpl(
         val operator: NamedGraphQL? = null,
     )
 
-    override suspend fun searchStopPlaces(query: String): List<StopPlace> {
+    override suspend fun searchStopPlaces(query: String): List<StopPlace>? {
         if (query.isBlank()) return emptyList()
         return try {
-            val response: GeoJsonResponse =
+            val response =
                 client
                     .get("https://api.entur.io/geocoder/v3/autocomplete") {
                         header(clientNameHeader, clientNameValue)
@@ -339,12 +346,12 @@ class EnturRepositoryImpl(
                         parameter("layers", "stopPlace")
                         parameter("limit", 15)
                         parameter("countries", NORWAY)
-                    }.body()
+                    }
 
-            response.features.mapNotNull { it.toStopPlace() }
+            response.stopPlaces()
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            null
         }
     }
 
@@ -352,10 +359,10 @@ class EnturRepositoryImpl(
         query: String,
         focusLat: Double?,
         focusLon: Double?,
-    ): List<StopPlace> {
+    ): List<StopPlace>? {
         if (query.isBlank()) return emptyList()
         return try {
-            val response: GeoJsonResponse =
+            val response =
                 client
                     .get("https://api.entur.io/geocoder/v3/autocomplete") {
                         header(clientNameHeader, clientNameValue)
@@ -369,14 +376,17 @@ class EnturRepositoryImpl(
                             parameter("lat", focusLat)
                             parameter("lon", focusLon)
                         }
-                    }.body()
+                    }
 
-            response.features.mapNotNull { it.toStopPlace() }
+            response.stopPlaces()
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            null
         }
     }
+
+    /** The places in the geocoder's answer; null for an error, whose JSON body would read as no places at all. */
+    private suspend fun HttpResponse.stopPlaces(): List<StopPlace>? = if (status.isSuccess()) body<GeoJsonResponse>().features.mapNotNull { it.toStopPlace() } else null
 
     private fun GeoJsonFeature.toStopPlace(): StopPlace? {
         val props = properties ?: return null
@@ -422,9 +432,9 @@ class EnturRepositoryImpl(
         lat: Double,
         lon: Double,
         radiusKm: Double,
-    ): List<StopPlace> =
+    ): List<StopPlace>? =
         try {
-            val response: GeoJsonResponse =
+            val response =
                 client
                     .get("https://api.entur.io/geocoder/v3/reverse") {
                         header(clientNameHeader, clientNameValue)
@@ -434,12 +444,12 @@ class EnturRepositoryImpl(
                         parameter("layers", "stopPlace")
                         parameter("limit", 20)
                         parameter("countries", NORWAY)
-                    }.body()
+                    }
 
-            response.features.mapNotNull { it.toStopPlace() }
+            response.stopPlaces()
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            null
         }
 
     // Length here is the inlined GraphQL query string, not branching logic.
@@ -483,6 +493,7 @@ class EnturRepositoryImpl(
               }
               serviceJourney {
                 id
+                publicCode
                 line {
                   publicCode
                   name
@@ -572,7 +583,7 @@ class EnturRepositoryImpl(
                             ).distinct()
 
                         Departure(
-                            line = call.serviceJourney?.line?.publicCode ?: call.serviceJourney?.line?.name ?: "?",
+                            line = lineLabel(call.serviceJourney?.line, call.serviceJourney, call.serviceJourney?.line?.transportMode) ?: "?",
                             destination = call.destinationDisplay?.frontText ?: "Unknown",
                             expectedTime = call.expectedDepartureTime ?: call.aimedDepartureTime ?: "",
                             aimedTime = call.aimedDepartureTime ?: "",
@@ -651,6 +662,7 @@ class EnturRepositoryImpl(
                   stopPlace {
                     id
                     name
+                    transportMode
                   }
                   lines {
                     publicCode
@@ -757,14 +769,14 @@ class EnturRepositoryImpl(
 
             tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
             tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
-            Sourced.live(trips.take(wanted))
+            Sourced.live(trips.take(wanted).bestThenByDeparture(options))
         } catch (e: Exception) {
             e.printStackTrace()
             val cached = tripCache.getUpcoming(routeKey, now)
             if (cached.isEmpty()) {
                 Sourced.failed(emptyList())
             } else {
-                Sourced.cached(cached.take(wanted).map { it.toTripInfo() }, cached.minOf { it.fetchedAt })
+                Sourced.cached(cached.take(wanted).map { it.toTripInfo() }.bestThenByDeparture(options), cached.minOf { it.fetchedAt })
             }
         }
     }
@@ -840,12 +852,12 @@ class EnturRepositoryImpl(
             if (trips.isEmpty()) return Sourced(emptyList())
             tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
             tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
-            Sourced.live(trips.take(wanted))
+            Sourced.live(trips.take(wanted).bestThenByDeparture(timed))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             e.printStackTrace()
-            tripsFromCache(routeKey, now, wanted)
+            tripsFromCache(routeKey, now, wanted, timed)
         }
     }
 
@@ -939,12 +951,12 @@ class EnturRepositoryImpl(
         val trips = ranked.distinctBy(::sameDeparture).take(fetched)
         if (trips.isEmpty()) {
             // Only reach for the cache when the network is the reason we have nothing.
-            return if (anyRequestFailed) tripsFromCache(routeKey, now, wanted) else Sourced(emptyList())
+            return if (anyRequestFailed) tripsFromCache(routeKey, now, wanted, options) else Sourced(emptyList())
         }
 
         tripCache.replaceRoute(routeKey, trips.mapIndexed { index, trip -> trip.toCacheEntity(routeKey, index, now) })
         tripCache.pruneStartedBefore(now - PRUNE_AFTER_MS)
-        return Sourced.live(trips.take(wanted))
+        return Sourced.live(trips.take(wanted).bestThenByDeparture(options))
     }
 
     /**
@@ -961,6 +973,14 @@ class EnturRepositoryImpl(
             filter { trip -> parseIsoToMillis(trip.expectedStartTime)?.let { it >= nowMillis } ?: true }
         }
 
+    /**
+     * The best route first, then the others by when they leave, as a list of later departures is
+     * read: Entur's order goes by arrival, transfers and walking too. For the routes returned only,
+     * once cut to how many were asked for: which those are is the ranking's to say. A search to
+     * arrive by a time keeps its order, latest departure first.
+     */
+    private fun List<TripInfo>.bestThenByDeparture(options: RouteOptions): List<TripInfo> = if (options.time.isArriveBy) this else take(1) + drop(1).sortedBy { parseIsoToMillis(it.expectedStartTime) ?: Long.MAX_VALUE }
+
     private fun parseTripPattern(pattern: TripPatternGraphQL): TripInfo {
         // The first leg may be a foot leg (line == null); use the first transit leg for line/origin
         val transitLeg = pattern.legs.firstOrNull { it.line != null }
@@ -968,8 +988,8 @@ class EnturRepositoryImpl(
             destinationName = "", // Will be filled by ViewModel or if we query for destination separately
             expectedStartTime = pattern.expectedStartTime,
             expectedEndTime = pattern.expectedEndTime,
-            lineName = transitLeg?.line?.publicCode ?: transitLeg?.line?.name ?: "?",
-            durationMinutes = (pattern.duration / 60).toInt(),
+            lineName = transitLeg?.let { lineLabel(it.line, it.serviceJourney, it.mode) } ?: "?",
+            durationMinutes = shownMinutes(pattern.expectedStartTime, pattern.expectedEndTime, pattern.duration),
             originName =
                 transitLeg?.fromPlace?.name ?: pattern.legs
                     .firstOrNull()
@@ -979,12 +999,27 @@ class EnturRepositoryImpl(
         )
     }
 
+    private fun lineLabel(
+        line: LineGraphQL?,
+        journey: ServiceJourneyGraphQL?,
+        mode: String?,
+    ): String? = lineLabel(line?.publicCode, journey?.publicCode, line?.name, mode)
+
+    /** How long a trip or ride takes, to match its times as shown; from [seconds] when one is missing. */
+    private fun shownMinutes(
+        start: String?,
+        end: String?,
+        seconds: Long,
+    ): Int = (if (start != null && end != null) minutesBetween(start, end) else null)?.toInt() ?: seconds.seconds.inWholeMinutes.toInt()
+
     private fun parseLeg(leg: LegGraphQL) =
         TripLeg(
             mode = leg.mode,
-            lineName = leg.line?.publicCode ?: leg.line?.name,
+            lineName = lineLabel(leg.line, leg.serviceJourney, leg.mode),
             fromName = leg.fromPlace?.name,
-            durationMinutes = (leg.duration / 60).toInt(),
+            // A walk keeps its own length, so a transfer of seconds stays out of sight.
+            durationMinutes =
+                if (leg.line == null) (leg.duration / 60).toInt() else shownMinutes(leg.expectedStartTime, leg.expectedEndTime, leg.duration),
             toName = leg.toPlace?.name,
             expectedStartTime = leg.expectedStartTime,
             expectedEndTime = leg.expectedEndTime,
@@ -1057,10 +1092,11 @@ class EnturRepositoryImpl(
         routeKey: String,
         nowMillis: Long,
         wanted: Int,
+        options: RouteOptions,
     ): Sourced<List<TripInfo>> {
         val cached = tripCache.getUpcoming(routeKey, nowMillis).take(wanted)
         if (cached.isEmpty()) return Sourced.failed(emptyList())
-        return Sourced.cached(cached.map { it.toTripInfo() }, cached.minOf { it.fetchedAt })
+        return Sourced.cached(cached.map { it.toTripInfo() }.bestThenByDeparture(options), cached.minOf { it.fetchedAt })
     }
 }
 

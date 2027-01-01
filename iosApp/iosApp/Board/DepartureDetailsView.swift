@@ -95,6 +95,8 @@ struct DepartureDetailsView: View {
                                 Label(L("ride_im_on_this"), systemImage: Palette.transportSymbol(selected.transportMode))
                             }
                             .buttonStyle(.borderedProminent)
+                            .tint(Palette.primary)
+                            .foregroundColor(Palette.onPrimary)
                             .accessibilityIdentifier("departureDetails.onBoard")
                             Text(L("ride_im_on_this_hint"))
                                 .font(.pulse(.footnote))
@@ -202,7 +204,7 @@ private struct DetailsHeader: View {
         if selected.isCancelled { return L("cancelled") }
         let countdown = DepartureCountdownKt.departureCountdown(expectedTime: selected.expectedTime, nowMillis: nowMillis)
         if countdown is DepartureCountdownNow { return L("now") }
-        return DepartureDetailsKt.minutesUntil(time: selected.expectedTime, nowMillis: nowMillis).map { L("countdown_minutes", $0.intValue) } ?? ""
+        return DepartureDetailsKt.minutesUntil(time: selected.expectedTime, nowMillis: nowMillis).map { tripDuration($0.int32Value) } ?? ""
     }
 }
 
@@ -304,6 +306,8 @@ private struct RouteColumn: View {
                 } else {
                     let rail = Palette.transport(departure.transportMode)
                     let boardHere = [departure.platform.map { L("details_platform", $0) }, L("details_board_here")].compactMap { $0 }.joined(separator: " · ")
+                    // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
+                    let lastServed = stops.lastIndex { !$0.isCancelled }
                     ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
                         RouteStopRow(
                             stop: stop,
@@ -311,7 +315,7 @@ private struct RouteColumn: View {
                             isFirst: index == 0,
                             isLast: index == stops.count - 1,
                             railColor: rail,
-                            label: index == 0 ? boardHere : (index == stops.count - 1 ? L("details_last_stop") : nil)
+                            label: index == 0 ? boardHere : (index == lastServed ? L("details_last_stop") : nil)
                         )
                     }
                 }
@@ -333,9 +337,9 @@ private struct RouteColumn: View {
 
     private var ride: String? {
         guard let stops = stops, stops.count > 1, let from = stops.first, let to = stops.last,
-              let minutes = DepartureDetailsKt.minutesBetween(fromTime: from.expectedTime, toTime: to.expectedTime)
+              let minutes = DepartureDetailsKt.minutesBetween(fromTime: from.leavesTime, toTime: to.expectedTime)
         else { return nil }
-        return L("details_ride", minutes.intValue, to.name)
+        return L("details_ride", tripDuration(minutes.int32Value), to.name)
     }
 }
 
@@ -347,10 +351,17 @@ struct RouteStopRow: View {
     var railColor: Color = Palette.primary
     var label: String?
 
+    /// In words too: struck through is silent to VoiceOver, and could mean already passed.
+    private var note: String? {
+        let parts = [stop.isCancelled ? L("cancelled") : nil, label].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     var body: some View {
         let isEnd = isFirst || isLast
         HStack(spacing: 8) {
-            Text(clockText(stop.expectedTime, nowMillis: nowMillis))
+            // Where the user boards, when it leaves: it can have arrived minutes before.
+            Text(clockText(isFirst ? stop.leavesTime : stop.expectedTime, nowMillis: nowMillis))
                 .font(.pulse(.subheadline, weight: isEnd ? .bold : .regular))
                 .monospacedDigit()
                 .strikethrough(stop.isCancelled)
@@ -375,8 +386,8 @@ struct RouteStopRow: View {
                     .font(.pulse(.subheadline, weight: isEnd ? .semibold : .regular))
                     .strikethrough(stop.isCancelled)
                     .fixedSize(horizontal: false, vertical: true)
-                if let label {
-                    Text(label).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
+                if let note {
+                    Text(note).font(.pulse(.caption)).foregroundColor(Palette.textSecondary)
                 }
             }
             .padding(.vertical, 6)
@@ -387,20 +398,24 @@ struct RouteStopRow: View {
 
 /// "in 14 min", or "in 1 h 5 min" from an hour out.
 func inTimeText(_ minutes: Int64) -> String {
-    minutes < 60
-        ? L("details_in_minutes", Int(minutes))
-        : L("details_in_hours", Int(minutes / 60), Int(minutes % 60))
+    L("details_in", tripDuration(Int32(clamping: minutes)))
 }
 
-/// "HH:mm", with the board's "⁺1" when it falls on a later day.
+/// "HH:mm", with the board's "⁺¹" when it falls on a later day.
 func clockText(_ time: String, nowMillis: Int64) -> String {
     guard let clock = DepartureCountdownKt.departureClock(time: time, nowMillis: nowMillis) else { return "?" }
     let text = clockFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(clock.epochMillis) / 1000))
-    return clock.dayOffset > 0 ? "\(text)⁺\(clock.dayOffset)" : text
+    return clock.dayOffset > 0 ? text + raisedDays(clock.dayOffset) : text
+}
+
+/// "⁺¹": how many days later, sign and digits both raised.
+func raisedDays(_ days: Int32) -> String {
+    let digits = Array("⁰¹²³⁴⁵⁶⁷⁸⁹")
+    return "⁺" + String(String(days).compactMap(\.wholeNumberValue).map { digits[$0] })
 }
 
 /// The widest `clockText`, for the columns of times that line up down a list.
-let widestClockText = "00:00⁺1"
+let widestClockText = "00:00⁺¹"
 
 extension View {
     /// Keeps this view on one line in a column as wide as `widest`, or wider if it needs to be.

@@ -5,6 +5,7 @@ import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.WeatherInfo
+import com.example.pulsetransit.data.isHiddenBy
 import kotlinx.datetime.LocalDateTime
 import kotlin.time.Instant
 
@@ -52,7 +53,7 @@ fun widgetDepartureRows(
     val rows = LinkedHashMap<Pair<String, String>, MutableList<Departure>>()
     departures
         .asSequence()
-        .filter { it.line !in hiddenLines }
+        .filterNot { it.isHiddenBy(hiddenLines) }
         .filter { showCancelled || !it.isCancelled }
         .filter { departure ->
             val millis = Instant.parseOrNull(departure.expectedTime)?.toEpochMilliseconds()
@@ -215,5 +216,8 @@ data class GlanceWidgetState(
     companion object {
         /** The most departures a glance widget lists: the next, and as many later ones as a 4×4 fits. */
         const val MAX_UPCOMING = 8
+
+        /** Times loaded for each: only the first is drawn, and the others take its place as they leave between refreshes. */
+        const val TIMES_PER_ROW = 3
     }
 }

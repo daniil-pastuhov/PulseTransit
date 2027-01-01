@@ -73,6 +73,8 @@ abstract class BoardTestBase {
             }
         }
 
+    protected var isFollowingJourney = false
+
     protected fun TestScope.viewModel(
         clock: Clock = Clock.System,
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
@@ -93,6 +95,7 @@ abstract class BoardTestBase {
                 deviceTimeZone = { deviceTimeZone },
                 compassSensor = compass,
                 vehicleMotion = motion,
+                isFollowingJourney = { isFollowingJourney },
             )
         created += vm
         runCurrent() // let init's loadSettings / first refresh / sensor wiring run

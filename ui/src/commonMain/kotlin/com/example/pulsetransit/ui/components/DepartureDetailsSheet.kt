@@ -76,7 +76,6 @@ import kotlin.time.Duration.Companion.minutes
 internal val AUTO_CLOSE_AFTER = 2.minutes
 
 internal const val CLOCK_TICK_MILLIS = 1000L
-private const val MINUTES_PER_HOUR = 60L
 
 // Size of the "+1" next-day marker relative to the time it follows, as on the board.
 private const val DAY_OFFSET_FONT_SCALE = 0.6f
@@ -234,7 +233,7 @@ private fun DetailsHeader(
             when {
                 selected.isCancelled -> stringResource(Res.string.cancelled)
                 departureCountdown(selected.expectedTime, nowMillis) == DepartureCountdown.Now -> stringResource(Res.string.now)
-                else -> minutesUntil(selected.expectedTime, nowMillis)?.let { stringResource(Res.string.countdown_minutes, it.toInt()) }.orEmpty()
+                else -> minutesUntil(selected.expectedTime, nowMillis)?.let { tripDurationText(it.toInt()) }.orEmpty()
             }
         Text(
             countdown,
@@ -439,8 +438,8 @@ private fun RouteColumn(
         val last = stops?.lastOrNull()
         val ride =
             stops?.firstOrNull()?.let { from ->
-                last?.let { minutesBetween(from.expectedTime, it.expectedTime) }?.takeIf { stops.size > 1 }?.let {
-                    stringResource(Res.string.details_ride, it.toInt(), last.name)
+                last?.let { minutesBetween(from.leavesTime, it.expectedTime) }?.takeIf { stops.size > 1 }?.let {
+                    stringResource(Res.string.details_ride, tripDurationText(it.toInt()), last.name)
                 }
             }
         SectionTitle(stringResource(Res.string.details_route, clockText(departure.expectedTime, nowMillis).text), ride)
@@ -456,6 +455,8 @@ private fun RouteColumn(
                     listOfNotNull(departure.platform?.let { stringResource(Res.string.details_platform, it) }, stringResource(Res.string.details_board_here))
                         .joinToString(" · ")
                 val lastStop = stringResource(Res.string.details_last_stop)
+                // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
+                val lastServed = stops.indexOfLast { !it.isCancelled }
                 LazyColumn {
                     itemsIndexed(stops) { index, stop ->
                         RouteStopRow(
@@ -467,7 +468,7 @@ private fun RouteColumn(
                             label =
                                 when (index) {
                                     0 -> boardHere
-                                    stops.lastIndex -> lastStop
+                                    lastServed -> lastStop
                                     else -> null
                                 },
                         )
@@ -505,16 +506,20 @@ internal fun RouteStopRow(
     label: String? = null,
 ) {
     val isEnd = isFirst || isLast
+    // In words too: struck through is silent to a screen reader, and could mean already passed.
+    val note = listOfNotNull(stringResource(Res.string.cancelled).takeIf { stop.isCancelled }, label).joinToString(" · ")
     Row(modifier = Modifier.height(IntrinsicSize.Min).heightIn(min = 36.dp)) {
         Text(
-            text = clockText(stop.expectedTime, nowMillis),
+            // Where the user boards, when it leaves: it can have arrived minutes before.
+            text = clockText(if (isFirst) stop.leavesTime else stop.expectedTime, nowMillis),
             style =
                 MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = if (isEnd) FontWeight.SemiBold else FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textDecoration = if (stop.isCancelled) TextDecoration.LineThrough else null,
                 ),
-            modifier = Modifier.width(56.dp).padding(top = 8.dp),
+            softWrap = false,
+            modifier = Modifier.width(clockColumnWidth(56.dp)).padding(top = 8.dp),
         )
         // The timeline: a rail through every stop, with a larger dot at both ends.
         Box(modifier = Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -541,7 +546,7 @@ internal fun RouteStopRow(
                         textDecoration = if (stop.isCancelled) TextDecoration.LineThrough else null,
                     ),
             )
-            label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -560,11 +565,18 @@ internal fun leavesInText(
 
 /** "in 14 min", or "in 1 h 5 min" from an hour out. */
 @Composable
-internal fun inTimeText(minutes: Long): String =
-    if (minutes < MINUTES_PER_HOUR) {
-        stringResource(Res.string.details_in_minutes, minutes.toInt())
-    } else {
-        stringResource(Res.string.details_in_hours, (minutes / MINUTES_PER_HOUR).toInt(), (minutes % MINUTES_PER_HOUR).toInt())
+internal fun inTimeText(minutes: Long): String = stringResource(Res.string.details_in, tripDurationText(minutes.toInt()))
+
+private val CLOCK_WITH_DAY = Regex("""\d{2}:\d{2}(\+\d+)""")
+
+/** [text] with the "+1" after a clock time raised, as [clockText] has it: level, it reads as a minute's delay. */
+internal fun withRaisedDays(text: String): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        CLOCK_WITH_DAY.findAll(text).forEach { match ->
+            val days = match.groups[1]?.range ?: return@forEach
+            addStyle(SpanStyle(fontSize = DAY_OFFSET_FONT_SCALE.em, baselineShift = BaselineShift.Superscript), days.first, days.last + 1)
+        }
     }
 
 /** "HH:mm", with the board's small raised "+1" when it falls on a later day. */

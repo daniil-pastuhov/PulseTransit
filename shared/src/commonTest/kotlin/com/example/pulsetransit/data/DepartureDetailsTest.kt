@@ -50,6 +50,7 @@ class DepartureDetailsTest {
     fun `minutes between two stops`() {
         assertEquals(10L, minutesBetween(at(20, 32), at(20, 42)))
         assertNull(minutesBetween("soon", at(20, 42)))
+        assertEquals(9L, minutesBetween("2026-07-15T16:30:10+02:00", "2026-07-15T16:39:05+02:00"), "as the clocks beside it read")
     }
 
     @Test
@@ -57,6 +58,7 @@ class DepartureDetailsTest {
         val now = 1_784_102_400_000L // 2026-07-15T10:00:00+02:00
         assertEquals(75L, minutesUntil(at(11, 15), now))
         assertEquals(0L, minutesUntil(at(9, 50), now))
+        assertEquals(1L, minutesUntil(at(10, 0), now - 40_000), "the last minute counts as one, as on the board")
     }
 
     @Test

@@ -22,6 +22,13 @@ class BoardLayoutTest {
     }
 
     @Test
+    fun `only a phone on its side is short`() {
+        assertEquals(true, BoardLayout.isShort(412f))
+        assertEquals(false, BoardLayout.isShort(540f), "an Android TV")
+        assertEquals(false, BoardLayout.isShort(860f))
+    }
+
+    @Test
     fun `a tablet in portrait puts stops side by side`() {
         // A 13-inch iPad's board area.
         assertEquals(2, BoardLayout.columns(2, 1020f, 1150f))

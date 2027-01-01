@@ -12,7 +12,14 @@ struct SettingsView: View {
     @StateObject private var model = SettingsModel()
     /// Which list is being reordered; move handles need the Form in edit mode, not one section.
     @State private var reordering: ReorderTarget?
+    /// The destination whose schedule is open. The sheet hangs on the screen: on the section, it was
+    /// put on every row, and presenting it from all of them at once closed Settings instead.
+    @State private var schedulingDestination: StopPlace?
+    @FocusState private var isAddingDestination: Bool
+    /// Light or dark was chosen since this sheet opened; see `scheme`.
+    @State private var hasForcedScheme = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let state = model.state
@@ -45,11 +52,12 @@ struct SettingsView: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                // Removing a stop is undone here; adding one is undone on Add stop, where it happened.
-                let removed = state.pendingUndo as? SettingsViewModelSettingsUndoStopRemoved
+                // Removing a stop or destination is undone here; adding a stop is undone on Add stop, where it happened.
+                let removedName = (state.pendingUndo as? SettingsViewModelSettingsUndoStopRemoved)?.stop.name
+                    ?? (state.pendingUndo as? SettingsViewModelSettingsUndoDestinationRemoved)?.place.name
                 UndoBar(
-                    message: removed.map { L("set_stop_removed", $0.stop.name) },
-                    serial: removed?.serial ?? 0,
+                    message: removedName.map { L("set_stop_removed", $0) },
+                    serial: state.pendingUndo?.serial ?? 0,
                     onUndo: { withAnimation { viewModel.undo() } },
                     onDismiss: { withAnimation { viewModel.dismissUndo() } }
                 )
@@ -57,7 +65,17 @@ struct SettingsView: View {
             }
         }
         .navigationViewStyle(.stack)
-        .preferredColorScheme((state.themeMode).colorScheme ?? themeMode.colorScheme)
+        .sheet(isPresented: Binding(get: { schedulingDestination != nil }, set: { if !$0 { schedulingDestination = nil } })) {
+            if let destination = schedulingDestination {
+                DestinationScheduleView(
+                    destination: destination,
+                    schedule: state.destinationSchedules[destination.id],
+                    onSave: { viewModel.setDestinationSchedule(destinationId: destination.id, schedule: $0) }
+                )
+            }
+        }
+        .preferredColorScheme(scheme)
+        .onChange(of: state.themeMode) { if $0.colorScheme != nil { hasForcedScheme = true } }
         .onAppear {
             viewModel.loadSettings()
             // Debug builds can be launched with -PTRequestLocation YES to start "Detect location"
@@ -69,8 +87,32 @@ struct SettingsView: View {
     }
 
     private func form<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        Form { content() }
-            .environment(\.editMode, .constant(reordering != nil ? .active : .inactive))
+        let sections = content()
+        return ScrollViewReader { proxy in
+            Form { sections }
+                .environment(\.editMode, .constant(reordering != nil ? .active : .inactive))
+                // The keyboard covered the field, and the results listed under it: bring them to the top.
+                .onChange(of: isAddingDestination) { if $0 { showAddField(proxy) } }
+                .onChange(of: model.state.destinationResults.count) { if $0 > 0 && isAddingDestination { showAddField(proxy) } }
+                .onChange(of: model.state.isDestinationSearchFailed) { if $0 && isAddingDestination { showAddField(proxy) } }
+        }
+    }
+
+    private func showAddField(_ proxy: ScrollViewProxy) {
+        // Once the keyboard is up, and the list has room to scroll that far.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            withAnimation { proxy.scrollTo(DestinationsSection.addFieldId, anchor: .top) }
+        }
+    }
+
+    /// The chosen theme's scheme. The board behind keeps its own until Settings closes, and a sheet that
+    /// has shown one scheme keeps it when told none, so "System" is spelled out once either applies.
+    private var scheme: ColorScheme? {
+        let chosen = model.state.themeMode
+        guard chosen == .system, themeMode != .system || hasForcedScheme else { return chosen.colorScheme ?? themeMode.colorScheme }
+        // Read so that coming back to the app, from Control Center too, looks at the system again.
+        _ = scenePhase
+        return systemIsDark() ? .dark : .light
     }
 
     /// Board mode, left: stops, destinations, routes, lines and what departures show.
@@ -79,7 +121,7 @@ struct SettingsView: View {
         let viewModel = model.viewModel
         ModeSection(state: state, viewModel: viewModel)
         StopsSection(model: model, reordering: $reordering)
-        DestinationsSection(state: state, viewModel: viewModel, isBoard: true, reordering: $reordering)
+        DestinationsSection(state: state, viewModel: viewModel, isBoard: true, reordering: $reordering, editing: $schedulingDestination, isAdding: $isAddingDestination)
         RouteSearchSection(model: model, showsAlternatives: false)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
         FilteredLinesSection(state: state, viewModel: viewModel)
@@ -103,7 +145,7 @@ struct SettingsView: View {
         let state = model.state
         let viewModel = model.viewModel
         ModeSection(state: state, viewModel: viewModel)
-        DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering)
+        DestinationsSection(state: state, viewModel: viewModel, isBoard: false, reordering: $reordering, editing: $schedulingDestination, isAdding: $isAddingDestination)
         RouteSearchSection(model: model, showsAlternatives: true)
         if state.journeyAlertsSupported { JourneyAlertsSection(model: model) }
         OnBoardSection(state: state, viewModel: viewModel)
@@ -294,16 +336,23 @@ func directionsSummary(stop: StopPlace, state: SettingsViewModel.UiState) -> Str
     let labels = QuaySectionKt.quaySections(stop: withQuays).flatMap { section in
         section.quays.filter { selected.contains($0.id) }.map { quayLabel($0, stopName: stop.name, sectionTitle: section.title) }
     }
-    return labels.isEmpty ? L("directions_showing_some", selected.count, withQuays.quays.count) : labels.joined(separator: ", ")
+    // Platforms of two kinds of transport can share a letter.
+    var seen = Set<String>()
+    let distinct = labels.filter { seen.insert($0).inserted }
+    return distinct.isEmpty ? L("directions_showing_some", selected.count, withQuays.quays.count) : distinct.joined(separator: ", ")
 }
 
 /// The saved destinations: tap one for when it shows, reorder, remove; then the field to add another.
 private struct DestinationsSection: View {
+    /// The row to scroll to while searching.
+    static let addFieldId = "settings.addDestination"
+
     let state: SettingsViewModel.UiState
     let viewModel: SettingsViewModel
     let isBoard: Bool
     @Binding var reordering: ReorderTarget?
-    @State private var editing: StopPlace?
+    @Binding var editing: StopPlace?
+    @FocusState.Binding var isAdding: Bool
 
     var body: some View {
         let max = Int(SettingsRepositoryCompanion.shared.MAX_DESTINATION_STATIONS)
@@ -373,11 +422,23 @@ private struct DestinationsSection: View {
             } else {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundColor(Palette.textSecondary).accessibilityHidden(true)
-                    TextField(L("set_add_destination"), text: binding(state.destinationQuery) { viewModel.onDestinationQueryChanged(newQuery: $0) })
-                        .disableAutocorrection(true)
+                    QueryField(title: L("set_add_destination"), query: state.destinationQuery) { viewModel.onDestinationQueryChanged(newQuery: $0) }
+                        .focused($isAdding)
                 }
+                .id(Self.addFieldId)
                 if state.isSearchingDestination && state.destinationResults.isEmpty {
                     ProgressView()
+                } else if !state.destinationQuery.trimmingCharacters(in: .whitespaces).isEmpty && state.destinationResults.isEmpty {
+                    if state.isDestinationSearchFailed {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L("search_failed_title")).font(.pulse(.subheadline))
+                            Text(L("lookup_failed_body")).font(.pulse(.footnote)).foregroundColor(Palette.textSecondary)
+                            Button(L("try_again")) { viewModel.onDestinationQueryChanged(newQuery: state.destinationQuery) }
+                                .buttonStyle(.borderless)
+                        }
+                    } else {
+                        Text(L("search_route_no_results")).font(.pulse(.subheadline))
+                    }
                 }
                 ForEach(state.destinationResults.filter { result in !state.destinationStations.contains { $0.id == result.id } }, id: \.id) { place in
                     Button { viewModel.addDestinationStation(stopPlace: place) } label: {
@@ -395,15 +456,6 @@ private struct DestinationsSection: View {
             }
         }
         .onChange(of: state.destinationStations.count) { if $0 < 2 && reordering == .destinations { reordering = nil } }
-        .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            if let destination = editing {
-                DestinationScheduleView(
-                    destination: destination,
-                    schedule: state.destinationSchedules[destination.id],
-                    onSave: { viewModel.setDestinationSchedule(destinationId: destination.id, schedule: $0) }
-                )
-            }
-        }
     }
 }
 
@@ -593,7 +645,7 @@ private struct ThemeSection: View {
         Section(header: SectionHeader(title: L("set_theme_title"))) {
             OptionPicker(
                 title: L("set_theme_mode"),
-                footnote: L("set_theme_hint"),
+                footnote: L("set_theme_hint_ios"),
                 options: [(ThemeMode.system, L("theme_system")), (.light, L("theme_light")), (.dark, L("theme_dark")), (.auto, L("theme_auto"))],
                 selection: state.themeMode,
                 onSelect: { viewModel.updateThemeMode(mode: $0) }

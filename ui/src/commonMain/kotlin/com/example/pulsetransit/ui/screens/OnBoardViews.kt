@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.TripInfo
+import com.example.pulsetransit.data.minutesUntil
 import com.example.pulsetransit.data.onboard.OnBoardRoute
 import com.example.pulsetransit.data.onboard.Ride
 import com.example.pulsetransit.data.onboard.RideCandidate
@@ -67,16 +69,19 @@ import com.example.pulsetransit.theme.type
 import com.example.pulsetransit.ui.components.AdaptiveSheet
 import com.example.pulsetransit.ui.components.LinePill
 import com.example.pulsetransit.ui.components.TripLegs
+import com.example.pulsetransit.ui.components.clockColumnWidth
 import com.example.pulsetransit.ui.components.lineColor
+import com.example.pulsetransit.ui.components.spokenLegs
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.resources.*
+import com.example.pulsetransit.ui.screens.routecards.arrivalClock
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val CLOCK_TICK_MILLIS = 15_000L
-private const val MILLIS_PER_MINUTE = 60_000L
 private const val PAST_STOP_ALPHA = 0.55f
 
 /** Where an ISO-8601 time's "19:41" is. */
@@ -353,7 +358,7 @@ private fun CandidateRow(
         horizontalArrangement = Arrangement.spacedBy(FjordDimens.space3),
     ) {
         if (leadingTime) {
-            Text(time, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.width(48.dp))
+            Text(time, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), softWrap = false, modifier = Modifier.widthIn(min = 48.dp))
         }
         LinePill(line = departure.line, mode = departure.transportMode)
         Column(modifier = Modifier.weight(1f)) {
@@ -369,9 +374,15 @@ private fun CandidateRow(
     }
 }
 
-/** "On board?" beside the nearest stop's name: the line picker, without waiting to be asked. */
+/**
+ * "On board?" beside the nearest stop's name: the line picker, without waiting to be asked.
+ * [iconOnly] where the words would leave the name no room.
+ */
 @Composable
-internal fun OnBoardButton(onClick: () -> Unit) {
+internal fun OnBoardButton(
+    iconOnly: Boolean = false,
+    onClick: () -> Unit,
+) {
     val description = stringResource(Res.string.ride_on_board_button_description)
     FilledTonalButton(
         onClick = onClick,
@@ -379,8 +390,10 @@ internal fun OnBoardButton(onClick: () -> Unit) {
         modifier = Modifier.heightIn(min = 40.dp).semantics { contentDescription = description },
     ) {
         Icon(PulseIcons.Train, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(FjordDimens.space1))
-        Text(stringResource(Res.string.ride_on_board_button), maxLines = 1)
+        if (!iconOnly) {
+            Spacer(Modifier.width(FjordDimens.space1))
+            Text(stringResource(Res.string.ride_on_board_button), maxLines = 1)
+        }
     }
 }
 
@@ -440,6 +453,8 @@ internal fun RidePanel(
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = FjordDimens.space2))
         val shown = ride.stops.drop(ride.fromIndex)
+        // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
+        val lastServed = ride.stops.indexOfLast { !it.isCancelled }
         val listState = rememberLazyListState()
         // Keeps the next stop in view as the ride goes on, with the stop before it above.
         LaunchedEffect(nextIndex) {
@@ -451,20 +466,21 @@ internal fun RidePanel(
                 val past = nextIndex != null && index < nextIndex
                 val isNext = index == nextIndex
                 RideStopRow(
-                    time = hhmm(stop.expectedTime),
+                    time = hhmm(if (offset == 0) stop.leavesTime else stop.expectedTime),
                     name = stop.name,
                     sub =
                         when {
-                            offset == 0 && past -> stringResource(Res.string.ride_you_got_on, hhmm(stop.expectedDepartureTime ?: stop.expectedTime))
+                            offset == 0 && past -> stringResource(Res.string.ride_you_got_on, hhmm(stop.leavesTime))
                             isNext -> {
-                                val minutes = ((millisOf(stop.expectedTime) ?: nowMillis) - nowMillis) / MILLIS_PER_MINUTE
+                                val minutes = minutesUntil(stop.expectedTime, nowMillis) ?: 0
                                 if (minutes <= 0) {
                                     stringResource(Res.string.ride_next_stop_now)
                                 } else {
                                     stringResource(Res.string.ride_next_stop_in, minutes.toInt())
                                 }
                             }
-                            index == ride.stops.lastIndex -> stringResource(Res.string.ride_last_stop)
+                            stop.isCancelled -> stringResource(Res.string.cancelled)
+                            index == lastServed -> stringResource(Res.string.ride_last_stop)
                             else -> null
                         },
                     getOffFor = getOffFor[index].orEmpty(),
@@ -504,7 +520,7 @@ private fun RideStopRow(
         Text(
             time,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.width(52.dp).padding(top = 10.dp),
+            modifier = Modifier.width(clockColumnWidth(52.dp)).padding(top = 10.dp),
         )
         // The rail: the line's colour, a dot per stop, filled at the next one.
         Box(modifier = Modifier.width(24.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -610,8 +626,10 @@ internal fun OnBoardTripRow(
 ) {
     val onRoute = PulseTheme.colors.onRoute
     val nowMillis = rememberNowMillis()
-    val arrival = hhmm(trip.expectedEndTime)
-    val description = stringResource(Res.string.ride_route_description, route.getOffName, hhmm(route.getOffTime), arrival)
+    val arrival = trip.arrivalClock(nowMillis) ?: hhmm(trip.expectedEndTime)
+    val getOff = stringResource(Res.string.ride_route_description, route.getOffName, hhmm(route.getOffTime), arrival)
+    val goesOn = route.after.any { it.lineName != null || it.durationMinutes > 0 }
+    val description = if (goesOn) getOff + ". " + spokenLegs(trip.copy(legs = route.after)) else getOff
     Row(
         modifier =
             Modifier
@@ -645,16 +663,16 @@ internal fun OnBoardTripRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (route.after.any { it.lineName != null || it.durationMinutes > 0 }) {
+            if (goesOn) {
                 TripLegs(trip = trip.copy(legs = route.after), color = onRoute, maxLines = 1)
             } else {
                 Text(stringResource(Res.string.ride_then_arrive), style = MaterialTheme.typography.bodyMedium, color = onRoute)
             }
         }
         Column(horizontalAlignment = Alignment.End, modifier = Modifier.clearAndSetSemantics { }) {
-            val minutes = millisOf(trip.expectedEndTime)?.let { ((it - nowMillis) / MILLIS_PER_MINUTE).toInt().coerceAtLeast(0) }
-            minutes?.let { Text(tripDurationText(it), style = MaterialTheme.typography.labelLarge, color = onRoute) }
-            Text(stringResource(Res.string.route_arrival, arrival), style = MaterialTheme.typography.labelSmall, color = onRoute)
+            val minutes = trip.expectedEndTime?.let { minutesUntil(it, nowMillis) }
+            minutes?.let { Text(tripDurationText(it.toInt()), style = MaterialTheme.typography.labelLarge, color = onRoute) }
+            Text(withRaisedDays(stringResource(Res.string.route_arrival, arrival)), style = MaterialTheme.typography.labelSmall, color = onRoute)
         }
     }
 }

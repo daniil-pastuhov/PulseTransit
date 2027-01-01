@@ -79,6 +79,48 @@ class EnturDepartureDetailsTest {
         }
 
     @Test
+    fun `a flight goes by its number - a train without a code by its line's name`() =
+        runTest {
+            val at = isoOslo(nowMillis() + 10 * minute)
+
+            fun call(
+                mode: String,
+                name: String,
+            ) = """{"expectedDepartureTime":"$at","aimedDepartureTime":"$at","cancellation":false,
+                    "destinationDisplay":{"frontText":"Oslo"},
+                    "serviceJourney":{"publicCode":"SK284","line":{"publicCode":null,"name":"$name","transportMode":"$mode"}},"notices":[]}"""
+            val calls = call("air", "Oslo-Bergen") + "," + call("rail", "Bergensbanen")
+
+            val departures = repo(ok("""{"data":{"stopPlace":{"id":"$stopId","name":"Bergen lufthavn","estimatedCalls":[$calls]}}}""")).getDepartures(stopId, limit = 15).data
+
+            assertEquals(listOf("SK284", "Bergensbanen"), departures.map { it.line })
+            assertEquals("Oslo-Bergen", departures.first().lineName)
+        }
+
+    @Test
+    fun `what left a stop asks for departures only and names a flight by its number`() =
+        runTest {
+            val at = isoOslo(nowMillis())
+            var asked = ""
+            val engine =
+                MockEngine { request ->
+                    asked = (request.body as TextContent).text
+                    respond(
+                        """{"data":{"stopPlace":{"id":"$stopId","name":"Oslo lufthavn","estimatedCalls":[
+                           {"expectedDepartureTime":"$at","destinationDisplay":{"frontText":"Bergen"},
+                            "serviceJourney":{"id":"AVI:1","publicCode":"DY620","line":{"publicCode":null,"name":"Oslo-Bergen","transportMode":"air"}}}]}}}""",
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+
+            val calls = repo(engine).getStopCalls(stopId, nowMillis(), rangeSeconds = 600)
+
+            assertEquals(listOf("DY620"), calls.map { it.departure.line })
+            assertTrue("arrivalDeparture: departures" in asked, "a trip that ends at the stop has not left it")
+        }
+
+    @Test
     fun `a blank platform code is no platform`() =
         runTest {
             val at = isoOslo(nowMillis() + 10 * minute)

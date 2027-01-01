@@ -89,6 +89,16 @@ class JourneyProgressTest {
     }
 
     @Test
+    fun `a walk still to come says when it starts`() {
+        val followedEarly = progressAt(-60)
+
+        assertEquals(JourneyPhase.WALKING, followedEarly.phase)
+        assertEquals(at(0), followedEarly.walkStartsAtMillis)
+        assertNull(progressAt(0).walkStartsAtMillis, "under way")
+        assertNull(progressAt(5).walkStartsAtMillis, "waiting for the ride")
+    }
+
+    @Test
     fun `minutes to the next moment round up`() {
         val progress = JourneyPosition.progress(journey(legStops = liveStops()), at(1) + 1_000, locationLost = false)
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -143,7 +144,10 @@ fun MainScreen(
     // The followed journey's details, opened from its bar or a tap on a notification.
     var showFollowedJourney by rememberSaveable { mutableStateOf(false) }
 
-    JourneyAlertsEffects(journeyViewModel, onOpenJourney = { showFollowedJourney = true })
+    // Outside the board's theme below, so its dialog needs one of its own.
+    PulseTransitTheme(themeMode = uiState.activeTheme) {
+        JourneyAlertsEffects(journeyViewModel, onOpenJourney = { showFollowedJourney = true })
+    }
     // A journey that ends while its details are open closes them, so the next one does not open them.
     LaunchedEffect(journeyState.activeJourney == null) {
         if (journeyState.activeJourney == null) showFollowedJourney = false
@@ -185,8 +189,16 @@ fun MainScreen(
                         .pixelShift(uiState.burnInLevel),
             ) {
                 val wide = maxWidth.value >= WIDE_HEADER_MIN_WIDTH_DP
+                val short = BoardLayout.isShort(maxHeight.value)
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-                    val gap = if (wide) FjordDimens.space4 else FjordDimens.space3
+                    val gap =
+                        if (short) {
+                            FjordDimens.space2
+                        } else if (wide) {
+                            FjordDimens.space4
+                        } else {
+                            FjordDimens.space3
+                        }
                     PullToRefreshBox(
                         isRefreshing = uiState.isManualRefreshing,
                         onRefresh = viewModel::refreshNow,
@@ -212,13 +224,21 @@ fun MainScreen(
                                     .windowInsetsPadding(insets)
                                     .padding(
                                         horizontal = if (wide) FjordDimens.space6 else FjordDimens.space3,
-                                        vertical = if (wide) FjordDimens.space4 else FjordDimens.space3,
+                                        vertical =
+                                            if (short) {
+                                                FjordDimens.space2
+                                            } else if (wide) {
+                                                FjordDimens.space4
+                                            } else {
+                                                FjordDimens.space3
+                                            },
                                     ),
                             verticalArrangement = Arrangement.spacedBy(gap),
                         ) {
                             BoardHeader(
                                 uiState = uiState,
                                 wide = wide,
+                                short = short,
                                 onCycleDateStyle = viewModel::cycleDateStyle,
                                 onSearchRoute = openRouteSearch,
                                 onOpenSettings = onNavigateToSettings,
@@ -248,6 +268,8 @@ fun MainScreen(
                                     )
                                 }
                             }
+
+                            MissingRoutesLine(uiState)
 
                             if (uiState.mode == AppMode.ON_SPOT) {
                                 OnSpotContent(
@@ -499,7 +521,7 @@ fun ReorderableFavoriteList(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(BoardLayout.PAGE_INDICATOR_HEIGHT_DP.dp),
+                        .heightIn(min = BoardLayout.PAGE_INDICATOR_HEIGHT_DP.dp),
             )
         }
     }

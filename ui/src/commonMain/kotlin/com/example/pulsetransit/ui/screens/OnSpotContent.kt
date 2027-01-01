@@ -81,7 +81,6 @@ import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripTime
 import com.example.pulsetransit.data.autoTripOptionCount
 import com.example.pulsetransit.data.currentTrip
-import com.example.pulsetransit.data.tripArrival
 import com.example.pulsetransit.data.visibleTripOptionCount
 import com.example.pulsetransit.platform.LocationAccuracy
 import com.example.pulsetransit.theme.FjordDimens
@@ -101,13 +100,17 @@ import com.example.pulsetransit.ui.components.StopDistance
 import com.example.pulsetransit.ui.components.TemporaryRouteActions
 import com.example.pulsetransit.ui.components.TripDetailsSheet
 import com.example.pulsetransit.ui.components.TripLegs
+import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
+import com.example.pulsetransit.ui.components.loadFailureIcon
 import com.example.pulsetransit.ui.components.stopDistanceDescription
 import com.example.pulsetransit.ui.components.tripDurationText
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.platform.AppPermission
 import com.example.pulsetransit.ui.platform.rememberLocationAccess
 import com.example.pulsetransit.ui.platform.rememberPermissionRequest
 import com.example.pulsetransit.ui.resources.*
+import com.example.pulsetransit.ui.screens.routecards.arrivalClock
 import com.example.pulsetransit.ui.sensors.StopDirection
 import com.example.pulsetransit.ui.viewmodel.NearbyStop
 import com.example.pulsetransit.ui.viewmodel.OnSpotLocation
@@ -133,6 +136,9 @@ private val SPLIT_MIN_SECTION_SIZE = 120.dp
 
 // Route rows need more width than height.
 private val SPLIT_MIN_SECTION_WIDTH = 240.dp
+
+/** From this text size the half-width stop panel's "On board?" is its icon alone. */
+private const val LARGE_TEXT_SCALE = 1.5f
 private val SPLIT_HANDLE_SIZE = 20.dp
 
 private const val METRES_PER_KILOMETRE = 1000
@@ -280,7 +286,7 @@ private fun LocatedContent(
                 modifier = sectionModifier,
             )
         },
-        stop = { sectionModifier -> NearbyStopSection(uiState, viewModel, sectionModifier) },
+        stop = { sectionModifier -> NearbyStopSection(uiState, viewModel, isBesideRoutes = isLandscape, modifier = sectionModifier) },
         modifier = modifier,
     )
 }
@@ -303,7 +309,9 @@ private fun OnSpotSplitBoard(
         // Sizes along the split's axis, in dp, as OnSpotSplit takes them.
         val total = ((if (isLandscape) maxWidth else maxHeight) - SPLIT_HANDLE_SIZE).value
         val bar = SPLIT_BAR_SIZE.value
-        val min = OnSpotSplit.minSectionSize(total, (if (isLandscape) SPLIT_MIN_SECTION_WIDTH else SPLIT_MIN_SECTION_SIZE).value)
+        val fontScale = LocalDensity.current.fontScale
+        val wantedMin = if (isLandscape) OnSpotSplit.minSectionWidth(SPLIT_MIN_SECTION_WIDTH.value, fontScale) else SPLIT_MIN_SECTION_SIZE.value
+        val min = OnSpotSplit.minSectionSize(total, wantedMin)
         // How tall the routes' cards are, measured; null while they show something else.
         var routesContentHeight by remember { mutableStateOf<Float?>(null) }
 
@@ -352,8 +360,8 @@ private fun OnSpotSplitBoard(
         val onExpand = { onSplitChange(OnSpotSplit.DEFAULT) }
 
         // A section dragged below its minimum shows the bar it will fold to.
-        val routesFolded = routesSize.value < min
-        val stopFolded = total - routesSize.value < min
+        val routesFolded = OnSpotSplit.isFolded(routesSize.value, min)
+        val stopFolded = OnSpotSplit.isFolded(total - routesSize.value, min)
         // How many alternatives show follows the routes' share, not the fitted size, or showing
         // fewer would leave room for fewer still. Landscape counts the full height.
         val countHeight =
@@ -644,6 +652,7 @@ private fun RoutesSection(
     if (prompt.isShown) {
         RoutePrompt(
             prompt = prompt,
+            arrivedAt = uiState.arrivedDestination?.name,
             suggestions = uiState.onSpotRouteSuggestions,
             recentIds = remember(uiState.recentDestinations) { uiState.recentDestinations.map { it.id }.toSet() },
             availableHeight = countHeight,
@@ -717,7 +726,8 @@ private fun RoutesSection(
 }
 
 /**
- * What the routes section shows when it has no route card ([prompt] says why): a row like a search
+ * What the routes section shows when it has no route card ([prompt] says why, or
+ * [arrivedAt], the destination the user is already at): a row like a search
  * field that opens the route search ([onSearch]), "Add destination" when none is saved, and below
  * them as many [suggestions] as fit [availableHeight] (null: the section's own height), each routed
  * to with one tap ([onPick]). Its height goes to [onContentHeight], so the stop gets the rest.
@@ -730,6 +740,7 @@ private fun RoutesSection(
 @Composable
 private fun RoutePrompt(
     prompt: OnSpotRoutePrompt,
+    arrivedAt: String?,
     suggestions: List<StopPlace>,
     recentIds: Set<String>,
     availableHeight: Dp?,
@@ -754,7 +765,7 @@ private fun RoutePrompt(
                     listOf(
                         {
                             Text(
-                                stringResource(title),
+                                arrivedAt?.let { stringResource(Res.string.widget_at_destination, it) } ?: stringResource(title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -899,6 +910,7 @@ internal fun GalleryOnSpotContent(
             routes = { countHeight, onContentHeight, sectionModifier ->
                 RoutePrompt(
                     prompt = uiState.onSpotRoutePrompt,
+                    arrivedAt = uiState.arrivedDestination?.name,
                     suggestions = uiState.onSpotRouteSuggestions,
                     recentIds = uiState.recentDestinations.map { it.id }.toSet(),
                     availableHeight = countHeight,
@@ -1066,7 +1078,7 @@ private fun TripOptionRow(
     ) {
         Column {
             Text(
-                text = trip.expectedStartTime.takeIf { it.length >= 16 }?.substring(11, 16) ?: "--:--",
+                text = clockText(trip.expectedStartTime, nowMillis),
                 style = if (isFirst) PulseTheme.type.countdown else MaterialTheme.typography.titleMedium,
                 color = if (isFirst) PulseTheme.colors.routeAccent else onRoute,
             )
@@ -1077,9 +1089,8 @@ private fun TripOptionRow(
         TripLegs(trip = trip, color = onRoute, maxLines = 2, modifier = Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text(tripDurationText(trip.durationMinutes), style = MaterialTheme.typography.labelLarge, color = onRoute)
-            tripArrival(trip)?.let { arrival ->
-                val time = if (arrival.dayOffset > 0) "${arrival.time} +${arrival.dayOffset}" else arrival.time
-                Text(stringResource(Res.string.route_arrival, time), style = MaterialTheme.typography.labelSmall, color = onRoute)
+            trip.arrivalClock(nowMillis)?.let {
+                Text(withRaisedDays(stringResource(Res.string.route_arrival, it)), style = MaterialTheme.typography.labelSmall, color = onRoute)
             }
         }
     }
@@ -1106,6 +1117,7 @@ private fun ApproximateTag(modifier: Modifier = Modifier) {
 private fun NearbyStopSection(
     uiState: StopBoardViewModel.UiState,
     viewModel: StopBoardViewModel,
+    isBesideRoutes: Boolean,
     modifier: Modifier,
 ) {
     val ride = uiState.ride
@@ -1130,7 +1142,14 @@ private fun NearbyStopSection(
                     .padding(FjordDimens.space4),
             contentAlignment = Alignment.Center,
         ) {
-            if (uiState.isSearchingNearby || uiState.nearbyStops.isNotEmpty()) {
+            if (uiState.isNearbyFailed) {
+                // Not "No stops": nobody could say. Searched again with every refresh.
+                ScreenMessage(
+                    title = stringResource(if (uiState.isOnline) Res.string.nearby_failed_title else Res.string.stale_no_internet_title),
+                    body = stringResource(if (uiState.isOnline) Res.string.panel_failed_body else Res.string.nearby_offline_body),
+                    icon = loadFailureIcon(uiState.isOnline),
+                )
+            } else if (uiState.isSearchingNearby || uiState.nearbyStops.isNotEmpty()) {
                 LoadingPlaceholderList()
             } else {
                 // Empty, not an error: routes still work, as the planner includes the walk.
@@ -1149,6 +1168,8 @@ private fun NearbyStopSection(
         onStopOrDispose { viewModel.stopCompass() }
     }
     val directions by viewModel.stopDirections.collectAsState()
+    // Beside the routes, large text leaves the stop's name no room next to a worded button.
+    val isLargeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     StopBoardPanel(
         stopPlace = stop,
         departureGroups = uiState.departures.find { it.stopId == stop.id }?.groups,
@@ -1179,7 +1200,7 @@ private fun NearbyStopSection(
                 onSelect = viewModel::selectStop,
                 onFollowNearest = viewModel::followNearest,
             )
-            if (uiState.samplePlace == null) OnBoardButton(onClick = viewModel::openLinePicker)
+            if (uiState.samplePlace == null) OnBoardButton(iconOnly = isBesideRoutes && isLargeText, onClick = viewModel::openLinePicker)
         },
     )
 }

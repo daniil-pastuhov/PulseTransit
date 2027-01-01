@@ -223,6 +223,14 @@ class BoardWidgetsTest {
     }
 
     @Test
+    fun `a flight hidden by its line's name stays hidden now that it shows its number`() {
+        val flight = departure("SK284", "Oslo", 30).copy(transportMode = "air", lineName = "Oslo-Bergen")
+        val train = departure("F4", "Bergen", 30).copy(transportMode = "rail", lineName = "Oslo-Bergen")
+        val rows = widgetDepartureRows(listOf(flight, train), now, setOf("Oslo-Bergen"), showCancelled = false, maxRows = 5, timesPerRow = 1)
+        assertEquals(listOf("F4"), rows.map { it.line })
+    }
+
+    @Test
     fun `a trip whose start cannot be read has no route`() {
         assertNull(widgetRoute(TripInfo("Majorstuen", "soon", null, "2", 20, "Home")))
     }

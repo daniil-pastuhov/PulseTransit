@@ -252,13 +252,13 @@ private struct CardHead: View {
 
     private var metrics: RouteCardMetrics { spec.metrics }
     private var title: String { L("route_to", trip.destinationName) }
-    private var leave: String { isoClockTime(trip.expectedStartTime) }
+    private var leave: String { clockText(trip.expectedStartTime, nowMillis: nowMillis) }
     private var leavesIn: String? { routeLeavesIn(trip.expectedStartTime, nowMillis: nowMillis) }
     private var duration: String { tripDuration(trip.durationMinutes) }
-    private var arrivalText: String? { trip.arrivalClock.map { L("route_arrival", $0) } }
+    private var arrivalText: String? { trip.arrivalClock(nowMillis: nowMillis).map { L("route_arrival", $0) } }
 
     private var spoken: String {
-        [title, "\(L("route_leave")) \(leave)", leavesIn, duration, arrivalText].compactMap { $0 }.joined(separator: ", ")
+        [title, "\(L("route_leave")) \(leave)", leavesIn, spokenLegs(trip), duration, arrivalText].compactMap { $0 }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -354,7 +354,7 @@ private struct CardHead: View {
         let gap = metrics.gap
         let leaveLabel = L("route_leave")
         let arriveLabel = L("route_arrive")
-        let arrival = trip.arrivalClock ?? "--:--"
+        let arrival = trip.arrivalClock(nowMillis: nowMillis) ?? "--:--"
         let leaveWidth = metrics.padH + [
             labelled ? measurer.width(leaveLabel, metrics.caption) : 0,
             measurer.width(leave, metrics.clock),
@@ -470,6 +470,11 @@ private struct CardMessage: View {
             symbol = arriveBy != nil ? "clock" : "magnifyingglass"
             title = arriveBy.map { L("no_route_to_arriving", destination.name, tripClockText($0.atMillis)) } ?? L("no_route_to", destination.name)
             detail = nil
+        } else if state.lacksRouteOrigin {
+            // Nothing to route from: nothing is on its way.
+            symbol = "bus"
+            title = L("route_to", destination.name)
+            detail = L("board_empty_title")
         } else {
             symbol = nil
             title = L("loading_fastest_route", destination.name)
@@ -542,10 +547,10 @@ struct AlternativeRow: View {
         rowMetrics.padH = metrics.padH
         rowMetrics.padV = metrics.padV
         rowMetrics.gap = metrics.gap
-        let clock = isoClockTime(trip.expectedStartTime)
+        let clock = clockText(trip.expectedStartTime, nowMillis: nowMillis)
         let leavesIn = routeLeavesIn(trip.expectedStartTime, nowMillis: nowMillis)
         let duration = tripDuration(trip.durationMinutes)
-        let arrival = trip.arrivalClock.map { L("route_arrival", $0) }
+        let arrival = trip.arrivalClock(nowMillis: nowMillis).map { L("route_arrival", $0) }
         let leftWidth = max(measurer.width(clock, metrics.secondClock), leavesIn.map { measurer.width($0, metrics.caption) } ?? 0)
         let rightWidth = max(measurer.width(duration, metrics.label), arrival.map { measurer.width($0, metrics.caption) } ?? 0)
         let middle = max(0, width - 2 * metrics.padH - leftWidth - rightWidth - 2 * FjordTokens.space3)
@@ -579,7 +584,7 @@ struct AlternativeRow: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([clock, leavesIn, duration, arrival].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([clock, leavesIn, spokenLegs(trip), duration, arrival].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("routeAlternative")
     }

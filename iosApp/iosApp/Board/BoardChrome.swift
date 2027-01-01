@@ -31,6 +31,28 @@ struct BoardNoticeSlot: View {
     }
 }
 
+/// Why a chosen destination has no route card: no route goes there now, or this is the place
+/// itself. One quiet line, for a card would take the room of one that says something.
+struct MissingRoutesLine: View {
+    let state: StopBoardViewModel.UiState
+
+    var body: some View {
+        let noRoute = state.destinationsWithoutRoute
+        let already = state.destinationsAlreadyAt
+        let parts = [
+            noRoute.isEmpty ? nil : L("routes_missing", noRoute.map(\.name).joined(separator: ", ")),
+            already.isEmpty ? nil : L("routes_already_there", already.map(\.name).joined(separator: ", ")),
+        ].compactMap { $0 }
+        if !parts.isEmpty {
+            Text(parts.joined(separator: " · "))
+                .font(.pulse(.footnote))
+                .foregroundColor(Palette.textSecondary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// "Updated 19:37 · Data from Entur · Weather from MET Norway", or "Updating…" during a refresh asked for.
 struct BoardFooter: View {
     let state: StopBoardViewModel.UiState
@@ -70,6 +92,7 @@ struct EmptyBoard: View {
             Button(L("board_empty_action"), action: onAddStops)
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.primary)
+                .foregroundColor(Palette.onPrimary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, FjordTokens.space6)

@@ -36,6 +36,7 @@ import com.example.pulsetransit.ui.sensors.SystemSensorManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,9 +109,13 @@ class SettingsViewModel(
         val watchStoreAvailable: Boolean = false,
         val query: String = "",
         val searchResults: List<StopPlace> = emptyList(),
+        /** The search failed, so empty [searchResults] do not mean that nothing matches. */
+        val isSearchFailed: Boolean = false,
         val isSearching: Boolean = false,
         /** Stops within 1 km of the saved location, nearest first. */
         val nearbyStops: List<NearbyStop> = emptyList(),
+        /** The last search for [nearbyStops] failed, so an empty list says nothing. */
+        val isNearbyFailed: Boolean = false,
         val isSearchingNearby: Boolean = false,
         val latitude: Double? = null,
         val longitude: Double? = null,
@@ -153,6 +158,8 @@ class SettingsViewModel(
         val routeAlternativesShownIds: Set<String> = emptySet(),
         val destinationQuery: String = "",
         val destinationResults: List<StopPlace> = emptyList(),
+        /** As [isSearchFailed], for [destinationResults]. */
+        val isDestinationSearchFailed: Boolean = false,
         val isSearchingDestination: Boolean = false,
         /** The last change that can still be taken back, shown with Undo; null when there is none. */
         val pendingUndo: SettingsUndo? = null,
@@ -173,6 +180,15 @@ class SettingsViewModel(
             val stop: StopPlace,
             override val serial: Long,
         ) : SettingsUndo
+
+        /** [place] was removed from position [index] of the destinations, with what was set for it. */
+        data class DestinationRemoved(
+            val place: StopPlace,
+            val index: Int,
+            val schedule: DestinationSchedule?,
+            val alternativesShown: Boolean,
+            override val serial: Long,
+        ) : SettingsUndo
     }
 
     private companion object {
@@ -180,6 +196,7 @@ class SettingsViewModel(
     }
 
     private var destinationSearchJob: Job? = null
+    private var stopSearchJob: Job? = null
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
@@ -472,15 +489,20 @@ class SettingsViewModel(
     }
 
     private fun searchStops(query: String) {
+        // As for destinations: only the search for what is typed now may show its results.
+        stopSearchJob?.cancel()
         if (query.isBlank()) {
-            _uiState.update { it.copy(searchResults = emptyList(), isSearching = false) }
+            _uiState.update { it.copy(searchResults = emptyList(), isSearchFailed = false, isSearching = false) }
             return
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSearching = true) }
-            val results = enturRepository.searchStopPlaces(query)
-            _uiState.update { it.copy(searchResults = results, isSearching = false) }
-        }
+        stopSearchJob =
+            viewModelScope.launch {
+                _uiState.update { it.copy(isSearching = true) }
+                val results = enturRepository.searchStopPlaces(query)
+                // The repository swallows cancellation, so a superseded search still returns here, empty.
+                ensureActive()
+                _uiState.update { it.copy(searchResults = results.orEmpty(), isSearchFailed = results == null, isSearching = false) }
+            }
     }
 
     // The location provider and the Entur lookup can fail in a dozen unrelated ways; whatever
@@ -585,7 +607,7 @@ class SettingsViewModel(
             val stops =
                 enturRepository
                     .getNearbyStopPlaces(lat, lon, radiusKm = 1.0)
-                    .map { stop ->
+                    ?.map { stop ->
                         val distance =
                             if (stop.latitude != null && stop.longitude != null) {
                                 distanceMeters(lat, lon, stop.latitude, stop.longitude).roundToInt()
@@ -593,9 +615,15 @@ class SettingsViewModel(
                                 null
                             }
                         NearbyStop(stop, distance)
-                    }.sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
-            _uiState.update { it.copy(nearbyStops = stops, isSearchingNearby = false) }
+                    }?.sortedBy { it.distanceMeters ?: Int.MAX_VALUE }
+            _uiState.update { it.copy(nearbyStops = stops.orEmpty(), isNearbyFailed = stops == null, isSearchingNearby = false) }
         }
+    }
+
+    /** Searches again for the stops around the saved location, after a failure. */
+    fun retryNearbyStops() {
+        val state = _uiState.value
+        fetchNearbyStops(state.latitude ?: return, state.longitude ?: return)
     }
 
     fun addFavorite(stopPlace: StopPlace) {
@@ -644,6 +672,7 @@ class SettingsViewModel(
                     )
                 }
             }
+            is SettingsUndo.DestinationRemoved -> restoreDestination(pending)
             null -> return
         }
         _uiState.update { it.copy(pendingUndo = null) }
@@ -672,6 +701,22 @@ class SettingsViewModel(
             )
         }
         if (removed.stop.id !in _uiState.value.favoriteStopsWithQuays) fetchQuaysForStop(removed.stop.id)
+    }
+
+    private fun restoreDestination(removed: SettingsUndo.DestinationRemoved) {
+        val id = removed.place.id
+        settingsRepository.addDestinationStation(removed.place)
+        val ids =
+            settingsRepository
+                .getDestinationStations()
+                .map { it.id }
+                .filter { it != id }
+                .toMutableList()
+        ids.add(removed.index.coerceAtMost(ids.size), id)
+        settingsRepository.reorderDestinationStations(ids)
+        settingsRepository.setDestinationSchedule(id, removed.schedule)
+        settingsRepository.setRouteAlternativesShown(id, removed.alternativesShown)
+        showDestinations()
     }
 
     private var undoSerial = 0L
@@ -718,6 +763,8 @@ class SettingsViewModel(
         settingsRepository.addDestinationStation(stopPlace)
         _uiState.update {
             it.copy(
+                // The new one may have taken the last place, or be the removed one added back.
+                pendingUndo = it.pendingUndo.takeIf { undo -> undo !is SettingsUndo.DestinationRemoved },
                 destinationStations = settingsRepository.getDestinationStations(),
                 destinationQuery = "",
                 destinationResults = emptyList(),
@@ -741,8 +788,25 @@ class SettingsViewModel(
         _uiState.update { it.copy(destinationStations = settingsRepository.getDestinationStations()) }
     }
 
+    /** Removes the destination at once, with its schedule; [undo] puts both back. */
     fun removeDestinationStation(stopId: String) {
+        val destinations = settingsRepository.getDestinationStations()
+        val index = destinations.indexOfFirst { it.id == stopId }
+        if (index < 0) return
+        val removed =
+            SettingsUndo.DestinationRemoved(
+                place = destinations[index],
+                index = index,
+                schedule = settingsRepository.getDestinationSchedules()[stopId],
+                alternativesShown = stopId in settingsRepository.getRouteAlternativesShownIds(),
+                serial = nextUndoSerial(),
+            )
         settingsRepository.removeDestinationStation(stopId)
+        showDestinations()
+        _uiState.update { it.copy(pendingUndo = removed) }
+    }
+
+    private fun showDestinations() {
         _uiState.update {
             it.copy(
                 destinationStations = settingsRepository.getDestinationStations(),
@@ -779,7 +843,7 @@ class SettingsViewModel(
         // (and overwrite) the results for what the user has typed since.
         destinationSearchJob?.cancel()
         if (newQuery.isBlank()) {
-            _uiState.update { it.copy(destinationResults = emptyList(), isSearchingDestination = false) }
+            _uiState.update { it.copy(destinationResults = emptyList(), isDestinationSearchFailed = false, isSearchingDestination = false) }
             return
         }
         destinationSearchJob =
@@ -788,7 +852,8 @@ class SettingsViewModel(
                 delay(SEARCH_DEBOUNCE_MS)
                 val state = _uiState.value
                 val results = enturRepository.searchPlaces(newQuery, state.latitude, state.longitude)
-                _uiState.update { it.copy(destinationResults = results, isSearchingDestination = false) }
+                ensureActive() // see searchStops
+                _uiState.update { it.copy(destinationResults = results.orEmpty(), isDestinationSearchFailed = results == null, isSearchingDestination = false) }
             }
     }
 

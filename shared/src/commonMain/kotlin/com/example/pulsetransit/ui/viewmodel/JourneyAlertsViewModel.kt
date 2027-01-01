@@ -265,9 +265,16 @@ class JourneyAlertsViewModel(
         _uiState.update { it.copy(watchAppOffered = false) }
     }
 
+    /**
+     * "Stop following" takes the place of "Notify me" as the journey starts, so the second tap of a
+     * double tap lands on it: ignored for a moment, or following would end unnoticed.
+     */
     fun onStopClick() {
+        val now = clock.now().toEpochMilliseconds()
+        val startedAt = store.active.value?.startedAtMillis
+        if (startedAt != null && now - startedAt in 0 until DOUBLE_TAP_MILLIS) return
         _uiState.update { it.copy(followingWithoutLocation = false) }
-        store.finish(clock.now().toEpochMilliseconds())
+        store.finish(now)
         launcher.stop()
     }
 
@@ -302,6 +309,8 @@ class JourneyAlertsViewModel(
     }
 
     companion object {
+        private const val DOUBLE_TAP_MILLIS = 1000L
+
         /** A journey is the trips it rides, so the same route found again is the same journey. */
         fun journeyId(trip: TripInfo): String = tripKey(trip)
     }

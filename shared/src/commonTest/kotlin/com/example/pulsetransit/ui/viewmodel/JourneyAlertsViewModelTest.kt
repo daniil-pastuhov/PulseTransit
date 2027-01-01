@@ -132,6 +132,20 @@ class JourneyAlertsViewModelTest {
         }
 
     @Test
+    fun `the second tap of a double tap does not stop the journey it just started`() =
+        vmTest(FakePermissions(GRANTED, GRANTED)) { vm ->
+            store.setPreferredMode(JourneyTrackingMode.TIME_ONLY)
+            vm.onNotifyClick(trip)
+            nowMillis += 300
+            vm.onStopClick()
+            assertEquals(JourneyTrackingMode.TIME_ONLY, followedMode)
+            assertEquals(0, launcher.stops)
+            nowMillis += 700
+            vm.onStopClick()
+            assertNull(store.active.value, "a tap a second later is meant")
+        }
+
+    @Test
     fun `with notifications denied there is no button`() =
         vmTest(FakePermissions(DENIED, GRANTED)) { vm ->
             assertFalse(vm.uiState.value.available)
@@ -203,6 +217,7 @@ class JourneyAlertsViewModelTest {
             vm.onNotifyClick(trip)
             assertTrue(vm.uiState.value.followingWithoutLocation)
 
+            nowMillis += 1_000
             vm.onStopClick()
             runCurrent()
 
@@ -376,11 +391,12 @@ class JourneyAlertsViewModelTest {
                     ?.trip,
             )
 
+            nowMillis += 1_000
             vm.onStopClick()
             runCurrent()
             assertFalse(vm.uiState.value.isFollowing(trip))
             assertEquals(1, launcher.stops)
-            assertEquals(JourneyFixtures.T0, store.history().single().endedAtMillis)
+            assertEquals(JourneyFixtures.T0 + 1_000, store.history().single().endedAtMillis)
         }
 
     @Test

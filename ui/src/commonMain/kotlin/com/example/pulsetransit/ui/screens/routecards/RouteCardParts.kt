@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,14 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
-import com.example.pulsetransit.data.tripArrival
+import com.example.pulsetransit.data.departureClock
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.theme.PulseTheme
 import com.example.pulsetransit.theme.type
 import com.example.pulsetransit.ui.components.LinePill
+import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.components.lineColor
+import com.example.pulsetransit.ui.components.withRaisedDays
 import com.example.pulsetransit.ui.layout.CaptionChoice
 import com.example.pulsetransit.ui.layout.RouteCardFitting
 import com.example.pulsetransit.ui.layout.RouteCardSize
@@ -53,7 +56,6 @@ import com.example.pulsetransit.ui.resources.fastest_route_info
 import com.example.pulsetransit.ui.resources.leg_walk
 import com.example.pulsetransit.ui.resources.platform_label
 import com.example.pulsetransit.ui.resources.route_arrival
-import com.example.pulsetransit.ui.screens.isoClock
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -175,8 +177,8 @@ internal fun routeCardMetrics(size: RouteCardSize): RouteCardMetrics {
 /** The legs a route shows: rides, and walks that take any time (a zero-minute walk is a quay change). */
 internal val TripInfo.shownLegs: List<TripLeg> get() = legs.filter { it.lineName != null || it.durationMinutes > 0 }
 
-/** "19:00", or "19:00+1" on a later day; null when Entur gave no arrival. */
-internal fun TripInfo.arrivalClock(): String? = tripArrival(this)?.let { if (it.dayOffset > 0) "${it.time}+${it.dayOffset}" else it.time }
+/** "19:00", or "19:00+1" on a day after today, as the departure beside it; null when Entur gave no arrival. */
+internal fun TripInfo.arrivalClock(nowMillis: Long): String? = expectedEndTime?.takeIf { departureClock(it, nowMillis) != null }?.let { clockText(it, nowMillis).text }
 
 /** A small line pill scaled by [scale] as a whole (its box and its text), so it keeps its proportions. */
 @Composable
@@ -246,20 +248,54 @@ private fun ChainFlow(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         legs.forEachIndexed { index, leg ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FjordDimens.space1)) {
-                if (index > 0) Icon(PulseIcons.ArrowForward, contentDescription = null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(metrics.icon * 0.85f))
-                val line = leg.lineName
+            val line = leg.lineName
+            val from = leg.fromName.takeIf { showsFirstFrom && index == firstRide }
+            ChainLeg(
+                // A stop's name gives way itself, with an ellipsis; a line number must never be cut.
+                arrowGivesWay = line != null && from == null,
+                arrow = {
+                    if (index > 0) Icon(PulseIcons.ArrowForward, contentDescription = null, tint = color.copy(alpha = 0.7f), modifier = Modifier.size(metrics.icon * 0.85f))
+                },
+            ) {
                 if (line == null) {
                     WalkIcon(color, metrics.icon)
                     if (!bare) Text(stringResource(Res.string.leg_walk, leg.durationMinutes), style = metrics.body, color = color, maxLines = 1)
                 } else {
                     ScaledPill(line, leg.mode, metrics.pillScale)
-                    val from = leg.fromName
-                    if (showsFirstFrom && index == firstRide && from != null) {
-                        Text(from, style = metrics.body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    if (from != null) Text(from, style = metrics.body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
+
+/** A leg after its [arrow], which is left out when [arrowGivesWay] and the leg needs its room. */
+@Composable
+private fun ChainLeg(
+    arrowGivesWay: Boolean,
+    arrow: @Composable () -> Unit,
+    leg: @Composable RowScope.() -> Unit,
+) {
+    Layout(
+        contents =
+            listOf(
+                arrow,
+                { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FjordDimens.space1), content = leg) },
+            ),
+    ) { (arrows, legs), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val body = legs.single()
+        val arrowPlaceable =
+            arrows
+                .firstOrNull()
+                ?.measure(loose)
+                ?.takeUnless { arrowGivesWay && it.width + FjordDimens.space1.roundToPx() + body.maxIntrinsicWidth(constraints.maxHeight) > constraints.maxWidth }
+        val start = arrowPlaceable?.let { it.width + FjordDimens.space1.roundToPx() } ?: 0
+        val bodyPlaceable = body.measure(loose.copy(maxWidth = if (loose.hasBoundedWidth) (loose.maxWidth - start).coerceAtLeast(0) else loose.maxWidth))
+        val height = maxOf(arrowPlaceable?.height ?: 0, bodyPlaceable.height)
+        layout(start + bodyPlaceable.width, height) {
+            arrowPlaceable?.placeRelative(0, (height - arrowPlaceable.height) / 2)
+            bodyPlaceable.placeRelative(start, (height - bodyPlaceable.height) / 2)
         }
     }
 }
@@ -438,7 +474,7 @@ internal fun NextEntry(
 ) {
     val rides = trip.shownLegs.filter { it.lineName != null }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FjordDimens.space2)) {
-        Text(isoClock(trip.expectedStartTime), style = metrics.secondClock, color = color, maxLines = 1)
+        Text(clockText(trip.expectedStartTime, nowMillis), style = metrics.secondClock, color = color, maxLines = 1)
         if (detail >= NextDetail.FULL) {
             leavesInText(trip.expectedStartTime, nowMillis)?.let {
                 Text(it, style = metrics.caption, color = color, maxLines = 1)
@@ -452,8 +488,8 @@ internal fun NextEntry(
             }
         }
         if (detail >= NextDetail.FULL) {
-            trip.arrivalClock()?.let {
-                Text(stringResource(Res.string.route_arrival, it), style = metrics.caption, color = color, maxLines = 1)
+            trip.arrivalClock(nowMillis)?.let {
+                Text(withRaisedDays(stringResource(Res.string.route_arrival, it)), style = metrics.caption, color = color, maxLines = 1)
             }
         }
     }

@@ -116,6 +116,7 @@ private struct SplitSections: View {
     let onOpenSettings: () -> Void
     let onSearchRoute: () -> Void
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The routes' size when the drag began, and now; nil while not dragged.
     @State private var dragStartSize: Float?
     @State private var dragSize: Float?
@@ -132,7 +133,9 @@ private struct SplitSections: View {
             let total = Float(isLandscape ? geometry.size.width : geometry.size.height) - Float(splitHandleSize)
             let minSize = OnSpotSplit.shared.minSectionSize(
                 totalSize: total,
-                minSize: isLandscape ? splitMinSectionWidth : splitMinSectionSize
+                minSize: isLandscape
+                    ? OnSpotSplit.shared.minSectionWidth(minWidth: splitMinSectionWidth, fontScale: Float(CardMeasurer(typeSize).fontScale))
+                    : splitMinSectionSize
             )
             let split = pendingSplit ?? state.onSpotSplit
             // The routes' share, which decides how many alternatives they show...
@@ -153,8 +156,8 @@ private struct SplitSections: View {
                 contentSize: contentHeight.map { Float($0) } ?? .infinity
             )
             // A section dragged below its minimum shows the bar it will fold to.
-            let routesFolded = routesSize < minSize
-            let stopFolded = total - routesSize < minSize
+            let routesFolded = OnSpotSplit.shared.isFolded(size: routesSize, minSize: minSize)
+            let stopFolded = OnSpotSplit.shared.isFolded(size: total - routesSize, minSize: minSize)
             let drag = splitDrag(routesSize: routesSize, total: total, minSize: minSize, isLandscape: isLandscape)
             // A folded bar opens when dragged, but the section turns back into its content on the
             // way, so the drag sits on the section and stays active until it ends.
@@ -208,7 +211,13 @@ private struct SplitSections: View {
                         )
                         .transition(.opacity)
                     } else {
-                        NearbyStopSection(state: state, viewModel: viewModel, directions: directions)
+                        NearbyStopSection(
+                            state: state,
+                            viewModel: viewModel,
+                            directions: directions,
+                            // Beside the routes, large text leaves the stop's name no room next to a worded button.
+                            onBoardIconOnly: isLandscape && typeSize.isAccessibilitySize
+                        )
                             .transition(.opacity)
                     }
                 }
@@ -409,7 +418,7 @@ private struct LocationStatus: View {
                 .foregroundColor(Palette.textSecondary)
                 .frame(maxWidth: 360)
             if prominent {
-                Button(actionTitle, action: action).buttonStyle(.borderedProminent)
+                Button(actionTitle, action: action).buttonStyle(.borderedProminent).tint(Palette.primary).foregroundColor(Palette.onPrimary)
             } else {
                 Button(actionTitle, action: action).buttonStyle(.bordered)
             }
@@ -456,7 +465,7 @@ private struct OutsideNorway: View {
                 ForEach(samplePlaces, id: \.self) { place in
                     let title = L("sample_place_try", place.displayName)
                     if place == samplePlaces[0] {
-                        Button(title) { onTrySamplePlace(place) }.buttonStyle(.borderedProminent)
+                        Button(title) { onTrySamplePlace(place) }.buttonStyle(.borderedProminent).tint(Palette.primary).foregroundColor(Palette.onPrimary)
                     } else {
                         Button(title) { onTrySamplePlace(place) }.buttonStyle(.bordered)
                     }
@@ -521,6 +530,7 @@ private struct RoutesSection: View {
             // No card to show: search, or route to a recent or saved place with one tap.
             RoutePrompt(
                 prompt: state.onSpotRoutePrompt,
+                arrivedAt: state.arrivedDestination?.name,
                 suggestions: state.onSpotRouteSuggestions,
                 recentIds: Set(state.recentDestinations.map(\.id)),
                 availableHeight: availableHeight,
@@ -606,6 +616,8 @@ private struct RoutesSection: View {
 /// and its height reported like the cards', so the stop gets what it leaves over.
 private struct RoutePrompt: View {
     let prompt: OnSpotRoutePrompt
+    /// The destination the user is already at, when that is why there is no route.
+    let arrivedAt: String?
     let suggestions: [StopPlace]
     /// Which suggestions are recent places rather than saved destinations; they come first.
     let recentIds: Set<String>
@@ -660,7 +672,7 @@ private struct RoutePrompt: View {
     }
 
     private var title: some View {
-        Text(L(titleKey))
+        Text(arrivedAt.map { L("widget_at_destination", $0) } ?? L(titleKey))
             .font(.pulse(role: FjordTokens.typeTitle, relativeTo: .title3))
             .foregroundColor(Palette.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
@@ -920,12 +932,14 @@ struct TripOptionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(isoClockTime(trip.expectedStartTime))
-                    .font(isFirst ? .pulse(role: FjordTokens.typeCountdown, relativeTo: .title3) : .pulse(.headline))
-                    .foregroundColor(isFirst ? Palette.routeAccent : Palette.onRoute)
-                // Ticks on its own, so "in 4 min" counts down between refreshes of the trips.
-                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            // Ticks on its own, so "in 4 min" counts down between refreshes of the trips.
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(clockText(trip.expectedStartTime, nowMillis: Int64(timeline.date.timeIntervalSince1970 * 1000)))
+                        .font(isFirst ? .pulse(role: FjordTokens.typeCountdown, relativeTo: .title3) : .pulse(.headline))
+                        .foregroundColor(isFirst ? Palette.routeAccent : Palette.onRoute)
+                        .lineLimit(1)
+                        .fixedSize()
                     Text(leavesInText(trip.expectedStartTime, now: timeline.date))
                         .font(.pulse(.caption))
                 }
@@ -934,9 +948,8 @@ struct TripOptionRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 0) {
                 Text(tripDuration(trip.durationMinutes)).font(.pulse(.subheadline, weight: .semibold))
-                if let arrival = TripArrivalKt.tripArrival(trip: trip) {
-                    let time = arrival.dayOffset > 0 ? "\(arrival.time)⁺\(arrival.dayOffset)" : arrival.time
-                    Text(L("route_arrival", time)).font(.pulse(.caption))
+                if let time = trip.arrivalClock(nowMillis: Int64(Date().timeIntervalSince1970 * 1000)) {
+                    Text(L("route_arrival", time)).font(.pulse(.caption)).multilineTextAlignment(.trailing)
                 }
             }
         }
@@ -957,6 +970,7 @@ private struct NearbyStopSection: View {
     let state: StopBoardViewModel.UiState
     let viewModel: StopBoardViewModel
     let directions: [String: StopDirection]
+    let onBoardIconOnly: Bool
 
     var body: some View {
         if let stop = state.favorites.first {
@@ -998,7 +1012,7 @@ private struct NearbyStopSection: View {
                     // screen, and the app is in front.
                     .runningCompass(viewModel)
                     if state.samplePlace == nil {
-                        OnBoardButton { viewModel.openLinePicker() }
+                        OnBoardButton(iconOnly: onBoardIconOnly) { viewModel.openLinePicker() }
                     }
                     }
                 ),
@@ -1007,7 +1021,19 @@ private struct NearbyStopSection: View {
             )
         } else {
             Group {
-                if state.isSearchingNearby || !state.nearbyStops.isEmpty {
+                if state.isNearbyFailed {
+                    // Not "No stops": nobody could say. Searched again with every refresh.
+                    VStack(spacing: 8) {
+                        Image(systemName: loadFailureSymbol(isOnline: state.isOnline))
+                            .font(.system(size: 28)).foregroundColor(Palette.textSecondary).accessibilityHidden(true)
+                        Text(L(state.isOnline ? "nearby_failed_title" : "stale_no_internet_title"))
+                            .font(.pulse(.headline)).foregroundColor(Palette.textPrimary)
+                        Text(L(state.isOnline ? "panel_failed_body" : "nearby_offline_body"))
+                            .font(.pulse(.subheadline)).foregroundColor(Palette.textSecondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(16)
+                } else if state.isSearchingNearby || !state.nearbyStops.isEmpty {
                     ProgressView()
                 } else {
                     // Empty, not an error: routes still work, as the planner includes the walk.

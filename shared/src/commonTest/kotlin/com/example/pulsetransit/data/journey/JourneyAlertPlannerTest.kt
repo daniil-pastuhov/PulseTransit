@@ -33,6 +33,20 @@ class JourneyAlertPlannerTest {
     }
 
     @Test
+    fun `a ride starts when the train leaves the boarding stop and not when it arrives there`() {
+        // It pulls in at T0+3 and waits until T0+6.
+        val stops = JourneyFixtures.metroStops().subList(1, 5)
+        val waiting = listOf(stops.first().copy(expectedTime = JourneyFixtures.iso(3), expectedDepartureTime = JourneyFixtures.iso(6))) + stops.drop(1)
+        val journey = journey(legStops = mapOf(1 to waiting))
+
+        assertEquals(at(6), JourneyAlertPlanner.legTimes(journey)[1]?.startMillis)
+        assertEquals(at(5), scheduleOf(journey).getValue("depart-1"))
+        assertEquals(at(-1), scheduleOf(journey).getValue("walk-0"), "the walk there is not moved either")
+        val (_, lat, lon) = JourneyFixtures.jernbanetorget
+        assertNull(JourneyPosition.isOffJourney(journey, at(5), lat, lon), "on the platform, the train still there")
+    }
+
+    @Test
     fun `alerts say what to do`() {
         val alerts = JourneyAlertPlanner.schedule(journey(legStops = liveStops())).associateBy { it.alert.id }
 

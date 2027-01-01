@@ -115,7 +115,7 @@ class BoardWidgetSource(
                 hiddenLines = settingsRepository.getFilteredLines(),
                 showCancelled = false,
                 maxRows = GlanceWidgetState.MAX_UPCOMING,
-                timesPerRow = 1,
+                timesPerRow = GlanceWidgetState.TIMES_PER_ROW,
             )
         return GlanceWidgetState(weather, stop, upcoming, result.freshness())
     }

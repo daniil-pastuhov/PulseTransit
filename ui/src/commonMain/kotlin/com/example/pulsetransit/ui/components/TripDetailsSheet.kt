@@ -52,10 +52,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.pulsetransit.data.JourneyStop
 import com.example.pulsetransit.data.MapAction
@@ -352,7 +354,7 @@ private fun TripHeader(
                 append(tripDurationText(trip.durationMinutes))
                 trip.expectedEndTime?.let {
                     append(" · ")
-                    append(stringResource(Res.string.route_arrival, clockText(it, nowMillis).text))
+                    append(withRaisedDays(stringResource(Res.string.route_arrival, clockText(it, nowMillis).text)))
                 }
             },
         style = MaterialTheme.typography.bodyLarge,
@@ -386,7 +388,7 @@ private fun WaitRow(minutes: Int) {
     ) {
         Icon(PulseIcons.HourglassTop, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Text(
-            text = stringResource(Res.string.trip_details_wait, minutes),
+            text = stringResource(Res.string.trip_details_wait, tripDurationText(minutes)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -706,6 +708,10 @@ private fun LegFacts(leg: TripLeg) {
     }
 }
 
+/** A column for clock times, [width] at the normal text size and wider with larger text, so none is cut short. */
+@Composable
+internal fun clockColumnWidth(width: Dp): Dp = width * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
 /** A time and a stop name; with [delayFrom], the timetabled time struck through and the delay. */
 @Composable
 private fun EndpointRow(
@@ -715,11 +721,13 @@ private fun EndpointRow(
     delayFrom: String? = null,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(32.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 32.dp)) {
         Text(
             text = time?.let { clockText(it, nowMillis) } ?: buildAnnotatedString { append("--:--") },
             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.width(56.dp),
+            softWrap = false,
+            // Room for a later day's "00:02⁺¹".
+            modifier = Modifier.width(clockColumnWidth(68.dp)),
         )
         Text(
             text = name.orEmpty(),

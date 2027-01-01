@@ -70,6 +70,7 @@ import kotlin.math.roundToInt
 
 // The board's header. On a phone: the clock with the actions beside it, and the weather in a card
 // below. From 700 dp (wall, fold, desktop) it is one row: a larger clock, the weather, the actions.
+// A short board (a phone on its side) has the same row with the phone's clock.
 
 /** Width from which the header is one row with a larger clock. */
 internal const val WIDE_HEADER_MIN_WIDTH_DP = 700f
@@ -86,6 +87,7 @@ private val WideHourWidth = 56.dp
 internal fun BoardHeader(
     uiState: StopBoardViewModel.UiState,
     wide: Boolean,
+    short: Boolean,
     onCycleDateStyle: () -> Unit,
     onSearchRoute: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -98,7 +100,7 @@ internal fun BoardHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(FjordDimens.space6),
         ) {
-            HeaderClock(uiState, wide = true, onClick = onCycleDateStyle)
+            HeaderClock(uiState, wide = !short, onClick = onCycleDateStyle)
             Box(modifier = Modifier.weight(1f)) {
                 if (weather.isNotEmpty()) WeatherStrip(weather, wide = true)
             }

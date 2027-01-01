@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.pulsetransit.data.AppMode
 import com.example.pulsetransit.data.JourneyStop
 import com.example.pulsetransit.data.PlaceKind
 import com.example.pulsetransit.data.StopPlace
@@ -60,6 +61,7 @@ import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.ui.resources.*
 import com.example.pulsetransit.ui.resources.stale_entur_title
 import com.example.pulsetransit.ui.viewmodel.BoardUndo
+import com.example.pulsetransit.ui.viewmodel.OnSpotLocation
 import com.example.pulsetransit.ui.viewmodel.StopBoardViewModel
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -145,7 +147,7 @@ fun RouteSearchSheet(
             TripTimeChip(time = state.temporaryTripTime, onTimeChange = changeTime, modifier = Modifier.padding(top = 4.dp))
             val place = picked
             if (place == null) {
-                PlaceResults(state, pick)
+                PlaceResults(state, pick, onRetry = { onQueryChange(state.routeSearchQuery) })
             } else {
                 RouteResults(
                     state = state,
@@ -190,6 +192,7 @@ private const val SKELETON_ROWS = 4
 private fun PlaceResults(
     state: StopBoardViewModel.UiState,
     onPick: (StopPlace) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val query = state.routeSearchQuery
     val results = state.routeSearchResults
@@ -209,6 +212,16 @@ private fun PlaceResults(
             }
         }
         state.isSearchingRoutePlaces && results.isEmpty() -> RowSkeletons()
+        results.isEmpty() && state.isRouteSearchFailed ->
+            Column(modifier = Modifier.padding(vertical = FjordDimens.space4)) {
+                Text(stringResource(Res.string.search_failed_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(Res.string.lookup_failed_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onRetry, modifier = Modifier.padding(top = FjordDimens.space3)) { Text(stringResource(Res.string.try_again)) }
+            }
         results.isEmpty() ->
             Column(modifier = Modifier.padding(vertical = FjordDimens.space4)) {
                 Text(stringResource(Res.string.search_route_no_results), style = MaterialTheme.typography.titleMedium)
@@ -330,6 +343,18 @@ private fun RouteResults(
                         TripOptionRow(trip, nowMillis) { onOpenTrip(trip) }
                     }
                 }
+            // Nothing to route from: say so rather than wait for routes that will not come.
+            state.lacksRouteOrigin -> {
+                val (title, body, icon) =
+                    when {
+                        state.mode != AppMode.ON_SPOT ->
+                            Triple(Res.string.board_empty_title, Res.string.board_empty_body, PulseIcons.DirectionsBus)
+                        state.location == OnSpotLocation.PermissionDenied ->
+                            Triple(Res.string.on_spot_denied_title, Res.string.location_denied, PulseIcons.LocationOff)
+                        else -> Triple(Res.string.location_unavailable, Res.string.on_spot_unavailable_body, PulseIcons.WrongLocation)
+                    }
+                ScreenMessage(title = stringResource(title), body = stringResource(body), icon = icon)
+            }
             place.id in state.loadingTripDestinationIds -> RowSkeletons()
             place.id in state.failedTripDestinationIds ->
                 ScreenMessage(
@@ -426,7 +451,7 @@ private fun TripOptionRow(
             Text(tripDurationText(trip.durationMinutes), style = MaterialTheme.typography.labelLarge)
             trip.expectedEndTime?.let {
                 Text(
-                    stringResource(Res.string.route_arrival, clockText(it, nowMillis).text),
+                    withRaisedDays(stringResource(Res.string.route_arrival, clockText(it, nowMillis).text)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

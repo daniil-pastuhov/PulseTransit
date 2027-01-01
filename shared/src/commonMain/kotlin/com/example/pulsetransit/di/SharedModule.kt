@@ -112,6 +112,8 @@ val sharedModule =
                 reviewPrompter = get(),
                 compassSensor = get(),
                 vehicleMotion = get(),
+                // Once its ride is missed a journey is muted, and no longer says where the user is.
+                isFollowingJourney = { get<JourneyStore>().active.value?.muted == false },
             )
         }
         viewModel { ModeSelectionViewModel(settingsRepository = get()) }

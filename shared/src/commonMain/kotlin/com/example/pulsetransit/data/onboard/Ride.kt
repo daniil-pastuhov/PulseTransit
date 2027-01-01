@@ -2,8 +2,10 @@ package com.example.pulsetransit.data.onboard
 
 import com.example.pulsetransit.data.Departure
 import com.example.pulsetransit.data.JourneyStop
+import com.example.pulsetransit.data.StopPlace
 import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.data.TripLeg
+import com.example.pulsetransit.data.isArrivedFrom
 import com.example.pulsetransit.data.isTransit
 import com.example.pulsetransit.data.parseIsoToMillis
 import kotlinx.serialization.Serializable
@@ -53,6 +55,56 @@ data class Ride(
         return arrives - PLAN_AHEAD_MILLIS
     }
 
+    /**
+     * The rest of the ride as a route to [destination] when the next stop is it: Entur finds no
+     * route from a stop to itself, and all that is left is to get off. Null otherwise.
+     */
+    @Suppress("ReturnCount") // each return is one way there is no such route
+    fun tripToNextStop(
+        destination: StopPlace,
+        nowMillis: Long,
+    ): TripInfo? {
+        val index = nextStopIndex(nowMillis) ?: return null
+        val next = stops[index]
+        val lat = next.latitude
+        val lon = next.longitude
+        val isThere =
+            next.stopPlaceId == destination.id ||
+                (next.name == destination.name && lat != null && lon != null && destination.isArrivedFrom(lat, lon))
+        if (!isThere) return null
+        val from = stops.take(index).lastOrNull { !it.isCancelled } ?: next
+        val leaves = if (from === next) next.expectedTime else from.leavesTime
+        val minutes = ((parseIsoToMillis(next.expectedTime) ?: return null) - (parseIsoToMillis(leaves) ?: return null)) / MILLIS_PER_MINUTE
+        val leg =
+            TripLeg(
+                mode = transportMode,
+                lineName = line,
+                fromName = from.name,
+                toName = next.name,
+                durationMinutes = minutes.toInt(),
+                expectedStartTime = leaves,
+                expectedEndTime = next.expectedTime,
+                destination = this.destination,
+                serviceJourneyId = serviceJourneyId,
+                serviceDate = serviceDate,
+                fromQuayId = from.quayId,
+                toQuayId = next.quayId,
+                fromLatitude = from.latitude,
+                fromLongitude = from.longitude,
+                toLatitude = lat,
+                toLongitude = lon,
+            )
+        return TripInfo(
+            destinationName = destination.name,
+            expectedStartTime = leaves,
+            expectedEndTime = next.expectedTime,
+            lineName = line,
+            durationMinutes = minutes.toInt(),
+            originName = from.name,
+            legs = listOf(leg),
+        )
+    }
+
     /** This ride with its stops replaced by a fresher list, keeping where it is shown from. */
     fun withStops(fresh: List<JourneyStop>): Ride {
         if (fresh.isEmpty()) return this
@@ -80,6 +132,7 @@ data class Ride(
 
     companion object {
         const val PLAN_AHEAD_MILLIS = 60_000L
+        private const val MILLIS_PER_MINUTE = 60_000L
 
         /** How far either side of now a departure can be for "I'm on this one". */
         const val BOARD_BY_HAND_WINDOW_MILLIS = 5 * 60_000L
@@ -132,7 +185,7 @@ data class Ride(
 }
 
 /** When the trip leaves [this] stop (reaches it, at the last), epoch millis. */
-internal fun JourneyStop.leavesAtMillis(): Long? = parseIsoToMillis(expectedDepartureTime ?: expectedTime)
+internal fun JourneyStop.leavesAtMillis(): Long? = parseIsoToMillis(leavesTime)
 
 /** A trip that called at a stop near the user, or at the stop they were at, recently. */
 data class PassingCall(

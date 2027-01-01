@@ -3,10 +3,11 @@ import SwiftUI
 
 /// The board's header, as on Android (BoardHeader.kt). On a phone: the clock with the buttons beside
 /// it, and the weather in a card below. From 700 pt (iPad, a wide window) one row: a larger clock,
-/// the weather, the buttons.
+/// the weather, the buttons; on a `short` board (a phone on its side), with the phone's clock.
 struct BoardHeader: View {
     let state: StopBoardViewModel.UiState
     let wide: Bool
+    let short: Bool
     let onCycleDateStyle: () -> Void
     let onSearchRoute: () -> Void
     let onOpenSettings: () -> Void
@@ -45,7 +46,7 @@ struct BoardHeader: View {
     }
 
     private var clock: some View {
-        HeaderClock(state: state, wide: wide)
+        HeaderClock(state: state, wide: wide && !short)
             .layoutPriority(1)
             .contentShape(Rectangle())
             .onTapGesture(perform: onCycleDateStyle)

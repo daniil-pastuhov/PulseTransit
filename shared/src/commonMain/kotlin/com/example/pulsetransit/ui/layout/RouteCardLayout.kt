@@ -161,7 +161,7 @@ data class NextEntriesFit(
  * 3. Each card's band ([RouteCardBands.footers]).
  * 4. One [RouteCardDensity] for all cards, the first of [RouteCardBands.densities] whose collapsed
  *    cards, as measured, fit the height left once the stop panels have
- *    [BoardLayout.MIN_PANEL_HEIGHT_DP] ([fits]). Should not even [RouteCardDensity.LINE] fit, the
+ *    [BoardLayout.MIN_PANEL_HEIGHT_DP] ([maxCardsHeight], [fits]). Should not even [RouteCardDensity.LINE] fit, the
  *    cards' area scrolls.
  * 5. At [RouteCardDensity.FULL] only, expanded cards (a [RouteCardFooter.TOGGLE] whose
  *    destination is in the setting) list their alternatives below the journey, as many as
@@ -172,7 +172,31 @@ data class NextEntriesFit(
  *    showing no alternative rows beside one that does is only as tall as the grid row would be
  *    without rows ([cardHeights]), at its top; how a shorter card fills the difference is [stretch].
  */
+@Suppress("TooManyFunctions") // one per rule above
 object RouteCardLayout {
+    /**
+     * The least height the cards' area gets (times the font scale), about a card at
+     * [RouteCardDensity.LINE], in a body too short for it and [BoardLayout.MIN_PANEL_HEIGHT_DP]
+     * both, such as a phone's in landscape: the panels then give up some of theirs. Never more
+     * than half the body.
+     */
+    const val MIN_CARDS_HEIGHT_DP = 56f
+
+    /**
+     * The most height the cards may take in a body [bodyHeightDp] tall, [gapDp] above the panels:
+     * what leaves the panels their minimum, but at least [MIN_CARDS_HEIGHT_DP], so a short body
+     * never hides the routes altogether.
+     */
+    fun maxCardsHeight(
+        bodyHeightDp: Float,
+        gapDp: Float,
+        fontScale: Float,
+    ): Float {
+        val space = (bodyHeightDp - gapDp).coerceAtLeast(0f)
+        val least = minOf(MIN_CARDS_HEIGHT_DP * fontScale.coerceAtLeast(1f), space / 2)
+        return maxOf(space - BoardLayout.MIN_PANEL_HEIGHT_DP, least)
+    }
+
     /** Narrowest a route card gets (times the font scale) before the grid uses fewer columns. */
     const val CARD_MIN_WIDTH_DP = 280f
 

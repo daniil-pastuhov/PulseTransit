@@ -38,6 +38,8 @@ struct DataSourcesView: View {
             EmptyListMessage(symbol: "icloud.slash", title: L("data_sources_failed"), detail: L("data_sources_failed_body")) {
                 Button(L("try_again")) { model.viewModel.retry() }
                     .buttonStyle(.borderedProminent)
+                    .tint(Palette.primary)
+                    .foregroundColor(Palette.onPrimary)
                     .padding(.top, 4)
             }
         } else if state.noMatches {

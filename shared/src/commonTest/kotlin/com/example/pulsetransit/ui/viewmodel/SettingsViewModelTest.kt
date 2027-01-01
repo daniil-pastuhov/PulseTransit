@@ -3,6 +3,7 @@ package com.example.pulsetransit.ui.viewmodel
 import androidx.lifecycle.viewModelScope
 import com.example.pulsetransit.data.AppMode
 import com.example.pulsetransit.data.CoordinateProblem
+import com.example.pulsetransit.data.DestinationSchedule
 import com.example.pulsetransit.data.Quay
 import com.example.pulsetransit.data.RouteModeGroup
 import com.example.pulsetransit.data.RouteTransportMode
@@ -24,15 +25,19 @@ import com.example.pulsetransit.ui.viewmodel.SettingsViewModel.LocationStatus
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -517,6 +522,88 @@ class SettingsViewModelTest {
 
             vm.removeDestinationStation(oslo.id)
             assertEquals(emptySet(), vm.uiState.value.routeAlternativesShownIds)
+        }
+
+    @Test
+    fun `a failed search is told apart from no results`() =
+        settingsTest { vm ->
+            entur.stopPlaces = { null }
+            entur.places = { null }
+            vm.onQueryChanged("Blindern")
+            vm.onDestinationQueryChanged("Blindern")
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertTrue(vm.uiState.value.isSearchFailed)
+            assertTrue(vm.uiState.value.isDestinationSearchFailed)
+
+            entur.stopPlaces = { emptyList() }
+            entur.places = { emptyList() }
+            vm.onQueryChanged("Blindern")
+            vm.onDestinationQueryChanged("Blindern")
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertFalse(vm.uiState.value.isSearchFailed)
+            assertFalse(vm.uiState.value.isDestinationSearchFailed)
+        }
+
+    @Test
+    fun `a slow search for what was typed before does not replace the results`() =
+        settingsTest { vm ->
+            val (early, late) = listOf("Early", "Late").map { StopPlace(id = "NSR:StopPlace:$it", name = it) }
+            entur.stopPlaces = { query ->
+                if (query == "L") {
+                    withContext(NonCancellable) { delay(500) }
+                    listOf(early)
+                } else {
+                    listOf(late)
+                }
+            }
+
+            vm.onQueryChanged("L")
+            runCurrent()
+            vm.onQueryChanged("La")
+            advanceTimeBy(1_000)
+            runCurrent()
+
+            assertEquals(listOf(late), vm.uiState.value.searchResults)
+            assertFalse(vm.uiState.value.isSearching)
+        }
+
+    @Test
+    fun `adding a destination ends the offer to undo a removal`() =
+        settingsTest { vm ->
+            val (a, b) = listOf("A", "B").map { StopPlace(id = "NSR:StopPlace:$it", name = it) }
+            settings.destinations = listOf(a)
+            vm.loadSettings()
+
+            vm.removeDestinationStation(a.id)
+            vm.addDestinationStation(b)
+
+            assertNull(vm.uiState.value.pendingUndo)
+            assertEquals(listOf(b), settings.destinations)
+        }
+
+    @Test
+    fun `undoing the removal of a destination restores its place and its schedule`() =
+        settingsTest { vm ->
+            val (a, b, c) = listOf("A", "B", "C").map { StopPlace(id = "NSR:StopPlace:$it", name = it) }
+            val mornings = DestinationSchedule(DestinationSchedule.WEEKDAYS, startMinute = 8 * 60, endMinute = 9 * 60)
+            settings.destinations = listOf(a, b, c)
+            settings.schedules = mapOf(b.id to mornings)
+            settings.alternativesShown = setOf(b.id)
+            vm.loadSettings()
+
+            vm.removeDestinationStation(b.id)
+            assertEquals(listOf(a, c), vm.uiState.value.destinationStations)
+            assertTrue(vm.uiState.value.pendingUndo is SettingsViewModel.SettingsUndo.DestinationRemoved)
+
+            vm.undo()
+
+            assertEquals(listOf(a, b, c), settings.destinations)
+            assertEquals(listOf(a, b, c), vm.uiState.value.destinationStations)
+            assertEquals(mapOf(b.id to mornings), vm.uiState.value.destinationSchedules)
+            assertEquals(setOf(b.id), vm.uiState.value.routeAlternativesShownIds)
+            assertNull(vm.uiState.value.pendingUndo)
         }
 
     private val today = 1_793_174_400_000L / 86_400_000L

@@ -170,6 +170,8 @@ struct RideQuestionSheet: View {
                     .accessibilityIdentifier("ride.motionNotNow")
                 Button(action: onAllowMotion) { Text(L("ride_motion_allow")).frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
+                    .tint(Palette.primary)
+                    .foregroundColor(Palette.onPrimary)
                     .accessibilityIdentifier("ride.motionAllow")
             }
             .font(.pulse(.body, weight: .semibold))
@@ -206,13 +208,21 @@ private struct BestFitTag: View {
 
 /// "On board?" beside the nearest stop's name: the line picker, without waiting to be asked.
 struct OnBoardButton: View {
+    /// Where the words would leave the name no room.
+    var iconOnly = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label(L("ride_on_board_button"), systemImage: "tram.fill")
-                .font(.pulse(.subheadline, weight: .semibold))
-                .lineLimit(1)
+            Group {
+                if iconOnly {
+                    Image(systemName: "tram.fill")
+                } else {
+                    Label(L("ride_on_board_button"), systemImage: "tram.fill")
+                }
+            }
+            .font(.pulse(.subheadline, weight: .semibold))
+            .lineLimit(1)
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
@@ -343,15 +353,18 @@ struct RidePanel: View {
         let isLast = index == ride.stops.count - 1
         var detail: String?
         if index == from && isPast {
-            detail = L("ride_you_got_on", isoClockTime(stop.expectedDepartureTime ?? stop.expectedTime))
+            detail = L("ride_you_got_on", isoClockTime(stop.leavesTime))
         } else if isNext {
             let minutes = DepartureDetailsKt.minutesUntil(time: stop.expectedTime, nowMillis: nowMillis)?.int64Value ?? 0
             detail = minutes <= 0 ? L("ride_next_stop_now") : L("ride_next_stop_in", Int(minutes))
-        } else if isLast {
+        } else if stop.isCancelled {
+            detail = L("cancelled")
+        } else if index == ride.stops.lastIndex(where: { !$0.isCancelled }) {
+            // The last one it calls at: a shortened trip keeps its cancelled stops in the list.
             detail = L("ride_last_stop")
         }
         return RideStopRow(
-            time: isoClockTime(stop.expectedTime),
+            time: isoClockTime(index == from ? stop.leavesTime : stop.expectedTime),
             name: stop.name,
             detail: detail,
             getOffFor: getOffFor[index] ?? [],
@@ -462,7 +475,7 @@ struct OnBoardTripRow: View {
     let isFirst: Bool
 
     var body: some View {
-        let arrival = trip.expectedEndTime.map(isoClockTime) ?? "--:--"
+        let arrival = trip.arrivalClock(nowMillis: Int64(Date().timeIntervalSince1970 * 1000)) ?? "--:--"
         let after = trip.doCopy(
             destinationName: trip.destinationName,
             expectedStartTime: trip.expectedStartTime,
@@ -472,6 +485,8 @@ struct OnBoardTripRow: View {
             originName: trip.originName,
             legs: route.after
         )
+        let goesOn = route.after.contains { $0.lineName != nil || $0.durationMinutes > 0 }
+        let getOff = L("ride_route_description", route.getOffName, isoClockTime(route.getOffTime), arrival)
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(isoClockTime(route.getOffTime))
@@ -483,7 +498,7 @@ struct OnBoardTripRow: View {
                 Label(L("ride_off_at", route.getOffName), systemImage: "rectangle.portrait.and.arrow.right")
                     .font(.pulse(.subheadline, weight: .semibold))
                     .lineLimit(1)
-                if after.legs.contains(where: { $0.lineName != nil || $0.durationMinutes > 0 }) {
+                if goesOn {
                     TripLegs(trip: after, color: Palette.onRoute, maxLines: 1)
                 } else {
                     Text(L("ride_then_arrive")).font(.pulse(.subheadline))
@@ -504,7 +519,7 @@ struct OnBoardTripRow: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("ride_route_description", route.getOffName, isoClockTime(route.getOffTime), arrival))
+        .accessibilityLabel(goesOn ? getOff + ". " + spokenLegs(after) : getOff)
         .accessibilityIdentifier("ride.route")
     }
 }

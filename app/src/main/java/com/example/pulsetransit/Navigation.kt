@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
@@ -47,6 +48,20 @@ fun MainNavigation(
         onOpenHandled()
     }
 
+    // A screen only opens another, or closes, while it is on top. It still takes taps while it slides
+    // away: a second one on Back used to remove the board itself, which crashes NavDisplay, and one on
+    // Settings opened it twice.
+    fun open(
+        from: NavKey,
+        to: NavKey,
+    ) {
+        if (backStack.lastOrNull() == from) backStack.add(to)
+    }
+
+    fun close(screen: NavKey) {
+        if (backStack.lastOrNull() == screen) backStack.removeLastOrNull()
+    }
+
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -73,7 +88,7 @@ fun MainNavigation(
                         viewModel = viewModel,
                         updateViewModel = updateViewModel,
                         journeyViewModel = koinViewModel(),
-                        onNavigateToSettings = { backStack.add(Settings) },
+                        onNavigateToSettings = { open(Main, Settings) },
                     )
                 }
                 entry<Settings> {
@@ -83,40 +98,40 @@ fun MainNavigation(
                     }
                     SettingsScreen(
                         viewModel = viewModel,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenRouteModes = { backStack.add(RouteModes) },
-                        onOpenJourneyAlerts = { backStack.add(JourneyAlerts) },
-                        onOpenDataSources = { backStack.add(DataSources) },
-                        onOpenAddStop = { backStack.add(AddStop) },
-                        onOpenDirections = { backStack.add(StopDirections(it)) },
+                        onBack = { close(Settings) },
+                        onOpenRouteModes = { open(Settings, RouteModes) },
+                        onOpenJourneyAlerts = { open(Settings, JourneyAlerts) },
+                        onOpenDataSources = { open(Settings, DataSources) },
+                        onOpenAddStop = { open(Settings, AddStop) },
+                        onOpenDirections = { open(Settings, StopDirections(it)) },
                     )
                 }
                 entry<AddStop> {
                     // Its own ViewModel reads the settings fresh; Settings re-reads them on return.
-                    AddStopScreen(viewModel = koinViewModel(), onBack = { backStack.removeLastOrNull() })
+                    AddStopScreen(viewModel = koinViewModel(), onBack = { close(AddStop) })
                 }
                 entry<StopDirections> { key ->
-                    StopDirectionsScreen(viewModel = koinViewModel(), stopId = key.stopId, onBack = { backStack.removeLastOrNull() })
+                    StopDirectionsScreen(viewModel = koinViewModel(), stopId = key.stopId, onBack = { close(key) })
                 }
                 entry<RouteModes> {
                     // Settings re-reads everything when it is shown again, so its summary of these
                     // picks the change up whether or not this is the same ViewModel instance.
                     RouteModesScreen(
                         viewModel = koinViewModel(),
-                        onBack = { backStack.removeLastOrNull() },
+                        onBack = { close(RouteModes) },
                     )
                 }
                 entry<DataSources> {
                     DataSourcesScreen(
                         viewModel = koinViewModel(),
-                        onBack = { backStack.removeLastOrNull() },
+                        onBack = { close(DataSources) },
                     )
                 }
                 entry<JourneyAlerts> {
                     // Like RouteModes: Settings re-reads its summary of these when shown again.
                     JourneyAlertsScreen(
                         viewModel = koinViewModel(),
-                        onBack = { backStack.removeLastOrNull() },
+                        onBack = { close(JourneyAlerts) },
                     )
                 }
             },

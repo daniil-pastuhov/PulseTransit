@@ -143,6 +143,11 @@
                 android:resource="@xml/widget_glance_info" />
         </receiver>
 
+        <!-- The widgets' own alarm, at the next departure they show. -->
+        <receiver
+            android:name=".widget.WidgetRedrawReceiver"
+            android:exported="false" />
+
         <!-- Exported: the launcher opens it to set a widget's stop or destination. -->
         <activity
             android:name=".widget.WidgetConfigActivity"

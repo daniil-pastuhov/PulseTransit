@@ -26,7 +26,16 @@ import com.example.pulsetransit.ui.resources.fastest_route_info
 import com.example.pulsetransit.ui.resources.leg_from
 import com.example.pulsetransit.ui.resources.leg_walk
 import com.example.pulsetransit.ui.resources.legs_hidden
+import com.example.pulsetransit.ui.resources.trip_details_walk
 import org.jetbrains.compose.resources.stringResource
+
+/** The legs in words for a screen reader, "Walk 4 min, R14", where [TripLegs] or a timeline is not read itself. */
+@Composable
+internal fun spokenLegs(trip: TripInfo): String {
+    val legs = trip.legs.filter { it.lineName != null || it.durationMinutes > 0 }
+    if (legs.isEmpty()) return stringResource(Res.string.fastest_route_info, trip.lineName, trip.originName)
+    return legs.map { it.lineName ?: stringResource(Res.string.trip_details_walk, it.durationMinutes) }.joinToString(", ")
+}
 
 /**
  * A trip's legs as a chain that wraps onto more lines: "[walk] 9 min → [FLY2] from Oslo S →

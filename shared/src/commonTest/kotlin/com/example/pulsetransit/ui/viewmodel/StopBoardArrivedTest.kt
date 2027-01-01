@@ -49,6 +49,26 @@ class StopBoardArrivedTest : BoardTestBase() {
             assertEquals(1, entur.tripCalls, "only the far destination is asked for")
             assertFalse(vm.isShown(aroundTheCorner))
             assertEquals(setOf(acrossTown.id), vm.uiState.value.fastestTrips.keys)
+            assertEquals(listOf(aroundTheCorner), vm.uiState.value.destinationsAlreadyAt, "said on the board")
+            assertEquals(emptyList(), vm.uiState.value.destinationsWithoutRoute)
+        }
+
+    @Test
+    fun `a destination without a route is named and gets no loading card at the next refresh`() =
+        boardTest {
+            settings.latitude = savedLat
+            settings.longitude = savedLon
+            settings.destinations = listOf(acrossTown)
+            entur.tripTo = { Sourced.live(null) }
+            val vm = viewModel()
+            assertEquals(listOf(acrossTown), vm.uiState.value.destinationsWithoutRoute)
+
+            entur.tripDelayMillis = { 5_000L }
+            vm.refreshNow()
+            runCurrent()
+            assertTrue(acrossTown.id in vm.uiState.value.loadingTripDestinationIds)
+            assertEquals(emptyList(), vm.uiState.value.shownRouteDestinations)
+            assertEquals(listOf(acrossTown), vm.uiState.value.destinationsWithoutRoute)
         }
 
     @Test

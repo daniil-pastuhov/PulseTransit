@@ -42,6 +42,7 @@ import com.example.pulsetransit.data.TripInfo
 import com.example.pulsetransit.theme.FjordDimens
 import com.example.pulsetransit.theme.PulseIcons
 import com.example.pulsetransit.theme.PulseTheme
+import com.example.pulsetransit.ui.components.clockText
 import com.example.pulsetransit.ui.components.leavesInText
 import com.example.pulsetransit.ui.layout.RouteCardBands
 import com.example.pulsetransit.ui.layout.RouteCardFitting
@@ -58,7 +59,6 @@ import com.example.pulsetransit.ui.resources.route_more_in_details
 import com.example.pulsetransit.ui.resources.route_no_later
 import com.example.pulsetransit.ui.resources.route_show_all_description
 import com.example.pulsetransit.ui.resources.route_then
-import com.example.pulsetransit.ui.screens.isoClock
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -346,13 +346,13 @@ private fun nextDescription(
     nowMillis: Long,
 ): String =
     listOfNotNull(
-        isoClock(trip.expectedStartTime),
+        clockText(trip.expectedStartTime, nowMillis).text,
         leavesInText(trip.expectedStartTime, nowMillis),
         trip.shownLegs
             .mapNotNull { it.lineName }
             .joinToString(", ")
             .ifEmpty { null },
-        trip.arrivalClock()?.let { stringResource(Res.string.route_arrival, it) },
+        trip.arrivalClock(nowMillis)?.let { stringResource(Res.string.route_arrival, it) },
     ).joinToString(", ")
 
 /**

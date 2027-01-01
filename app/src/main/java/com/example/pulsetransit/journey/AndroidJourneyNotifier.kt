@@ -74,7 +74,13 @@ class AndroidJourneyNotifier(
         journey: TrackedJourney,
         alert: JourneyAlert,
     ) {
-        queue.trySend { post(ALERT_ID, buildAlert(alert), tag = alertTag(journey)) }
+        queue.trySend {
+            val tag = alertTag(journey)
+            val leaves = leavesAt(alert) != null
+            post(if (leaves) DEPARTURE_ALERT_ID else ALERT_ID, buildAlert(alert), tag)
+            // Each alert replaces the one before, whichever id that had.
+            manager.cancel(tag, if (leaves) ALERT_ID else DEPARTURE_ALERT_ID)
+        }
     }
 
     override fun updateProgress(progress: JourneyProgress) {
@@ -183,6 +189,7 @@ class AndroidJourneyNotifier(
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .setContentIntent(showJourneyIntent())
+        leavesAt(alert)?.let { builder.setTimeoutAfter((it - System.currentTimeMillis()).coerceAtLeast(0) + CLEAR_AFTER_DEPARTURE_MILLIS) }
         if (alert is JourneyAlert.FasterRoute) {
             builder.addAction(0, getString(Res.string.journey_action_switch), switchIntent())
         }
@@ -196,6 +203,14 @@ class AndroidJourneyNotifier(
         }
         return builder.build()
     }
+
+    /** The departure an alert is about, after which it has nothing more to say and goes by itself. */
+    private fun leavesAt(alert: JourneyAlert): Long? =
+        when (alert) {
+            is JourneyAlert.DepartingSoon -> alert.departsAtMillis
+            is JourneyAlert.Transfer -> alert.departsAtMillis
+            else -> null
+        }
 
     /** Where an alert's "Open map" leads: the end of a walk it is about; null when it offers none. */
     private fun directionsTo(alert: JourneyAlert): Pair<Double, Double>? =
@@ -265,6 +280,15 @@ class AndroidJourneyNotifier(
 
         /** One for every alert: each replaces the one before, which is no longer what to do now. */
         private const val ALERT_ID = 4_200
+
+        /**
+         * Except those about a departure, which time out: before Android 15 the timeout stays with
+         * the id and would take down whatever alert came next under it.
+         */
+        private const val DEPARTURE_ALERT_ID = 4_201
+
+        /** How long an alert about a departure stays once it has left; see [leavesAt]. */
+        private const val CLEAR_AFTER_DEPARTURE_MILLIS = 60_000L
         private const val ALERTS_CHANNEL = "journey_alerts"
         const val PROGRESS_CHANNEL = "journey_progress"
         private const val REQUEST_SHOW = 1
