@@ -1,5 +1,6 @@
 package com.example.pulsetransit.data
 
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** Whether [this] is ridden on a line rather than walked. */
@@ -33,7 +34,7 @@ fun leaveByMillis(trip: TripInfo): Long? {
             ?.let(Instant::parseOrNull)
             ?.toEpochMilliseconds() ?: return start
     val walkMinutes = trip.legs.take(firstRide).sumOf { it.durationMinutes }
-    return maxOf(start, boards - walkMinutes * 60_000L)
+    return maxOf(start, boards - walkMinutes.minutes.inWholeMilliseconds)
 }
 
 /** Whole minutes [leg] leaves after its timetable, never negative; 0 when either time is missing. */

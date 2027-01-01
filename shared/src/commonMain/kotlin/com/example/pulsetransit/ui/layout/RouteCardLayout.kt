@@ -172,6 +172,7 @@ data class NextEntriesFit(
  *    showing no alternative rows beside one that does is only as tall as the grid row would be
  *    without rows ([cardHeights]), at its top; how a shorter card fills the difference is [stretch].
  */
+@Suppress("TooManyFunctions") // one per rule above
 object RouteCardLayout {
     /**
      * The least height the cards' area gets (times the font scale), about a card at

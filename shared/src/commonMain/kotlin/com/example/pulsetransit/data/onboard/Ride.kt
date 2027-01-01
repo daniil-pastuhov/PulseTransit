@@ -59,6 +59,7 @@ data class Ride(
      * The rest of the ride as a route to [destination] when the next stop is it: Entur finds no
      * route from a stop to itself, and all that is left is to get off. Null otherwise.
      */
+    @Suppress("ReturnCount") // each return is one way there is no such route
     fun tripToNextStop(
         destination: StopPlace,
         nowMillis: Long,

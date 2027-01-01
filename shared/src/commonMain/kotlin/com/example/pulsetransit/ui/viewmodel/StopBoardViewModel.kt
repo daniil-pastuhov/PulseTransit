@@ -2199,7 +2199,8 @@ class StopBoardViewModel(
      */
     private fun prefetchRideCandidates(now: Long) {
         val state = _uiState.value
-        if (state.ride != null || state.rideQuestion != null || !state.rideQuestionEnabled || isFollowingJourney()) return
+        val busy = state.ride != null || state.rideQuestion != null || isFollowingJourney()
+        if (busy || !state.rideQuestionEnabled) return
         if (!rideDetector.mayBeInVehicle || rideDetector.hasAsked || prefetchJob?.isActive == true) return
         if (prefetched?.let { now - it.first <= PREFETCH_MAX_AGE_MILLIS } == true) return
         prefetchJob =

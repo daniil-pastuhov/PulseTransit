@@ -25,6 +25,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 @Suppress("LargeClass", "TooManyFunctions") // every Entur call and its cache; the queries are in their own files
 class EnturRepositoryImpl(
@@ -1009,7 +1010,7 @@ class EnturRepositoryImpl(
         start: String?,
         end: String?,
         seconds: Long,
-    ): Int = (if (start != null && end != null) minutesBetween(start, end) else null)?.toInt() ?: (seconds / 60).toInt()
+    ): Int = (if (start != null && end != null) minutesBetween(start, end) else null)?.toInt() ?: seconds.seconds.inWholeMinutes.toInt()
 
     private fun parseLeg(leg: LegGraphQL) =
         TripLeg(
