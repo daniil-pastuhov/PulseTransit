@@ -1,0 +1,6 @@
+• Avganger og ruter forsvinner nå fra tavlen når de har gått, og tider i morgen er merket.
+• Hvis et reisemål ikke har noen rute akkurat nå, sier tavlen hvorfor.
+• Tryggere å følge en reise: et dobbelttrykk stopper den ikke lenger, og en reise du ikke rakk, vises ikke som fremme.
+• Flere avganger får plass når telefonen ligger på siden, og stor tekst kutter ikke lenger klokkeslett.
+• Fjernet du et reisemål i Innstillinger ved en feil? Trykk Angre.
+• Mange mindre rettelser.

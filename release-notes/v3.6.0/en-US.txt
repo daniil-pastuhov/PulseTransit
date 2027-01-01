@@ -1,0 +1,6 @@
+• Departures and routes now leave the board once they have gone, and tomorrow's times are marked.
+• If a destination has no route right now, the board says why.
+• Following a journey is steadier: a double tap no longer stops it, and a missed journey is no longer shown as arrived.
+• More departures fit when your phone is on its side, and large text no longer cuts off times.
+• Removed a destination in Settings by mistake? Tap Undo.
+• Many smaller fixes.
